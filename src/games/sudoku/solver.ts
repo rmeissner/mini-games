@@ -1,18 +1,21 @@
 // Solves like a player: a digit is only placed when logic forces it, and nothing is ever tried out.
 // A solved board is therefore the only solution of its clues.
 
-import { type Board, CELLS, DIGITS, PEERS, UNITS } from './board'
+import { type Board, CELLS, COLUMNS, DIGITS, PEERS, ROWS, UNITS } from './board'
 
-/** How hard a technique is. 1: single candidates. 2: locked candidates and pairs. */
-export type Level = 1 | 2
+/** How hard a technique is. 1: single candidates. 2: locked candidates and pairs. 3: groups and X-Wing. */
+export type Level = 1 | 2 | 3
 
 /** All techniques, easiest first. Each returns whether it placed a digit or removed a candidate. */
 const TECHNIQUES = [
   { name: 'nakedSingles', level: 1, apply: placeNakedSingles },
   { name: 'hiddenSingles', level: 1, apply: placeHiddenSingles },
   { name: 'lockedCandidates', level: 2, apply: removeLockedCandidates },
-  { name: 'nakedPairs', level: 2, apply: removeNakedPairs },
+  { name: 'nakedPairs', level: 2, apply: removeNakedGroups, size: 2 },
   { name: 'hiddenPairs', level: 2, apply: removeHiddenPairs },
+  { name: 'nakedTriples', level: 3, apply: removeNakedGroups, size: 3 },
+  { name: 'nakedQuads', level: 3, apply: removeNakedGroups, size: 4 },
+  { name: 'xWing', level: 3, apply: removeXWings },
 ] as const
 
 /** Restricts the techniques the solver may use. By default it uses all of them. */
@@ -55,6 +58,20 @@ function hasOneBit(mask: number): boolean {
   return mask !== 0 && mask === lowestBit(mask)
 }
 
+/** How many digits the set holds. */
+function countDigits(mask: number): number {
+  let count = 0
+  for (let rest = mask; rest !== 0; rest &= ~lowestBit(rest)) count++
+  return count
+}
+
+/** All sets of up to four digits, by their size: DIGIT_SETS[2] are the pairs. */
+const DIGIT_SETS = [0, 1, 2, 3, 4].map((size) =>
+  Array.from({ length: ALL_DIGITS + 1 }, (_, set) => set).filter(
+    (set) => countDigits(set) === size,
+  ),
+)
+
 interface Grid {
   values: number[]
   /** For each empty cell, the mask of the digits still possible. Filled cells have none. */
@@ -65,7 +82,7 @@ function candidatesOf(grid: Grid, cell: number): number {
   return grid.candidates[cell] ?? 0
 }
 
-export function solve(clues: Board, { maxLevel = 2, without }: Limits = {}): SolveResult {
+export function solve(clues: Board, { maxLevel = 3, without }: Limits = {}): SolveResult {
   const allowed = TECHNIQUES.filter(({ name, level }) => level <= maxLevel && name !== without)
   const grid: Grid = {
     values: CELLS.map(() => 0),
@@ -88,7 +105,9 @@ export function solve(clues: Board, { maxLevel = 2, without }: Limits = {}): Sol
     if (hasContradiction(grid)) return { solved: false, reason: 'contradiction' }
     // `find` stops at the first technique that makes progress, so a harder one is only tried
     // when all easier ones are of no use.
-    const used = allowed.find((technique) => technique.apply(grid))
+    const used = allowed.find((technique) =>
+      'size' in technique ? technique.apply(grid, technique.size) : technique.apply(grid),
+    )
     if (!used) return { solved: false, reason: 'stuck' }
     if (used.level > level) level = used.level
   }
@@ -204,22 +223,28 @@ function removeLockedCandidates(grid: Grid): boolean {
 }
 
 /**
- * Naked pairs: two cells of a unit that have the same two candidates take these two digits between
- * them, so no other cell of the unit can hold either. Returns whether any candidate was removed.
+ * Naked groups (pairs, triples and quads): if some cells of a unit have only as many different
+ * digits between them as there are cells, they take these digits, so no other cell of the unit can
+ * hold any of them. Returns whether any candidate was removed.
  *
- * For example, with the candidates {2,8}, {2,8} and {2,5,8}, the third cell has to be 5.
+ * For example, with the candidates {2,8}, {2,8} and {2,5,8}, the third cell has to be 5. The cells
+ * do not need the same candidates: {1,2}, {2,3} and {1,3} are a triple that takes 1, 2 and 3.
  */
-function removeNakedPairs(grid: Grid): boolean {
+function removeNakedGroups(grid: Grid, size: number): boolean {
   let progress = false
   for (const unit of UNITS) {
-    for (const first of unit) {
-      const pair = candidatesOf(grid, first)
-      // Skip the cell unless it has two digits: exactly one is left without the smallest.
-      if (!hasOneBit(pair & ~lowestBit(pair))) continue
-      const cells = unit.filter((cell) => candidatesOf(grid, cell) === pair)
-      if (cells.length !== 2) continue
+    // Only empty cells with no more candidates than the group has digits can be part of it.
+    const fitting = unit.filter((cell) => {
+      const count = countDigits(candidatesOf(grid, cell))
+      return count > 0 && count <= size
+    })
+    if (fitting.length < size) continue
+    for (const digits of DIGIT_SETS[size] ?? []) {
+      // The cells that can hold nothing but these digits.
+      const cells = fitting.filter((cell) => (candidatesOf(grid, cell) & ~digits) === 0)
+      if (cells.length !== size) continue
       const rest = unit.filter((cell) => !cells.includes(cell))
-      if (removeCandidates(grid, rest, pair)) progress = true
+      if (removeCandidates(grid, rest, digits)) progress = true
     }
   }
   return progress
@@ -235,9 +260,13 @@ function removeNakedPairs(grid: Grid): boolean {
 function removeHiddenPairs(grid: Grid): boolean {
   let progress = false
   for (const unit of UNITS) {
-    for (const low of DIGITS) {
-      // Every digit above the low one, so that each pair is looked at once.
-      for (const high of DIGITS.slice(low)) {
+    // Only digits with two places can be part of a pair, which saves trying all the others.
+    const twice = DIGITS.filter(
+      (digit) => unit.filter((cell) => candidatesOf(grid, cell) & bitOf(digit)).length === 2,
+    )
+    for (const [index, low] of twice.entries()) {
+      // Every digit after the low one, so that each pair is looked at once.
+      for (const high of twice.slice(index + 1)) {
         const pair = bitOf(low) | bitOf(high)
         const cells = unit.filter((cell) => candidatesOf(grid, cell) & pair)
         // Both cells need both digits. Otherwise one digit may already be placed in the unit,
@@ -245,6 +274,43 @@ function removeHiddenPairs(grid: Grid): boolean {
         const both = cells.every((cell) => (candidatesOf(grid, cell) & pair) === pair)
         if (cells.length !== 2 || !both) continue
         if (removeCandidates(grid, cells, ALL_DIGITS & ~pair)) progress = true
+      }
+    }
+  }
+  return progress
+}
+
+/**
+ * X-Wing: if a digit has only two places in each of two rows, and these are in the same two
+ * columns, the two rows put the digit into both of these columns, one each. So no other cell of the
+ * two columns can hold it. The same works with rows and columns swapped. Returns whether any
+ * candidate was removed.
+ *
+ * For example, if 6 is only possible in columns 2 and 8, both in row 1 and in row 5, it is removed
+ * from the other seven rows of these two columns.
+ */
+function removeXWings(grid: Grid): boolean {
+  let progress = false
+  for (const [lines, crossingLines] of [
+    [ROWS, COLUMNS],
+    [COLUMNS, ROWS],
+  ] as const) {
+    for (const digit of DIGITS) {
+      const bit = bitOf(digit)
+      const twoPlaces = lines
+        .map((line) => line.filter((cell) => candidatesOf(grid, cell) & bit))
+        .filter((places) => places.length === 2)
+      for (const [index, first] of twoPlaces.entries()) {
+        for (const second of twoPlaces.slice(index + 1)) {
+          const corners = [...first, ...second]
+          const crossed = crossingLines.filter((line) =>
+            corners.some((cell) => line.includes(cell)),
+          )
+          // More than two crossing lines: the places of the two lines do not line up.
+          if (crossed.length !== 2) continue
+          const rest = crossed.flat().filter((cell) => !corners.includes(cell))
+          if (removeCandidates(grid, rest, bit)) progress = true
+        }
       }
     }
   }
