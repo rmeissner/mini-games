@@ -1,3 +1,19 @@
+/* Phones held sideways: the levels in two columns, so that the selection fits. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  [data-levels] {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  [data-levels] [data-continue] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Takes no room while there is nothing to say. */
+[data-page="sudoku"] [role="status"]:empty {
+  margin: 0;
+}
+
 /* Less room around the game, so that it fits small screens without scrolling. */
 body:has(.game:not([hidden])) {
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))

@@ -1,13 +1,14 @@
 import { type Board, CELLS, DIGITS, PEERS } from './board'
 import { type Level, solve } from './solver'
 
-export type Difficulty = 'easy' | 'medium' | 'hard'
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
 
 /** The level of techniques a puzzle needs, and the fewest clues it may have. */
 const RULES: Record<Difficulty, { level: Level; minClues: number }> = {
   easy: { level: 1, minClues: 40 },
   medium: { level: 1, minClues: 30 },
   hard: { level: 2, minClues: 26 },
+  expert: { level: 3, minClues: 22 },
 }
 
 export interface Puzzle {

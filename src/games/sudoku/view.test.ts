@@ -1,13 +1,26 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../index.html?raw'
 import { PUZZLE } from './test-utils'
 import { setupSudoku } from './view'
 
-vi.mock('./generator', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./generator')>()),
-  generate: () => PUZZLE,
-}))
+/** Stands in for the generator worker. By default it answers at once. */
+class FakeWorker extends EventTarget {
+  static latest: FakeWorker
+  static answersAtOnce = true
+  difficulty = ''
+  terminate = vi.fn()
+
+  postMessage(difficulty: string): void {
+    this.difficulty = difficulty
+    FakeWorker.latest = this
+    if (FakeWorker.answersAtOnce) this.answer()
+  }
+
+  answer(): void {
+    this.dispatchEvent(new MessageEvent('message', { data: PUZZLE }))
+  }
+}
 
 function find<T extends HTMLElement = HTMLButtonElement>(selector: string): T {
   const element = document.querySelector<T>(selector)
@@ -37,7 +50,12 @@ function fillBoard(mistakes: Record<number, number> = {}): void {
 }
 
 function status(): string | null {
-  return find('[role="status"]').textContent
+  return find('.game [role="status"]').textContent
+}
+
+/** The message on the selection page. */
+function loading(): string | null {
+  return find('[data-page="sudoku"] [role="status"]').textContent
 }
 
 /** The cells that can be reached with the Tab key. */
@@ -65,6 +83,8 @@ describe('sudoku view', () => {
     localStorage.clear()
     confirm.mockReset()
     vi.stubGlobal('confirm', confirm)
+    vi.stubGlobal('Worker', FakeWorker)
+    FakeWorker.answersAtOnce = true
     const hasGame = openApp()
     expect(hasGame()).toBe(false)
     expect(continueLabel()).toBeNull()
@@ -204,5 +224,100 @@ describe('sudoku view', () => {
     find('[data-check]').click()
     expect(openApp()()).toBe(false)
     expect(continueLabel()).toBeNull()
+  })
+})
+
+describe('sudoku view while a puzzle is generated', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('Worker', FakeWorker)
+    FakeWorker.answersAtOnce = false
+    localStorage.clear()
+    history.replaceState(null, '', '#sudoku')
+    openApp()
+    find('[data-difficulty="expert"]').click()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows a loading state after a moment, then opens the puzzle', () => {
+    expect(FakeWorker.latest.difficulty).toBe('expert')
+    expect(find('[data-cancel]').hidden).toBe(true)
+    const first = FakeWorker.latest
+    find('[data-difficulty="easy"]').click()
+    expect(FakeWorker.latest).toBe(first)
+
+    vi.runAllTimers()
+    expect(loading()).toBe('Creating your puzzle…')
+    expect(find('[data-levels]').hidden).toBe(true)
+    expect(document.activeElement).toBe(find('[data-cancel]'))
+
+    FakeWorker.latest.answer()
+    expect(location.hash).toBe('#sudoku/game')
+    expect(continueLabel()).toBe('Continue (Easy)')
+    expect(loading()).toBe('')
+    expect(find('[data-levels]').hidden).toBe(false)
+    expect(FakeWorker.latest.terminate).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['cancelling', () => find('[data-cancel]').click()],
+    ['leaving the page', () => window.dispatchEvent(new HashChangeEvent('hashchange'))],
+  ])('stops the worker and ignores a late puzzle after %s', (_, stop) => {
+    vi.runAllTimers()
+
+    stop()
+
+    expect(FakeWorker.latest.terminate).toHaveBeenCalled()
+    expect(find('[data-levels]').hidden).toBe(false)
+    expect(find('[data-cancel]').hidden).toBe(true)
+    FakeWorker.latest.answer()
+    expect(location.hash).toBe('#sudoku')
+    expect(continueLabel()).toBeNull()
+  })
+
+  it('returns the focus to the difficulty after cancelling', () => {
+    vi.runAllTimers()
+
+    find('[data-cancel]').click()
+
+    expect(document.activeElement).toBe(find('[data-difficulty="expert"]'))
+  })
+
+  it('keeps the game in progress when cancelled', () => {
+    FakeWorker.latest.answer()
+    history.replaceState(null, '', '#sudoku')
+    cell(2).click()
+    tap(4)
+    vi.stubGlobal('confirm', () => true)
+
+    find('[data-difficulty="hard"]').click()
+    vi.runAllTimers()
+    find('[data-cancel]').click()
+
+    expect(cell(2).textContent).toBe('4')
+    expect(continueLabel()).toBe('Continue (Easy)')
+  })
+
+  it('ignores a puzzle that arrives after the address changed', () => {
+    history.replaceState(null, '', '#')
+
+    FakeWorker.latest.answer()
+
+    expect(continueLabel()).toBeNull()
+  })
+
+  it('tells about a failed worker and lets the player try again', () => {
+    const failed = FakeWorker.latest
+
+    failed.dispatchEvent(new Event('error'))
+
+    expect(loading()).toBe('The puzzle could not be created. Please try again.')
+    expect(find('[data-levels]').hidden).toBe(false)
+    find('[data-difficulty="expert"]').click()
+    expect(FakeWorker.latest).not.toBe(failed)
+    expect(loading()).toBe('')
   })
 })
