@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { check, createGame, type Game, setCell, toggleNote, undo } from './game'
+import { createGame, type Game, setCell, toggleNote, undo } from './game'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
 import { PUZZLE } from './test-utils'
 
@@ -97,7 +97,6 @@ describe('storage', () => {
     PUZZLE.solution.forEach((digit, cell) => {
       setCell(game, cell, digit)
     })
-    check(game)
 
     saveGame(game)
 

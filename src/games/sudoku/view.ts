@@ -1,18 +1,8 @@
 // Connects the Sudoku pages of index.html with the game state.
 
 import './sudoku.css'
-import { bitOf, CELLS, DIGITS, digitsOf } from './board'
-import {
-  check,
-  createGame,
-  erase,
-  type Game,
-  isClue,
-  isFull,
-  setCell,
-  toggleNote,
-  undo,
-} from './game'
+import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from './board'
+import { createGame, erase, type Game, isClue, setCell, toggleNote, undo } from './game'
 import { setupGeneration } from './generation'
 import type { Difficulty, Puzzle } from './generator'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
@@ -48,7 +38,6 @@ interface Screen {
   erase: HTMLButtonElement
   notes: HTMLButtonElement
   undo: HTMLButtonElement
-  check: HTMLButtonElement
   status: HTMLElement
   newGame: HTMLElement
   /** The link on the selection page that leads back to an unsolved game. */
@@ -108,14 +97,6 @@ export function setupSudoku(): () => boolean {
   screen.erase.addEventListener('click', () => eraseSelected(screen, state))
   screen.notes.addEventListener('click', () => toggleNoting(screen, state))
   screen.undo.addEventListener('click', () => undoLast(screen, state))
-  screen.check.addEventListener('click', () => {
-    if (!state.game) return
-    check(state.game)
-    if (state.game.solved) finish(screen, state)
-    saveAndRender(screen, state)
-    // The check button is hidden now, so move the focus to its replacement.
-    if (state.game.solved) screen.newGame.focus()
-  })
   screen.page.addEventListener('keydown', (event) => handleKey(screen, state, event))
 
   return () => state.game !== undefined
@@ -142,7 +123,6 @@ function createScreen(): Screen {
     erase,
     notes: find(page, '[data-notes]'),
     undo: find(page, '[data-undo]'),
-    check: find(page, '[data-check]'),
     status: find(page, '[role="status"]'),
     newGame: find(page, '[data-new-game]'),
     resume: find(document, '[data-continue]'),
@@ -269,14 +249,17 @@ function select(screen: Screen, state: State, cell: number): void {
 
 /**
  * Enters the number into the selected cell, or toggles it as a note in notes mode. Entering the
- * number that the cell already holds clears it.
+ * number that the cell already holds clears it. Filling the last cell right solves the game.
  */
 function enter(screen: Screen, state: State, digit: number): void {
   const { game, selected } = state
-  if (!game || selected === undefined) return
+  if (!game || game.solved || selected === undefined) return
   if (state.noting) toggleNote(game, selected, digit)
   else setCell(game, selected, game.values[selected] === digit ? 0 : digit)
+  if (game.solved) finish(screen, state)
   saveAndRender(screen, state)
+  // The number buttons are disabled now, so move the focus to what comes next.
+  if (game.solved) screen.newGame.focus()
 }
 
 function eraseSelected(screen: Screen, state: State): void {
@@ -340,8 +323,9 @@ function render(screen: Screen, state: State): void {
   const { game, selected } = state
   if (!game) return
 
+  const conflicts = new Set(conflictsOf(game.values))
   screen.cells.forEach((button, cell) => {
-    renderCell(button, game, cell)
+    renderCell(button, game, cell, conflicts.has(cell))
     button.ariaCurrent = cell === selected ? 'true' : null
     // Only one cell is reached with the Tab key, the arrow keys move from there.
     button.tabIndex = cell === (selected ?? 0) ? 0 : -1
@@ -351,8 +335,6 @@ function render(screen: Screen, state: State): void {
   }
   screen.notes.ariaPressed = String(state.noting === true)
   screen.undo.disabled = game.history.length === 0
-  screen.check.disabled = !isFull(game)
-  screen.check.hidden = game.solved
   screen.newGame.hidden = !game.solved
   screen.resume.hidden = game.solved
   screen.resume.textContent = `Continue (${NAMES[game.difficulty]})`
@@ -364,7 +346,7 @@ function render(screen: Screen, state: State): void {
 }
 
 /** Shows the content of one cell, and describes it for screen readers. */
-function renderCell(button: HTMLButtonElement, game: Game, cell: number): void {
+function renderCell(button: HTMLButtonElement, game: Game, cell: number, conflict: boolean): void {
   const value = game.values[cell] ?? 0
   const clue = isClue(game, cell)
   const wrong = game.wrong.includes(cell)
@@ -376,7 +358,9 @@ function renderCell(button: HTMLButtonElement, game: Game, cell: number): void {
   else button.textContent = value === 0 ? '' : String(value)
   button.classList.toggle('clue', clue)
   button.classList.toggle('wrong', wrong)
-  const kind = clue ? ', clue' : wrong ? ', wrong' : ''
+  button.classList.toggle('conflict', conflict)
+  // A clue is never wrong, but like an entered number it can be in conflict.
+  const kind = `${clue ? ', clue' : ''}${wrong ? ', wrong' : ''}${conflict ? ', conflict' : ''}`
   const position = `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
   const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
   button.ariaLabel = `${position}: ${value || 'empty'}${kind}${noted}`
@@ -394,7 +378,7 @@ function createNotes(notes: number): HTMLElement {
   return grid
 }
 
-/** The result of the check, as long as it applies. */
+/** The result of the final check, as long as it applies. */
 function statusOf(game: Game, newBest?: boolean): string {
   if (game.solved) {
     return `Solved in ${formatTime(game.time)}.${newBest ? ' New best time!' : ''}`

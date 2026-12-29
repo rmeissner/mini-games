@@ -52,3 +52,13 @@ export const PEERS = CELLS.map((cell) => {
   const sharing = UNITS.filter((unit) => unit.includes(cell)).flat()
   return [...new Set(sharing)].filter((peer) => peer !== cell)
 })
+
+/**
+ * The cells whose number is on the board a second time in their row, column or box. With a 5 in the
+ * first and the last cell of a row, both are in conflict. Empty cells never are.
+ */
+export function conflictsOf(board: Board): number[] {
+  return CELLS.filter(
+    (cell) => board[cell] !== 0 && PEERS[cell]?.some((peer) => board[peer] === board[cell]),
+  )
+}

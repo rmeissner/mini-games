@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { check, createGame, erase, type Game, isFull, setCell, toggleNote, undo } from './game'
+import { conflictsOf } from './board'
+import { createGame, erase, type Game, setCell, toggleNote, undo } from './game'
 import { PUZZLE } from './test-utils'
 
 /** A game with the solution filled in, except for the given wrong entries. */
@@ -39,20 +40,37 @@ describe('game', () => {
     expect(game.values[0]).toBe(5)
   })
 
-  it('checks only a full board', () => {
+  it('marks exactly the cells in conflict, including clues, until it is resolved', () => {
     const game = createGame(PUZZLE)
+    expect(conflictsOf(game.values)).toEqual([])
+
+    // The 5 of the first cell is in the same row and box as cell 2.
+    setCell(game, 2, 5)
+    expect(conflictsOf(game.values)).toEqual([0, 2])
+    // The 6 in cell 54 is also in its column (cell 9) and its row (cell 55), both clues.
+    setCell(game, 54, 6)
+    expect(conflictsOf(game.values)).toEqual([0, 2, 9, 54, 55])
+
+    setCell(game, 2, 4)
+    expect(conflictsOf(game.values)).toEqual([9, 54, 55])
+    undo(game)
+    expect(conflictsOf(game.values)).toEqual([0, 2, 9, 54, 55])
+    erase(game, 2)
+    erase(game, 54)
+    expect(conflictsOf(game.values)).toEqual([])
+  })
+
+  it('checks only once the board is full', () => {
+    const game = createGame(PUZZLE)
+
     setCell(game, 2, 9)
 
-    check(game)
-
-    expect(isFull(game)).toBe(false)
     expect(game.wrong).toEqual([])
     expect(game.solved).toBe(false)
   })
 
-  it('reports exactly the wrong cells until they are changed', () => {
+  it('reports exactly the wrong cells when the last one is filled, and after corrections', () => {
     const game = filledGame({ 2: 9, 74: 1 })
-    check(game)
     expect(game.wrong).toEqual([2, 74])
     expect(game.solved).toBe(false)
 
@@ -60,12 +78,24 @@ describe('game', () => {
     expect(game.wrong).toEqual([2, 74])
     setCell(game, 2, 4)
     expect(game.wrong).toEqual([74])
+    // A right number replaced by a wrong one is found as well.
+    setCell(game, 3, 1)
+    expect(game.wrong).toEqual([3, 74])
+  })
+
+  it('does not check after erasing or undoing', () => {
+    const game = filledGame({ 2: 9 })
+
+    erase(game, 3)
+    expect(game.wrong).toEqual([2])
+    undo(game)
+
+    expect(game.wrong).toEqual([2])
   })
 
   it('accepts the solution and then stays unchanged', () => {
     const game = filledGame()
 
-    check(game)
     setCell(game, 2, 0)
 
     expect(game.solved).toBe(true)
@@ -131,8 +161,7 @@ describe('game', () => {
 
   it('brings back the mark of a failed check along with the wrong number', () => {
     const game = filledGame({ 2: 9 })
-    check(game)
-    setCell(game, 2, 4)
+    setCell(game, 2, 0)
 
     undo(game)
     expect([game.values[2], game.wrong]).toEqual([9, [2]])
@@ -143,7 +172,6 @@ describe('game', () => {
 
   it('cannot undo a solved game', () => {
     const game = filledGame()
-    check(game)
 
     undo(game)
 
