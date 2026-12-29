@@ -66,7 +66,7 @@ Set up the repository for Mini Games, an installable PWA with mobile mini games.
 - **Manifest:** name `Mini Games`, `id`, `start_url` and `scope` set to `/`, `display: standalone`.
 - **Icons:** SVG source, PNGs with 192px and 512px, a maskable 512px PNG and a 180px Apple touch icon.
 - **Layout:** phone first, with safe-area insets and touch targets of at least 44px. Zoom stays enabled.
-- **`wrangler.jsonc`:** worker name `mini-games`, a compatibility date `build.command` set to `npm run build`, `assets.directory` set to `./dist` and an empty `previews` block. No worker script.
+- **`wrangler.jsonc`:** worker name `mini-games`, a compatibility date, `build.command` set to `npm run build`, `assets.directory` set to `./dist` and an empty `previews` block. No worker script.
 - **CI workflow:** runs on pull requests and pushes to `main`. Uses the Node version from `.nvmrc`, installs with `npm ci` and runs `npm run build`, which includes the type check. The token is read-only, actions are pinned to commit SHAs and outdated runs of a PR are cancelled.
 - **Environment variables:** none.
 
