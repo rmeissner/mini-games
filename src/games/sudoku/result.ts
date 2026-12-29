@@ -13,6 +13,8 @@ export interface Outcome {
   /** The best time of the difficulty before this game, if there is one. */
   best?: number
   newBest: boolean
+  /** Whether the time can be a best time. */
+  counts: boolean
   /** Whether there are changes to undo. */
   canUndo: boolean
 }
@@ -59,12 +61,13 @@ export function createResultScreen(dialog: HTMLDialogElement): ResultScreen {
 }
 
 /** The text below the title, one entry per line. */
-function linesOf({ solved, mistakes, time, best, newBest }: Outcome): string[] {
+function linesOf({ solved, mistakes, time, best, newBest, counts }: Outcome): string[] {
   const lines = [`Time ${formatTime(time)}`]
   if (!solved) {
     lines.unshift(mistakes === 1 ? '1 number is wrong' : `${mistakes} numbers are wrong`)
   }
   if (newBest) lines.push('New best time!')
+  if (solved && !counts) lines.push('Does not count as a best time')
   if (best !== undefined) {
     lines.push(`${newBest ? 'Previous best' : 'Best time'} ${formatTime(best)}`)
   }

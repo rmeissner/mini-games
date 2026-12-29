@@ -18,7 +18,7 @@ export interface Game extends Puzzle {
   history: Step[]
   /** The time played in milliseconds, as of the last save. Undo does not change it. */
   time: number
-  /** Whether the time was counted from the start, so that it can be a best time. */
+  /** Whether it can be a best time: counted from the start, and no hint was used. */
   timed: boolean
 }
 
@@ -76,7 +76,7 @@ export function undoMistakes(game: Game): void {
 }
 
 /** The cells that hold a number other than the one of the solution. */
-function mistakesOf(game: Game): number[] {
+export function mistakesOf(game: Game): number[] {
   return CELLS.filter((cell) => {
     const value = game.values[cell]
     return value !== 0 && value !== game.solution[cell]

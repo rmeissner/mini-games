@@ -82,6 +82,12 @@ function actions(): (string | null)[] {
   )
 }
 
+/** The title and the steps of the hint, or null while it is closed. */
+function hintText(): (string | null)[] | null {
+  if (find('.hint').hidden) return null
+  return [...document.querySelectorAll('.hint h2, .hint li')].map((line) => line.textContent)
+}
+
 /** The message on the selection page. */
 function loading(): string | null {
   return find('[data-page="sudoku"] [role="status"]').textContent
@@ -283,6 +289,38 @@ describe('sudoku view', () => {
     openApp()
 
     expect(actions()).toEqual(['Keep playing'])
+  })
+
+  it('shows the next number in a hint, until it is closed or the board changes', () => {
+    find('[data-hint]').click()
+
+    const [title, ...steps] = hintText() ?? []
+    const [, row, column, digit] = title?.match(/^Row (\d), column (\d) is (\d)$/) ?? []
+    const index = (Number(row) - 1) * 9 + Number(column) - 1
+    expect(PUZZLE.solution[index]).toBe(Number(digit))
+    expect(steps.length).toBeGreaterThan(0)
+    expect(cell(index).ariaCurrent).toBe('true')
+    expect(cell(index).textContent).toBe('')
+    expect(document.activeElement).toBe(find('[data-close-hint]'))
+
+    find('[data-close-hint]').click()
+    expect(hintText()).toBeNull()
+    expect(document.activeElement).toBe(cell(index))
+
+    find('[data-hint]').click()
+    press(String(digit))
+    expect(cell(index).textContent).toBe(digit)
+    expect(hintText()).toBeNull()
+  })
+
+  it('gives no hint while a number is wrong', () => {
+    cell(2).click()
+    tap(1)
+
+    find('[data-hint]').click()
+
+    expect(hintText()).toEqual(['1 number is wrong. Correct it first.'])
+    expect(cell(2).ariaCurrent).toBe('true')
   })
 
   it('is played with the keyboard', () => {
@@ -648,6 +686,16 @@ describe('sudoku timer', () => {
     dialog().close()
     vi.advanceTimersByTime(2000)
     expect(time()).toBe('0:05')
+  })
+
+  it('sets no best time when a hint was used, also after opening again', () => {
+    find('[data-hint]').click()
+    openApp()
+
+    solveAfter(10)
+
+    expect(resultText()).toEqual(['Solved!', 'Time 0:10', 'Does not count as a best time'])
+    expect(find('[data-difficulty="easy"]').textContent).toBe('Easy')
   })
 
   it('sets no best time with a game saved before there was a timer', () => {

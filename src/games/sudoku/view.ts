@@ -8,6 +8,7 @@ import {
   erase,
   type Game,
   isClue,
+  mistakesOf,
   setCell,
   toggleNote,
   undo,
@@ -15,6 +16,7 @@ import {
 } from './game'
 import { setupGeneration } from './generation'
 import type { Difficulty, Puzzle } from './generator'
+import { hintFor } from './hint'
 import { createResultScreen, type ResultScreen } from './result'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
 import { createTimer, formatTime, type Timer } from './timer'
@@ -49,6 +51,9 @@ interface Screen {
   erase: HTMLButtonElement
   notes: HTMLButtonElement
   undo: HTMLButtonElement
+  hint: HTMLButtonElement
+  /** Shows the hint in place of the other controls. */
+  hintPanel: HTMLElement
   status: HTMLElement
   newGame: HTMLElement
   /** The link on the selection page that leads back to an unsolved game. */
@@ -113,6 +118,8 @@ export function setupSudoku(): () => boolean {
   screen.erase.addEventListener('click', () => eraseSelected(screen, state))
   screen.notes.addEventListener('click', () => toggleNoting(screen, state))
   screen.undo.addEventListener('click', () => undoLast(screen, state))
+  screen.hint.addEventListener('click', () => showHint(screen, state))
+  find(screen.hintPanel, 'button').addEventListener('click', () => closeHint(screen, state))
   screen.page.addEventListener('keydown', (event) => handleKey(screen, state, event))
 
   return () => state.game !== undefined
@@ -159,6 +166,7 @@ function showResult(screen: Screen, state: State): void {
     // A new best time is saved by now, so the one before it was noted down.
     best: state.newBest ? state.previousBest : loadBestTimes()[game.difficulty],
     newBest: state.newBest === true,
+    counts: game.timed,
     // A game saved before there was undo may have nothing to take back.
     canUndo: game.history.length > 0,
   })
@@ -186,6 +194,8 @@ function createScreen(): Screen {
     erase,
     notes: find(page, '[data-notes]'),
     undo: find(page, '[data-undo]'),
+    hint: find(page, '[data-hint]'),
+    hintPanel: find(page, '.hint'),
     status: find(page, '.controls p'),
     newGame: find(page, '[data-new-game]'),
     resume: find(document, '[data-continue]'),
@@ -230,6 +240,7 @@ function showGame(screen: Screen, state: State): void {
   state.newBest = false
   // The result of a replaced game no longer applies.
   screen.result.dialog.close()
+  screen.hintPanel.hidden = true
   render(screen, state)
   updateTimer(screen, state)
 }
@@ -272,7 +283,7 @@ function saveProgress(state: State): void {
   saveGame(state.game)
 }
 
-/** Stops the time of a solved game and records it, if it was counted from the start. */
+/** Stops the time of a solved game and records it, if it can be a best time. */
 function finish(screen: Screen, state: State): void {
   updateTimer(screen, state)
   saveProgress(state)
@@ -300,6 +311,48 @@ function showBestTimes(): void {
 function saveAndRender(screen: Screen, state: State): void {
   saveProgress(state)
   render(screen, state)
+  closeHint(screen, state)
+}
+
+/** Shows the next number and how to find it, and selects its cell. */
+function showHint(screen: Screen, state: State): void {
+  const { game } = state
+  if (!game) return
+  const mistakes = mistakesOf(game).length
+  // With a wrong number on the board, the solver would come to wrong conclusions.
+  const hint = mistakes === 0 ? hintFor(game.values) : undefined
+  let title = 'No hint found'
+  if (hint) title = `${positionOf(hint.cell)} is ${hint.digit}`
+  else if (mistakes === 1) title = '1 number is wrong. Correct it first.'
+  else if (mistakes > 1) title = `${mistakes} numbers are wrong. Correct them first.`
+
+  const list = find(screen.hintPanel, 'ol')
+  find(screen.hintPanel, 'h2').textContent = title
+  list.replaceChildren(
+    ...(hint?.steps ?? []).map((step) => {
+      const item = document.createElement('li')
+      item.textContent = step
+      return item
+    }),
+  )
+  screen.hintPanel.hidden = false
+  // The list may still be scrolled down from the hint before.
+  list.scrollTop = 0
+
+  if (hint) {
+    // A time reached with help does not compare to the others.
+    game.timed = false
+    saveProgress(state)
+    select(screen, state, hint.cell)
+  }
+  find(screen.hintPanel, 'button').focus()
+}
+
+/** Brings the controls back, and the focus to the board so that the keys work. */
+function closeHint(screen: Screen, state: State): void {
+  if (screen.hintPanel.hidden) return
+  screen.hintPanel.hidden = true
+  screen.cells[state.selected ?? 0]?.focus()
 }
 
 function select(screen: Screen, state: State, cell: number): void {
@@ -396,6 +449,8 @@ function render(screen: Screen, state: State): void {
   }
   screen.notes.ariaPressed = String(state.noting === true)
   screen.undo.disabled = game.history.length === 0
+  // They share their place.
+  screen.hint.hidden = game.solved
   screen.newGame.hidden = !game.solved
   screen.resume.hidden = game.solved
   screen.resume.textContent = `Continue (${NAMES[game.difficulty]})`
@@ -422,9 +477,13 @@ function renderCell(button: HTMLButtonElement, game: Game, cell: number, conflic
   button.classList.toggle('conflict', conflict)
   // A clue is never wrong, but like an entered number it can be in conflict.
   const kind = `${clue ? ', clue' : ''}${wrong ? ', wrong' : ''}${conflict ? ', conflict' : ''}`
-  const position = `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
   const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
-  button.ariaLabel = `${position}: ${value || 'empty'}${kind}${noted}`
+  button.ariaLabel = `${positionOf(cell)}: ${value || 'empty'}${kind}${noted}`
+}
+
+/** E.g. "Row 1, column 3" for the third cell. */
+function positionOf(cell: number): string {
+  return `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
 }
 
 /** A 3x3 grid in which every noted digit has its own fixed place. */
