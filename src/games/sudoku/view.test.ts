@@ -54,6 +54,13 @@ function undoButton(): HTMLButtonElement {
   return find('[data-undo]')
 }
 
+/** The numbers of the cells with this class. */
+function cellsWith(className: string): number[] {
+  return [...document.querySelectorAll('.cell')].flatMap((button, index) =>
+    button.classList.contains(className) ? [index] : [],
+  )
+}
+
 function status(): string | null {
   return find('.game [role="status"]').textContent
 }
@@ -145,37 +152,46 @@ describe('sudoku view', () => {
     expect(cell(0).classList).toContain('clue')
   })
 
-  it('enables Check only for a full board', () => {
-    expect(find('[data-check]').disabled).toBe(true)
-    fillBoard()
-    expect(find('[data-check]').disabled).toBe(false)
+  it('marks the cells in conflict, including clues, and keeps them after opening again', () => {
+    cell(2).click()
+    tap(5)
+    expect(cellsWith('conflict')).toEqual([0, 2])
+    expect(cell(0).ariaLabel).toBe('Row 1, column 1: 5, clue, conflict')
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 5, conflict')
+
+    openApp()
+    expect(cellsWith('conflict')).toEqual([0, 2])
+
+    cell(2).click()
     find('[data-erase]').click()
-    expect(find('[data-check]').disabled).toBe(true)
+    expect(cellsWith('conflict')).toEqual([])
+    expect(cell(0).ariaLabel).toBe('Row 1, column 1: 5, clue')
   })
 
-  it('marks wrong cells until they are changed', () => {
+  it('checks a full board by itself, and marks wrong cells until they are changed', () => {
     fillBoard({ 2: 9 })
-    find('[data-check]').click()
 
-    expect(document.querySelectorAll('.wrong')).toHaveLength(1)
-    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong')
+    expect(cellsWith('wrong')).toEqual([2])
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong, conflict')
     expect(status()).toBe('1 wrong number is marked.')
 
     cell(2).click()
-    tap(4)
-    expect(document.querySelector('.wrong')).toBeNull()
+    find('[data-erase]').click()
+    expect(cellsWith('wrong')).toEqual([])
     expect(status()).toBe('')
   })
 
   it('announces a solved puzzle and locks the board', () => {
-    fillBoard()
-    find('[data-check]').click()
+    fillBoard({ 2: 9 })
+    cell(2).click()
+    tap(4)
 
     expect(status()).toMatch(/^Solved in 0:0\d\./)
-    expect(find('[data-check]').hidden).toBe(true)
     expect(find<HTMLAnchorElement>('[data-new-game]').hidden).toBe(false)
+    expect(document.activeElement).toBe(find('[data-new-game]'))
     cell(2).click()
     press('Backspace')
+    press('9')
     expect(cell(2).textContent).toBe('4')
     expect(find('.digit').disabled).toBe(true)
     expect(find('[data-notes]').disabled).toBe(true)
@@ -270,14 +286,13 @@ describe('sudoku view', () => {
 
   it('restores the game and its marks when the app is opened again', () => {
     fillBoard({ 2: 9 })
-    find('[data-check]').click()
 
     const hasGame = openApp()
 
     expect(hasGame()).toBe(true)
     expect(continueLabel()).toBe('Continue (Easy)')
     expect(find('.game h1').textContent).toBe('Easy Sudoku')
-    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong')
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong, conflict')
     expect(cell(3).textContent).toBe('6')
     expect(status()).toBe('1 wrong number is marked.')
   })
@@ -301,7 +316,6 @@ describe('sudoku view', () => {
 
   it('removes a solved game, but keeps showing it', () => {
     fillBoard()
-    find('[data-check]').click()
 
     expect(continueLabel()).toBeNull()
     expect(cell(2).textContent).toBe('4')
@@ -309,7 +323,6 @@ describe('sudoku view', () => {
     expect(confirm).not.toHaveBeenCalled()
 
     fillBoard()
-    find('[data-check]').click()
     expect(openApp()()).toBe(false)
     expect(continueLabel()).toBeNull()
   })
@@ -451,7 +464,6 @@ describe('sudoku timer', () => {
   function solveAfter(seconds: number): void {
     vi.advanceTimersByTime(seconds * 1000)
     fillBoard()
-    find('[data-check]').click()
   }
 
   function playAgain(): void {

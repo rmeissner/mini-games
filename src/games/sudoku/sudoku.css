@@ -131,6 +131,19 @@ body:has(.game:not([hidden])) {
   line-height: 1;
 }
 
+/*
+ * A number that is twice in a row, column or box is underlined, inside the outline of the selected
+ * cell. A wrong cell can be both, so this differs in shape from its mark.
+ */
+.board .conflict::before {
+  content: "";
+  position: absolute;
+  inset: auto 20% 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fca5a5;
+}
+
 /* The notes of an empty cell, inside the outline that marks the selected cell. */
 .board .notes {
   position: absolute;

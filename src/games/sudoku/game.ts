@@ -35,9 +35,13 @@ export function isClue(game: Game, cell: number): boolean {
   return game.clues[cell] !== 0
 }
 
-/** Enters a number into a cell, or clears it with 0. Clues and solved games stay as they are. */
+/**
+ * Enters a number into a cell, or clears it with 0. Clues and solved games stay as they are. A
+ * number entered when all cells are filled runs the final check.
+ */
 export function setCell(game: Game, cell: number, digit: number): void {
   changeCell(game, cell, digit, game.notes[cell] ?? 0)
+  if (digit !== 0) check(game)
 }
 
 /** Adds the digit to the notes of an empty cell, or removes it if it is noted already. */
@@ -77,13 +81,9 @@ function unmark(game: Game, cell: number): void {
   game.wrong = game.wrong.filter((other) => other !== cell)
 }
 
-export function isFull(game: Game): boolean {
-  return !game.values.includes(0)
-}
-
 /** The final check of a full board: marks the wrong cells, or else the game is solved. */
-export function check(game: Game): void {
-  if (!isFull(game)) return
+function check(game: Game): void {
+  if (game.values.includes(0)) return
   game.wrong = CELLS.filter((cell) => game.values[cell] !== game.solution[cell])
   game.solved = game.wrong.length === 0
   // A solved game is finished, so there is nothing left to undo.
