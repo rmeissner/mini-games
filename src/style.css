@@ -33,7 +33,7 @@ button {
   font-weight: 600;
 }
 
-button[data-action='dismiss'] {
+button[data-action="dismiss"] {
   background: transparent;
   color: inherit;
 }
