@@ -16,7 +16,7 @@ import {
 import { type Difficulty, generate } from './generator'
 import { loadGame, saveGame } from './storage'
 
-const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium' }
+const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
 /** Row and column steps of the arrow keys. */
 const ARROWS = new Map([

@@ -19,10 +19,12 @@ function clueCount(clues: readonly number[]): number {
 }
 
 describe.each([
-  { difficulty: 'easy', min: 40, max: 40 },
-  // Medium may get stuck above its minimum, but has to stay clearly below Easy.
-  { difficulty: 'medium', min: 30, max: 34 },
-] as const)('generator ($difficulty)', ({ difficulty, min, max }) => {
+  { difficulty: 'easy', level: 1, min: 40, max: 40 },
+  // Medium and Hard may get stuck above their minimum, but have to stay clearly below the level
+  // before them. Level 1 guarantees that single candidates are enough, level 2 that they are not.
+  { difficulty: 'medium', level: 1, min: 30, max: 34 },
+  { difficulty: 'hard', level: 2, min: 26, max: 32 },
+] as const)('generator ($difficulty)', ({ difficulty, level, min, max }) => {
   it.each([1, 2, 3, 4, 5])('creates a solvable puzzle with seed %i', (seed) => {
     const puzzle = generate(difficulty, seeded(seed))
 
@@ -34,7 +36,8 @@ describe.each([
       puzzle.solution.map((digit, cell) => (puzzle.clues[cell] === 0 ? 0 : digit)),
     )
     expect(countSolutions(puzzle.clues)).toBe(1)
-    expect(solve(puzzle.clues)).toEqual({ solved: true, solution: puzzle.solution })
+    expect(solve(puzzle.clues)).toEqual({ solved: true, solution: puzzle.solution, level })
+    expect(solve(puzzle.clues, { maxLevel: 1 }).solved).toBe(level === 1)
   })
 })
 

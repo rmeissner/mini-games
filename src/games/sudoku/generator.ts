@@ -1,9 +1,14 @@
 import { type Board, CELLS, DIGITS, PEERS } from './board'
-import { solve } from './solver'
+import { type Level, solve } from './solver'
 
-export type Difficulty = 'easy' | 'medium'
+export type Difficulty = 'easy' | 'medium' | 'hard'
 
-const MIN_CLUES: Record<Difficulty, number> = { easy: 40, medium: 30 }
+/** The level of techniques a puzzle needs, and the fewest clues it may have. */
+const RULES: Record<Difficulty, { level: Level; minClues: number }> = {
+  easy: { level: 1, minClues: 40 },
+  medium: { level: 1, minClues: 30 },
+  hard: { level: 2, minClues: 26 },
+}
 
 export interface Puzzle {
   difficulty: Difficulty
@@ -16,27 +21,32 @@ type Random = () => number
 
 /**
  * Fills a random board, then removes numbers in random order as long as the solver can still
- * complete the puzzle.
+ * complete the puzzle with the techniques of the level. Starts again if the puzzle turns out not to
+ * need that level.
  */
 export function generate(difficulty: Difficulty, random: Random = Math.random): Puzzle {
-  const solution = randomSolution(random)
-  const clues = [...solution]
-  let clueCount = clues.length
+  const { level, minClues } = RULES[difficulty]
+  for (;;) {
+    const solution = randomSolution(random)
+    const clues = [...solution]
+    let clueCount = clues.length
 
-  for (const cell of shuffle(CELLS, random)) {
-    if (clueCount === MIN_CLUES[difficulty]) break
-    const digit = clues[cell] ?? 0
-    clues[cell] = 0
-    if (solve(clues).solved) clueCount--
-    else clues[cell] = digit
+    for (const cell of shuffle(CELLS, random)) {
+      if (clueCount === minClues) break
+      const digit = clues[cell] ?? 0
+      clues[cell] = 0
+      if (solve(clues, { maxLevel: level }).solved) clueCount--
+      else clues[cell] = digit
+    }
+
+    const result = solve(clues, { maxLevel: level })
+    if (result.solved && result.level === level) return { difficulty, clues, solution }
   }
-
-  return { difficulty, clues, solution }
 }
 
 /** Whether a value, e.g. from storage, names a difficulty. */
 export function isDifficulty(value: unknown): value is Difficulty {
-  return typeof value === 'string' && Object.hasOwn(MIN_CLUES, value)
+  return typeof value === 'string' && Object.hasOwn(RULES, value)
 }
 
 /** A random completely filled board. */

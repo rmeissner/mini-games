@@ -3,9 +3,28 @@
 
 import { type Board, CELLS, DIGITS, PEERS, UNITS } from './board'
 
+/** How hard a technique is. 1: single candidates. 2: locked candidates and pairs. */
+export type Level = 1 | 2
+
+/** All techniques, easiest first. Each returns whether it placed a digit or removed a candidate. */
+const TECHNIQUES = [
+  { name: 'nakedSingles', level: 1, apply: placeNakedSingles },
+  { name: 'hiddenSingles', level: 1, apply: placeHiddenSingles },
+  { name: 'lockedCandidates', level: 2, apply: removeLockedCandidates },
+  { name: 'nakedPairs', level: 2, apply: removeNakedPairs },
+  { name: 'hiddenPairs', level: 2, apply: removeHiddenPairs },
+] as const
+
+/** Restricts the techniques the solver may use. By default it uses all of them. */
+export interface Limits {
+  maxLevel?: Level
+  without?: (typeof TECHNIQUES)[number]['name']
+}
+
 export type SolveResult =
-  | { solved: true; solution: Board }
-  // 'stuck': needs more than the known techniques, or has several solutions.
+  // level: that of the hardest technique the solver had to use.
+  | { solved: true; solution: Board; level: Level }
+  // 'stuck': needs more than the allowed techniques, or has several solutions.
   // 'contradiction': the clues have no solution.
   | { solved: false; reason: 'stuck' | 'contradiction' }
 
@@ -46,7 +65,8 @@ function candidatesOf(grid: Grid, cell: number): number {
   return grid.candidates[cell] ?? 0
 }
 
-export function solve(clues: Board): SolveResult {
+export function solve(clues: Board, { maxLevel = 2, without }: Limits = {}): SolveResult {
+  const allowed = TECHNIQUES.filter(({ name, level }) => level <= maxLevel && name !== without)
   const grid: Grid = {
     values: CELLS.map(() => 0),
     candidates: CELLS.map(() => ALL_DIGITS),
@@ -62,13 +82,17 @@ export function solve(clues: Board): SolveResult {
     place(grid, cell, bitOf(digit))
   }
 
-  // Every round fills at least one cell or returns, so this ends.
+  let level: Level = 1
+  // Every round fills a cell, removes a candidate or returns, so this ends.
   while (grid.values.includes(0)) {
     if (hasContradiction(grid)) return { solved: false, reason: 'contradiction' }
-    const progress = placeNakedSingles(grid) || placeHiddenSingles(grid)
-    if (!progress) return { solved: false, reason: 'stuck' }
+    // `find` stops at the first technique that makes progress, so a harder one is only tried
+    // when all easier ones are of no use.
+    const used = allowed.find((technique) => technique.apply(grid))
+    if (!used) return { solved: false, reason: 'stuck' }
+    if (used.level > level) level = used.level
   }
-  return { solved: true, solution: grid.values }
+  return { solved: true, solution: grid.values, level }
 }
 
 /** Writes the digit into the cell and crosses it off in the cell's row, column and box. */
@@ -136,6 +160,92 @@ function placeHiddenSingles(grid: Grid): boolean {
       if (cell === undefined) continue
       place(grid, cell, bit)
       progress = true
+    }
+  }
+  return progress
+}
+
+/** Crosses the digits of the mask off in the cells. Returns whether any of them was a candidate. */
+function removeCandidates(grid: Grid, cells: readonly number[], mask: number): boolean {
+  let progress = false
+  for (const cell of cells) {
+    if (!(candidatesOf(grid, cell) & mask)) continue
+    grid.candidates[cell] = candidatesOf(grid, cell) & ~mask
+    progress = true
+  }
+  return progress
+}
+
+/**
+ * Locked candidates: if all places for a digit in one unit also belong to a second unit, the digit
+ * has to go into one of them, so the rest of the second unit cannot hold it. Returns whether any
+ * candidate was removed.
+ *
+ * For example, if 4 is only possible in the top row of the top left box, it is removed from the
+ * other six cells of that row. It works the other way round too: if 4 is only possible in that box
+ * within the top row, it is removed from the other two rows of the box.
+ */
+function removeLockedCandidates(grid: Grid): boolean {
+  let progress = false
+  for (const unit of UNITS) {
+    for (const digit of DIGITS) {
+      const bit = bitOf(digit)
+      const places = unit.filter((cell) => candidatesOf(grid, cell) & bit)
+      // One place is a hidden single, and two units never share more than three cells.
+      if (places.length < 2 || places.length > 3) continue
+      for (const other of UNITS) {
+        if (other === unit || !places.every((cell) => other.includes(cell))) continue
+        const rest = other.filter((cell) => !places.includes(cell))
+        if (removeCandidates(grid, rest, bit)) progress = true
+      }
+    }
+  }
+  return progress
+}
+
+/**
+ * Naked pairs: two cells of a unit that have the same two candidates take these two digits between
+ * them, so no other cell of the unit can hold either. Returns whether any candidate was removed.
+ *
+ * For example, with the candidates {2,8}, {2,8} and {2,5,8}, the third cell has to be 5.
+ */
+function removeNakedPairs(grid: Grid): boolean {
+  let progress = false
+  for (const unit of UNITS) {
+    for (const first of unit) {
+      const pair = candidatesOf(grid, first)
+      // Skip the cell unless it has two digits: exactly one is left without the smallest.
+      if (!hasOneBit(pair & ~lowestBit(pair))) continue
+      const cells = unit.filter((cell) => candidatesOf(grid, cell) === pair)
+      if (cells.length !== 2) continue
+      const rest = unit.filter((cell) => !cells.includes(cell))
+      if (removeCandidates(grid, rest, pair)) progress = true
+    }
+  }
+  return progress
+}
+
+/**
+ * Hidden pairs: if two digits are only possible in the same two cells of a unit, they fill these
+ * cells, so the cells cannot hold anything else. Returns whether any candidate was removed.
+ *
+ * For example, if 3 and 7 are only possible in the cells {1,3,7} and {3,7,9} of a row, these two
+ * cells become {3,7} and {3,7}.
+ */
+function removeHiddenPairs(grid: Grid): boolean {
+  let progress = false
+  for (const unit of UNITS) {
+    for (const low of DIGITS) {
+      // Every digit above the low one, so that each pair is looked at once.
+      for (const high of DIGITS.slice(low)) {
+        const pair = bitOf(low) | bitOf(high)
+        const cells = unit.filter((cell) => candidatesOf(grid, cell) & pair)
+        // Both cells need both digits. Otherwise one digit may already be placed in the unit,
+        // and the other one could go into either cell.
+        const both = cells.every((cell) => (candidatesOf(grid, cell) & pair) === pair)
+        if (cells.length !== 2 || !both) continue
+        if (removeCandidates(grid, cells, ALL_DIGITS & ~pair)) progress = true
+      }
     }
   }
   return progress
