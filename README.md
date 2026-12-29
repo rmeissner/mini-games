@@ -2,7 +2,9 @@
 
 Installable PWA with mobile mini games. It runs entirely in the browser, can be installed and works offline.
 
-There are no games yet.
+## Games
+
+- **Sudoku:** generated puzzles (Easy and Medium) that can be solved by logic, without guessing. A final check marks wrong numbers.
 
 ## Development
 

@@ -23,9 +23,10 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 
 - `index.html`: app shell and head metadata
 - `src/main.ts`: entry point
-- `src/games/`: one folder per game; game logic is plain TypeScript without DOM access
+- `src/games/`: one folder per game; game logic is plain TypeScript without DOM access, `view.ts` connects it to the page
+- `src/router.ts`: shows the page of `index.html` that belongs to the URL hash
 - `src/pwa.ts`: service worker registration and update prompt
-- `src/style.css`: global styles
+- `src/style.css`: global styles; styles of a game are in its folder
 - `vite.config.ts`: web app manifest and service worker config
 - `public/`: files served as-is, including icons
 - `wrangler.jsonc`: how Cloudflare builds and serves the app, including branch previews
