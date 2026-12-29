@@ -23,7 +23,7 @@ Set up the repository for Mini Games, an installable PWA with mobile mini games.
 - **Vite and vanilla TypeScript.** Games draw to their own DOM or canvas, so a UI framework adds little at this point. One can be added later for menus.
 - **`vite-plugin-pwa` (Workbox `generateSW`).** It generates the manifest and a service worker that precaches the build.
 - **User-confirmed updates.** A new version is only activated when the user accepts a prompt, so a running game is never reloaded.
-- **Hosting on Cloudflare**, which is already connected. The app is served from the domain root. No deployment config is added to the repository.
+- **Hosting on Cloudflare**, which is already connected. The app is served from the domain root. A minimal `wrangler.jsonc` points Cloudflare to `dist/`, because its branch builds (`wrangler versions upload`) fail without it.
 - **`AGENTS.md` is the only agent instructions file.** `CLAUDE.md` and `GEMINI.md` import it with `@AGENTS.md`.
 
 ### Alternatives Considered
@@ -64,6 +64,7 @@ Set up the repository for Mini Games, an installable PWA with mobile mini games.
 - **Manifest:** name `Mini Games`, `id`, `start_url` and `scope` set to `/`, `display: standalone`.
 - **Icons:** SVG source, PNGs with 192px and 512px, a maskable 512px PNG and a 180px Apple touch icon.
 - **Layout:** phone first, with safe-area insets and touch targets of at least 44px. Zoom stays enabled.
+- **`wrangler.jsonc`:** worker name `mini-games`, a compatibility date and `assets.directory` set to `./dist`. No worker script.
 - **Environment variables:** none.
 
 Test cases, checked in a browser against the production build:
@@ -90,9 +91,9 @@ Set `@rmeissner` as code owner of all files. Add the project description and the
 
 - **Depends on:** phase 1
 - **Can run in parallel:** no
-- **Files:** `.gitignore`, `.nvmrc`, `package.json`, `package-lock.json`, `tsconfig.json`, `index.html`, `src/main.ts`, `src/style.css`, `AGENTS.md`, `README.md`
+- **Files:** `.gitignore`, `.nvmrc`, `package.json`, `package-lock.json`, `tsconfig.json`, `index.html`, `src/main.ts`, `src/style.css`, `wrangler.jsonc`, `AGENTS.md`, `README.md`
 
-Add Vite, TypeScript and the static start page. Document the commands and layout.
+Add Vite, TypeScript, the static start page and the Cloudflare assets config. Document the commands and layout. The Cloudflare build must pass on this PR.
 
 ### Phase 3: PWA support
 
@@ -114,7 +115,8 @@ Verify that every phase is implemented, then delete this file.
 
 ## Open Questions and Assumptions
 
-- Cloudflare is assumed to run `npm run build` and serve `dist/`. Its builds can only succeed once phase 2 is merged.
+- The Cloudflare project is assumed to have `npm run build` as its build command. If it has none, `dist/` is missing and the deployment fails.
+- The Cloudflare check fails on the PRs for this plan and phase 1, because there is no app to deploy before phase 2.
 - The icons are placeholders until there is a final design.
 - A linter, a test runner and a CI workflow are not part of this epic. They should be added with the first game, when there is logic to test.
 - At the time of planning, `npm audit` reports 4 moderate issues in the Workbox build tooling. They affect the build only and are not shipped. The only offered fix is a forced downgrade, so they are accepted for now.
