@@ -12,7 +12,7 @@ const solution = parseBoard(`
   859761423 426853791 713924856
   961537284 287419635 345286179
 `)
-// Has one solution, but needs far more than singles and pairs.
+// Has one solution, but needs far more than groups and X-Wing.
 const hardPuzzle = parseBoard(`
   8........ ..36..... .7..9.2..
   .5...7... ....457.. ...1...3.
@@ -42,38 +42,64 @@ describe('solver', () => {
   it.each([
     [
       'lockedCandidates',
+      2,
       `........7 4..2.58.. ...9.8.34
        ..8...... .1...45.. ..739....
        6...321.5 ......... ..2416.8.`,
     ],
     [
       'nakedPairs',
+      2,
       `5..3.2... ...5..3.. .6..897.5
        ...2....1 74.....6. 6.2....9.
        ..7.4.... 9..1..... 4....3.28`,
     ],
     [
       'hiddenPairs',
+      2,
       `.4...7.8. ..2.68.7. ......1..
        .5.4...92 4..7....3 ....156..
        ......... .29.74... .87.5...1`,
     ],
-  ] as const)('needs %s for a puzzle', (technique, text) => {
+    [
+      'nakedTriples',
+      3,
+      `.....46.. .7..8.... .......53
+       ......... ..3..8.76 687..2.9.
+       9.14.72.. 76...51.. .4..2.5..`,
+    ],
+    [
+      'nakedQuads',
+      3,
+      `..62..... ....5.2.. 4...6..18
+       .4......3 9....215. .......8.
+       .713.9... ..5.8..3. .6.....7.`,
+    ],
+    [
+      'xWing',
+      3,
+      `......... 765..1.2. ....4.73.
+       9...5.... ..1...8.. 6....72..
+       ...9...4. .7.8.46.. ..8.2..5.`,
+    ],
+  ] as const)('needs %s for a puzzle', (technique, level, text) => {
     const clues = parseBoard(text)
     expect(countSolutions(clues)).toBe(1)
     const stuck = { solved: false, reason: 'stuck' }
 
-    expect(solve(clues, { maxLevel: 1 })).toEqual(stuck)
-    expect(solve(clues, { without: technique })).toEqual(stuck)
+    // Stuck with the easier levels only, and also with everything but this technique.
+    expect(solve(clues, { maxLevel: level === 2 ? 1 : 2 })).toEqual(stuck)
+    // For level 2 the harder techniques are left out, as they could stand in for it.
+    expect(solve(clues, { maxLevel: level, without: technique })).toEqual(stuck)
     const result = solve(clues)
-    expect(result).toMatchObject({ solved: true, level: 2 })
+    expect(result).toMatchObject({ solved: true, level })
     // The solution keeps the clues and follows the rules, so it is the only one there is.
     const solved = result.solved ? result.solution : []
     expect(isValidSolution(solved)).toBe(true)
     expect(clues).toEqual(solved.map((digit, cell) => (clues[cell] === 0 ? 0 : digit)))
   })
 
-  it('gives up on a puzzle that needs more than pairs', () => {
+  it('gives up on a puzzle that needs more than all techniques', () => {
     expect(countSolutions(hardPuzzle)).toBe(1)
 
     expect(solve(hardPuzzle)).toEqual({ solved: false, reason: 'stuck' })
