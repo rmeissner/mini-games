@@ -6,6 +6,7 @@
 // the solver's logic.
 
 import type { Board } from './board'
+import type { Puzzle } from './generator'
 
 /**
  * Reads a board written as 81 characters, with '.' for empty cells, so that tests can show puzzles
@@ -84,4 +85,19 @@ function search(board: number[], limit: number): number {
   // Empty the cell again. The caller goes on with other digits and expects the board unchanged.
   board[next.cell] = 0
   return count
+}
+
+/** A fixed puzzle for tests of the game. The first two empty cells are row 1, columns 3 and 4. */
+export const PUZZLE: Puzzle = {
+  difficulty: 'easy',
+  clues: parseBoard(`
+    53..7.... 6..195... .98....6.
+    8...6...3 4..8.3..1 7...2...6
+    .6....28. ...419..5 ....8..79
+  `),
+  solution: parseBoard(`
+    534678912 672195348 198342567
+    859761423 426853791 713924856
+    961537284 287419635 345286179
+  `),
 }

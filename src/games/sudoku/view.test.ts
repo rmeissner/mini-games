@@ -1,0 +1,142 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import indexHtml from '../../../index.html?raw'
+import { PUZZLE } from './test-utils'
+import { setupSudoku } from './view'
+
+vi.mock('./generator', () => ({ generate: () => PUZZLE }))
+
+function find<T extends HTMLElement = HTMLButtonElement>(selector: string): T {
+  const element = document.querySelector<T>(selector)
+  if (!element) throw new Error(`Missing element: ${selector}`)
+  return element
+}
+
+function cell(index: number): HTMLButtonElement {
+  return find(`.cell:nth-child(${index + 1})`)
+}
+
+function tap(digit: number): void {
+  find(`.digit:nth-child(${digit})`).click()
+}
+
+function press(key: string): void {
+  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+}
+
+/** Taps in the solution, except for the given wrong entries. */
+function fillBoard(mistakes: Record<number, number> = {}): void {
+  PUZZLE.solution.forEach((digit, index) => {
+    if (PUZZLE.clues[index] !== 0) return
+    cell(index).click()
+    tap(mistakes[index] ?? digit)
+  })
+}
+
+function status(): string | null {
+  return find('[role="status"]').textContent
+}
+
+/** The cells that can be reached with the Tab key. */
+function tabbable(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('.cell[tabindex="0"]')]
+}
+
+describe('sudoku view', () => {
+  beforeEach(() => {
+    const page = new DOMParser().parseFromString(indexHtml, 'text/html')
+    document.body.innerHTML = page.body.innerHTML
+    const hasGame = setupSudoku()
+    expect(hasGame()).toBe(false)
+    find('[data-difficulty="easy"]').click()
+    expect(hasGame()).toBe(true)
+  })
+
+  it('shows the puzzle with labelled cells', () => {
+    expect(document.querySelectorAll('.cell')).toHaveLength(81)
+    expect(find('.game h1').textContent).toBe('Easy Sudoku')
+    expect(cell(0).ariaLabel).toBe('Row 1, column 1: 5, clue')
+    expect(cell(11).ariaLabel).toBe('Row 2, column 3: empty')
+  })
+
+  it('enters a number into the selected cell and clears it with the same number or Erase', () => {
+    cell(2).click()
+    tap(4)
+    expect(cell(2).textContent).toBe('4')
+    expect(cell(2).ariaCurrent).toBe('true')
+
+    tap(4)
+    expect(cell(2).textContent).toBe('')
+
+    tap(1)
+    find('[data-erase]').click()
+    expect(cell(2).textContent).toBe('')
+  })
+
+  it('does not change clues', () => {
+    cell(0).click()
+    tap(9)
+    find('[data-erase]').click()
+
+    expect(cell(0).textContent).toBe('5')
+    expect(cell(0).classList).toContain('clue')
+  })
+
+  it('enables Check only for a full board', () => {
+    expect(find('[data-check]').disabled).toBe(true)
+    fillBoard()
+    expect(find('[data-check]').disabled).toBe(false)
+    find('[data-erase]').click()
+    expect(find('[data-check]').disabled).toBe(true)
+  })
+
+  it('marks wrong cells until they are changed', () => {
+    fillBoard({ 2: 9 })
+    find('[data-check]').click()
+
+    expect(document.querySelectorAll('.wrong')).toHaveLength(1)
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong')
+    expect(status()).toBe('1 wrong number is marked.')
+
+    cell(2).click()
+    tap(4)
+    expect(document.querySelector('.wrong')).toBeNull()
+    expect(status()).toBe('')
+  })
+
+  it('announces a solved puzzle and locks the board', () => {
+    fillBoard()
+    find('[data-check]').click()
+
+    expect(status()).toBe('Solved! Well done.')
+    expect(find('[data-check]').hidden).toBe(true)
+    expect(find<HTMLAnchorElement>('[data-new-game]').hidden).toBe(false)
+    cell(2).click()
+    press('Backspace')
+    expect(cell(2).textContent).toBe('4')
+    expect(find('.digit').disabled).toBe(true)
+  })
+
+  it('is played with the keyboard', () => {
+    expect(tabbable()).toEqual([cell(0)])
+
+    cell(0).focus()
+    press('ArrowLeft')
+    press('ArrowUp')
+    expect(document.activeElement).toBe(cell(0))
+
+    press('ArrowDown')
+    press('ArrowRight')
+    press('ArrowRight')
+    expect(document.activeElement).toBe(cell(11))
+    expect(tabbable()).toEqual([cell(11)])
+
+    press('2')
+    expect(cell(11).textContent).toBe('2')
+    for (const key of ['Backspace', 'Delete', '0']) {
+      press('7')
+      press(key)
+      expect(cell(11).textContent).toBe('')
+    }
+  })
+})

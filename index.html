@@ -12,8 +12,35 @@
   </head>
   <body>
     <main>
-      <h1>Mini Games</h1>
-      <p>No games yet. Check back soon!</p>
+      <section data-page="start">
+        <h1 tabindex="-1">Mini Games</h1>
+        <ul class="menu">
+          <li><a class="button" href="#sudoku">Sudoku</a></li>
+        </ul>
+      </section>
+      <section data-page="sudoku" hidden>
+        <a class="back" href="/" data-back>‹ Mini Games</a>
+        <h1 tabindex="-1">Sudoku</h1>
+        <div class="menu">
+          <button type="button" data-difficulty="easy">Easy</button>
+          <button type="button" data-difficulty="medium">Medium</button>
+        </div>
+      </section>
+      <section data-page="sudoku-game" class="game" hidden>
+        <header>
+          <a class="back" href="#sudoku" data-back>‹ Back</a>
+          <h1 tabindex="-1">Sudoku</h1>
+        </header>
+        <section class="board" aria-label="Sudoku board"></section>
+        <div class="controls">
+          <div class="pad">
+            <button type="button" data-erase>Erase</button>
+          </div>
+          <button type="button" data-check>Check</button>
+          <a class="button" href="#sudoku" data-back data-new-game hidden>New game</a>
+          <p role="status"></p>
+        </div>
+      </section>
     </main>
     <div id="update-prompt" role="status">
       <template>

@@ -19,10 +19,16 @@ body {
 }
 
 main {
+  justify-self: stretch;
   text-align: center;
 }
 
-button {
+h1:focus {
+  outline: none;
+}
+
+button,
+.button {
   min-height: 44px;
   padding: 0 1rem;
   border: 0;
@@ -31,6 +37,41 @@ button {
   color: #1e1b4b;
   font: inherit;
   font-weight: 600;
+}
+
+/* A column of large choices: the games, or their difficulties. */
+.menu {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 16rem;
+  margin-inline: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.menu li {
+  display: grid;
+}
+
+.button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: #c7d2fe;
+}
+
+/* The display values above and in the games would otherwise override the hidden attribute. */
+[data-page][hidden],
+[data-page] [hidden] {
+  display: none;
 }
 
 button[data-action="dismiss"] {
