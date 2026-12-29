@@ -59,7 +59,7 @@ Set up the repository for Mini Games, an installable PWA with mobile mini games.
 
 ## Tech Specs
 
-- **Node:** 22 (`.nvmrc`).
+- **Node:** 26 (`.nvmrc`), the Active LTS until October 2027.
 - **Scripts:** `dev`, `typecheck`, `build` (type check and build to `dist/`), `preview`.
 - **Manifest:** name `Mini Games`, `id`, `start_url` and `scope` set to `/`, `display: standalone`.
 - **Icons:** SVG source, PNGs with 192px and 512px, a maskable 512px PNG and a 180px Apple touch icon.
