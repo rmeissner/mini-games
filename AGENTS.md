@@ -1,9 +1,26 @@
 # Mini Games
 
 Installable PWA with mobile mini games. Purely client-side: no server, no backend APIs.
-Planned stack: Vite, vanilla TypeScript (no UI framework), `vite-plugin-pwa` (Workbox).
+Stack: Vite, vanilla TypeScript (no UI framework). `vite-plugin-pwa` (Workbox) is planned.
 
 This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` just import it.
+
+## Commands
+
+- `npm ci`: install dependencies
+- `npm run dev`: dev server
+- `npm run typecheck`: type check only
+- `npm run build`: type check and build to `dist/`
+- `npm run preview`: serve `dist/`
+
+Run `npm run build` before committing.
+
+## Layout
+
+- `index.html`: app shell and head metadata
+- `src/main.ts`: entry point
+- `src/style.css`: global styles
+- `wrangler.jsonc`: how Cloudflare builds and serves the app, including branch previews
 
 ## Conventions
 
