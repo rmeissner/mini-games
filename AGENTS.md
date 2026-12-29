@@ -1,17 +1,17 @@
 # Mini Games
 
 Installable PWA with mobile mini games. Purely client-side: no server, no backend APIs.
-Stack: Vite, vanilla TypeScript (no UI framework). `vite-plugin-pwa` (Workbox) is planned.
+Stack: Vite, vanilla TypeScript (no UI framework), `vite-plugin-pwa` (Workbox).
 
 This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` just import it.
 
 ## Commands
 
 - `npm ci`: install dependencies
-- `npm run dev`: dev server
+- `npm run dev`: dev server (no service worker)
 - `npm run typecheck`: type check only
 - `npm run build`: type check and build to `dist/`
-- `npm run preview`: serve `dist/`
+- `npm run preview`: serve `dist/`; use this to test install, offline and update behaviour
 
 Run `npm run build` before committing.
 
@@ -19,12 +19,18 @@ Run `npm run build` before committing.
 
 - `index.html`: app shell and head metadata
 - `src/main.ts`: entry point
+- `src/pwa.ts`: service worker registration and update prompt
 - `src/style.css`: global styles
+- `vite.config.ts`: web app manifest and service worker config
+- `public/`: files served as-is, including icons
 - `wrangler.jsonc`: how Cloudflare builds and serves the app, including branch previews
 
 ## Conventions
 
 - Everything must work offline. Bundle or self-host assets; do not load them from CDNs.
-- Updates are applied only when the user accepts a prompt, so a running game is never reloaded.
+- File types not covered by `globPatterns` in `vite.config.ts` are not available offline. Extend it when adding new ones (e.g. audio).
+- Updates are applied only when the user accepts the prompt, so a running game is never reloaded.
 - Design for phones first: touch input, portrait and landscape, safe-area insets, targets of at least 44px.
 - Do not disable zoom globally; set `touch-action` on the game surface instead.
+- Keep `id` in the manifest unchanged, as it identifies existing installs.
+- `public/icon.svg` is the icon source. When it changes, re-export the PNGs. `icon-maskable-512.png` and `apple-touch-icon.png` need a full-bleed background.
