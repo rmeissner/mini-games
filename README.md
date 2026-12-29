@@ -4,7 +4,7 @@ Installable PWA with mobile mini games. It runs entirely in the browser, can be 
 
 ## Games
 
-- **Sudoku:** generated puzzles (Easy and Medium) that can be solved by logic, without guessing. A final check marks wrong numbers.
+- **Sudoku:** generated puzzles (Easy, Medium and Hard) that can be solved by logic, without guessing. A final check marks wrong numbers.
 
 ## Development
 
