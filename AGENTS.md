@@ -23,6 +23,7 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 
 - `index.html`: app shell and head metadata
 - `src/main.ts`: entry point
+- `src/games/`: one folder per game; game logic is plain TypeScript without DOM access
 - `src/pwa.ts`: service worker registration and update prompt
 - `src/style.css`: global styles
 - `vite.config.ts`: web app manifest and service worker config
@@ -31,6 +32,7 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 
 ## Conventions
 
+- Write named functions as `function` declarations; use arrow functions only for callbacks passed directly to a call and for returned closures.
 - Everything must work offline. Bundle or self-host assets; do not load them from CDNs.
 - File types not covered by `globPatterns` in `vite.config.ts` are not available offline. Extend it when adding new ones (e.g. audio).
 - Updates are applied only when the user accepts the prompt, so a running game is never reloaded.
