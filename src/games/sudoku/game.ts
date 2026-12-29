@@ -1,16 +1,16 @@
 // The state of a game. It is plain data that can be stored as JSON.
 
-import { CELLS, DIGITS } from './board'
+import { bitOf, CELLS } from './board'
 import type { Puzzle } from './generator'
 
 export interface Game extends Puzzle {
   /** The board as the player sees it: the clues and the entered numbers. */
   values: number[]
   /**
-   * The noted possible numbers of each cell, as digits in ascending order, such as "149". A cell
-   * with a number keeps them, hidden, until the number is cleared.
+   * The noted possible numbers of each cell, as a bitmask (see board.ts). A cell with a number
+   * keeps them, hidden, until the number is cleared.
    */
-  notes: string[]
+  notes: number[]
   /** The cells that the last check marked as wrong and that were not changed since. */
   wrong: number[]
   solved: boolean
@@ -19,10 +19,10 @@ export interface Game extends Puzzle {
 }
 
 /** What one cell held before a change. Every change affects only one cell. */
-export type Step = [cell: number, value: number, notes: string, marked: boolean]
+export type Step = [cell: number, value: number, notes: number, marked: boolean]
 
 export function createGame(puzzle: Puzzle): Game {
-  const notes = CELLS.map(() => '')
+  const notes = CELLS.map(() => 0)
   return { ...puzzle, values: [...puzzle.clues], notes, wrong: [], solved: false, history: [] }
 }
 
@@ -32,21 +32,18 @@ export function isClue(game: Game, cell: number): boolean {
 
 /** Enters a number into a cell, or clears it with 0. Clues and solved games stay as they are. */
 export function setCell(game: Game, cell: number, digit: number): void {
-  changeCell(game, cell, digit, game.notes[cell] ?? '')
+  changeCell(game, cell, digit, game.notes[cell] ?? 0)
 }
 
 /** Adds the digit to the notes of an empty cell, or removes it if it is noted already. */
 export function toggleNote(game: Game, cell: number, digit: number): void {
   if (game.values[cell] !== 0) return
-  const noted = game.notes[cell] ?? ''
-  // Keeps the digits that are noted, except that the given one is flipped.
-  const notes = DIGITS.filter((other) => noted.includes(String(other)) !== (other === digit))
-  changeCell(game, cell, 0, notes.join(''))
+  changeCell(game, cell, 0, (game.notes[cell] ?? 0) ^ bitOf(digit))
 }
 
 /** Clears the number of a cell, which shows its notes again, or else clears the notes. */
 export function erase(game: Game, cell: number): void {
-  changeCell(game, cell, 0, game.values[cell] === 0 ? '' : (game.notes[cell] ?? ''))
+  changeCell(game, cell, 0, game.values[cell] === 0 ? 0 : (game.notes[cell] ?? 0))
 }
 
 /** Takes back the latest change, including the removal of a mark. */
@@ -61,9 +58,9 @@ export function undo(game: Game): void {
 }
 
 /** Every change by the player goes through here, so that it can be undone. */
-function changeCell(game: Game, cell: number, value: number, notes: string): void {
+function changeCell(game: Game, cell: number, value: number, notes: number): void {
   const before = game.values[cell] ?? 0
-  const noted = game.notes[cell] ?? ''
+  const noted = game.notes[cell] ?? 0
   if (game.solved || isClue(game, cell) || (value === before && notes === noted)) return
   game.history.push([cell, before, noted, game.wrong.includes(cell)])
   game.values[cell] = value

@@ -1,7 +1,7 @@
 // Connects the Sudoku pages of index.html with the game state.
 
 import './sudoku.css'
-import { CELLS, DIGITS } from './board'
+import { bitOf, CELLS, DIGITS, digitsOf } from './board'
 import {
   check,
   createGame,
@@ -133,7 +133,7 @@ function createButton(className: string, text = ''): HTMLButtonElement {
 function mayReplace(game: Game | undefined): boolean {
   if (!game || game.solved) return true
   const untouched = game.values.every(
-    (value, cell) => value === game.clues[cell] && game.notes[cell] === '',
+    (value, cell) => value === game.clues[cell] && game.notes[cell] === 0,
   )
   return untouched || confirm('Start a new game? The one in progress will be lost.')
 }
@@ -267,7 +267,7 @@ function renderCell(button: HTMLButtonElement, game: Game, cell: number): void {
   const wrong = game.wrong.includes(cell)
 
   // Notes show only while the cell is empty.
-  const notes = value === 0 ? (game.notes[cell] ?? '') : ''
+  const notes = value === 0 ? (game.notes[cell] ?? 0) : 0
 
   if (notes) button.replaceChildren(createNotes(notes))
   else button.textContent = value === 0 ? '' : String(value)
@@ -275,17 +275,17 @@ function renderCell(button: HTMLButtonElement, game: Game, cell: number): void {
   button.classList.toggle('wrong', wrong)
   const kind = clue ? ', clue' : wrong ? ', wrong' : ''
   const position = `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
-  const noted = notes ? `, notes ${[...notes].join(', ')}` : ''
+  const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
   button.ariaLabel = `${position}: ${value || 'empty'}${kind}${noted}`
 }
 
 /** A 3x3 grid in which every noted digit has its own fixed place. */
-function createNotes(notes: string): HTMLElement {
+function createNotes(notes: number): HTMLElement {
   const grid = document.createElement('span')
   grid.className = 'notes'
   for (const digit of DIGITS) {
     const place = document.createElement('span')
-    place.textContent = notes.includes(String(digit)) ? String(digit) : ''
+    place.textContent = notes & bitOf(digit) ? String(digit) : ''
     grid.append(place)
   }
   return grid

@@ -1,7 +1,7 @@
 // Keeps the game in progress on the device. Storage can be unavailable, full or hold anything, so
 // none of these functions throws: without it, the game is just not there after a restart.
 
-import { type Board, CELLS } from './board'
+import { ALL_DIGITS, type Board, CELLS } from './board'
 import type { Game, Step } from './game'
 import { isDifficulty } from './generator'
 
@@ -34,7 +34,7 @@ function parseGame(data: unknown): Game | undefined {
   let saved: Partial<Record<keyof Game | 'version', unknown>> = data
   // Version 1 had no notes and no undo. Such a game is continued without them.
   if (saved.version === 1) {
-    saved = { ...saved, version: VERSION, notes: CELLS.map(() => ''), history: [] }
+    saved = { ...saved, version: VERSION, notes: CELLS.map(() => 0), history: [] }
   }
   const { version, difficulty, clues, solution, values, notes, wrong, history } = saved
   if (version !== VERSION || !isDifficulty(difficulty)) return undefined
@@ -51,7 +51,7 @@ function parseGame(data: unknown): Game | undefined {
   }
   // A clue never has notes.
   if (!Array.isArray(notes) || notes.length !== 81) return undefined
-  if (!notes.every((noted, cell) => isNotes(noted) && (noted === '' || clues[cell] === 0))) {
+  if (!notes.every((noted, cell) => isNotes(noted) && (noted === 0 || clues[cell] === 0))) {
     return undefined
   }
   if (!Array.isArray(history) || !history.every((step) => isStep(step, clues, solution))) {
@@ -69,9 +69,9 @@ function parseGame(data: unknown): Game | undefined {
   }
 }
 
-/** Whether the value lists noted digits: each at most once, in ascending order. */
-function isNotes(value: unknown): value is string {
-  return typeof value === 'string' && /^1?2?3?4?5?6?7?8?9?$/.test(value)
+/** Whether the value is a set of digits: a bitmask from none to all of them. */
+function isNotes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= ALL_DIGITS
 }
 
 /** Whether undoing the step would leave the game in a state that could have been saved. */

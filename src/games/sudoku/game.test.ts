@@ -81,15 +81,15 @@ describe('game', () => {
     toggleNote(game, 3, 4)
     toggleNote(game, 2, 2)
     toggleNote(game, 2, 2)
-    expect(game.notes.slice(0, 4)).toEqual(['', '', '14', '4'])
+    expect(game.notes.slice(0, 4)).toEqual([0, 0, 0b1001, 0b1000])
 
     setCell(game, 2, 4)
     toggleNote(game, 2, 9)
-    expect(game.notes.slice(2, 4)).toEqual(['14', '4'])
+    expect(game.notes.slice(2, 4)).toEqual([0b1001, 0b1000])
     erase(game, 2)
-    expect([game.values[2], game.notes[2]]).toEqual([0, '14'])
+    expect([game.values[2], game.notes[2]]).toEqual([0, 0b1001])
     erase(game, 2)
-    expect(game.notes[2]).toBe('')
+    expect(game.notes[2]).toBe(0)
   })
 
   it('undoes every kind of change, step by step back to the start', () => {
