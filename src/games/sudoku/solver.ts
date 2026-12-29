@@ -59,10 +59,35 @@ const DIGIT_SETS = [0, 1, 2, 3, 4].map((size) =>
   ),
 )
 
+/** One use of a technique, for explaining how a digit was found. */
+export interface Step {
+  technique:
+    | 'nakedSingle'
+    | 'hiddenSingle'
+    | 'lockedCandidates'
+    | 'nakedGroup'
+    | 'hiddenPair'
+    | 'xWing'
+  /** The set of digits that the technique is about. */
+  digits: number
+  /** The cells that these digits go into. */
+  cells: readonly number[]
+  /** The rows, columns or boxes in which the technique was used. */
+  units: number[][]
+  /** For locked candidates, the second unit that all the cells belong to. */
+  sharedUnit?: number[]
+  /** The candidates that were crossed off. None if the technique placed a digit. */
+  removed: { cell: number; digits: number }[]
+}
+
+type Reason = Omit<Step, 'removed'>
+
 interface Grid {
   values: number[]
   /** For each empty cell, the mask of the digits still possible. Filled cells have none. */
   candidates: number[]
+  /** Collects the steps, if they are of interest. */
+  steps?: Step[]
 }
 
 function candidatesOf(grid: Grid, cell: number): number {
@@ -71,34 +96,63 @@ function candidatesOf(grid: Grid, cell: number): number {
 
 export function solve(clues: Board, { maxLevel = 3, without }: Limits = {}): SolveResult {
   const allowed = TECHNIQUES.filter(({ name, level }) => level <= maxLevel && name !== without)
-  const grid: Grid = {
-    values: CELLS.map(() => 0),
-    candidates: CELLS.map(() => ALL_DIGITS),
-  }
-
-  for (const cell of CELLS) {
-    const digit = clues[cell] ?? 0
-    if (digit === 0) continue
-    // Also rejects clues that repeat a digit within a row, column or box.
-    if (!DIGITS.includes(digit) || !(candidatesOf(grid, cell) & bitOf(digit))) {
-      return { solved: false, reason: 'contradiction' }
-    }
-    place(grid, cell, bitOf(digit))
-  }
+  const grid = createGrid(clues)
+  if (!grid) return { solved: false, reason: 'contradiction' }
 
   let level: Level = 1
   // Every round fills a cell, removes a candidate or returns, so this ends.
   while (grid.values.includes(0)) {
     if (hasContradiction(grid)) return { solved: false, reason: 'contradiction' }
-    // `find` stops at the first technique that makes progress, so a harder one is only tried
-    // when all easier ones are of no use.
-    const used = allowed.find((technique) =>
-      'size' in technique ? technique.apply(grid, technique.size) : technique.apply(grid),
-    )
+    const used = applyEasiest(grid, allowed)
     if (!used) return { solved: false, reason: 'stuck' }
     if (used.level > level) level = used.level
   }
   return { solved: true, solution: grid.values, level }
+}
+
+/**
+ * Solves until the first digit is found, and returns all steps up to there. The last one gives the
+ * digit. Returns no steps if there is no digit to be found.
+ */
+export function stepsToNextDigit(board: Board): Step[] {
+  const grid = createGrid(board)
+  if (!grid) return []
+  const steps: Step[] = []
+  grid.steps = steps
+  while (applyEasiest(grid, TECHNIQUES)) {
+    // The singles are the only techniques that place a digit instead of removing candidates.
+    const found = steps.findIndex(({ removed }) => removed.length === 0)
+    if (found !== -1) return steps.slice(0, found + 1)
+  }
+  return []
+}
+
+/** The grid with the clues filled in, or undefined if they are invalid or contradict each other. */
+function createGrid(clues: Board): Grid | undefined {
+  const grid: Grid = {
+    values: CELLS.map(() => 0),
+    candidates: CELLS.map(() => ALL_DIGITS),
+  }
+  for (const cell of CELLS) {
+    const digit = clues[cell] ?? 0
+    if (digit === 0) continue
+    // Also rejects clues that repeat a digit within a row, column or box.
+    if (!DIGITS.includes(digit) || !(candidatesOf(grid, cell) & bitOf(digit))) return undefined
+    place(grid, cell, bitOf(digit))
+  }
+  return grid
+}
+
+type Technique = (typeof TECHNIQUES)[number]
+
+/**
+ * Applies the first technique that makes progress and returns it, or undefined if there is none. A
+ * harder technique is only tried when all easier ones are of no use.
+ */
+function applyEasiest(grid: Grid, techniques: readonly Technique[]): Technique | undefined {
+  return techniques.find((technique) =>
+    'size' in technique ? technique.apply(grid, technique.size) : technique.apply(grid),
+  )
 }
 
 /** Writes the digit into the cell and crosses it off in the cell's row, column and box. */
@@ -130,6 +184,13 @@ function placeNakedSingles(grid: Grid): boolean {
     const mask = candidatesOf(grid, cell)
     if (!hasOneBit(mask)) continue
     place(grid, cell, mask)
+    grid.steps?.push({
+      technique: 'nakedSingle',
+      digits: mask,
+      cells: [cell],
+      units: [],
+      removed: [],
+    })
     progress = true
   }
   return progress
@@ -165,21 +226,39 @@ function placeHiddenSingles(grid: Grid): boolean {
       const cell = unit.find((cell) => candidatesOf(grid, cell) & bit)
       if (cell === undefined) continue
       place(grid, cell, bit)
+      grid.steps?.push({
+        technique: 'hiddenSingle',
+        digits: bit,
+        cells: [cell],
+        units: [unit],
+        removed: [],
+      })
       progress = true
     }
   }
   return progress
 }
 
-/** Crosses the digits of the mask off in the cells. Returns whether any of them was a candidate. */
-function removeCandidates(grid: Grid, cells: readonly number[], mask: number): boolean {
-  let progress = false
+/**
+ * Crosses the digits of the mask off in the cells, and notes down the reason if steps are of
+ * interest. Returns whether any of the digits was a candidate.
+ */
+function removeCandidates(
+  grid: Grid,
+  cells: readonly number[],
+  mask: number,
+  reason: Reason,
+): boolean {
+  const removed: Step['removed'] = []
   for (const cell of cells) {
-    if (!(candidatesOf(grid, cell) & mask)) continue
+    const digits = candidatesOf(grid, cell) & mask
+    if (digits === 0) continue
     grid.candidates[cell] = candidatesOf(grid, cell) & ~mask
-    progress = true
+    removed.push({ cell, digits })
   }
-  return progress
+  if (removed.length === 0) return false
+  grid.steps?.push({ ...reason, removed })
+  return true
 }
 
 /**
@@ -202,7 +281,14 @@ function removeLockedCandidates(grid: Grid): boolean {
       for (const other of UNITS) {
         if (other === unit || !places.every((cell) => other.includes(cell))) continue
         const rest = other.filter((cell) => !places.includes(cell))
-        if (removeCandidates(grid, rest, bit)) progress = true
+        const reason: Reason = {
+          technique: 'lockedCandidates',
+          digits: bit,
+          cells: places,
+          units: [unit],
+          sharedUnit: other,
+        }
+        if (removeCandidates(grid, rest, bit, reason)) progress = true
       }
     }
   }
@@ -231,7 +317,8 @@ function removeNakedGroups(grid: Grid, size: number): boolean {
       const cells = fitting.filter((cell) => (candidatesOf(grid, cell) & ~digits) === 0)
       if (cells.length !== size) continue
       const rest = unit.filter((cell) => !cells.includes(cell))
-      if (removeCandidates(grid, rest, digits)) progress = true
+      const reason: Reason = { technique: 'nakedGroup', digits, cells, units: [unit] }
+      if (removeCandidates(grid, rest, digits, reason)) progress = true
     }
   }
   return progress
@@ -260,7 +347,8 @@ function removeHiddenPairs(grid: Grid): boolean {
         // and the other one could go into either cell.
         const both = cells.every((cell) => (candidatesOf(grid, cell) & pair) === pair)
         if (cells.length !== 2 || !both) continue
-        if (removeCandidates(grid, cells, ALL_DIGITS & ~pair)) progress = true
+        const reason: Reason = { technique: 'hiddenPair', digits: pair, cells, units: [unit] }
+        if (removeCandidates(grid, cells, ALL_DIGITS & ~pair, reason)) progress = true
       }
     }
   }
@@ -285,18 +373,24 @@ function removeXWings(grid: Grid): boolean {
     for (const digit of DIGITS) {
       const bit = bitOf(digit)
       const twoPlaces = lines
-        .map((line) => line.filter((cell) => candidatesOf(grid, cell) & bit))
-        .filter((places) => places.length === 2)
+        .map((line) => ({ line, places: line.filter((cell) => candidatesOf(grid, cell) & bit) }))
+        .filter(({ places }) => places.length === 2)
       for (const [index, first] of twoPlaces.entries()) {
         for (const second of twoPlaces.slice(index + 1)) {
-          const corners = [...first, ...second]
+          const corners = [...first.places, ...second.places]
           const crossed = crossingLines.filter((line) =>
             corners.some((cell) => line.includes(cell)),
           )
           // More than two crossing lines: the places of the two lines do not line up.
           if (crossed.length !== 2) continue
           const rest = crossed.flat().filter((cell) => !corners.includes(cell))
-          if (removeCandidates(grid, rest, bit)) progress = true
+          const reason: Reason = {
+            technique: 'xWing',
+            digits: bit,
+            cells: corners,
+            units: [first.line, second.line],
+          }
+          if (removeCandidates(grid, rest, bit, reason)) progress = true
         }
       }
     }

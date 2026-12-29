@@ -4,7 +4,7 @@ Installable PWA with mobile mini games. It runs entirely in the browser, can be 
 
 ## Games
 
-- **Sudoku:** generated puzzles (Easy, Medium, Hard and Expert) that can be solved by logic, without guessing. Possible numbers can be noted and changes undone. Numbers that are twice in a row, column or box are marked at once. A full board is checked automatically, and a result screen shows the outcome, the time and the best time. Wrong numbers are marked and can be undone back to the last board without a mistake. An unfinished game is saved on the device and can be continued later. The time played is shown, and the best time of each difficulty is kept.
+- **Sudoku:** generated puzzles (Easy, Medium, Hard and Expert) that can be solved by logic, without guessing. Possible numbers can be noted and changes undone. A hint shows the next number and the techniques that lead to it. Numbers that are twice in a row, column or box are marked at once. A full board is checked automatically, and a result screen shows the outcome, the time and the best time. Wrong numbers are marked and can be undone back to the last board without a mistake. An unfinished game is saved on the device and can be continued later. The time played is shown, and the best time of each difficulty solved without hints is kept.
 
 ## Development
 

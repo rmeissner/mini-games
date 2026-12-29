@@ -45,9 +45,15 @@
           <div class="actions">
             <button type="button" data-notes aria-pressed="false">Notes</button>
             <button type="button" data-undo>Undo</button>
+            <button type="button" data-hint>Hint</button>
             <a class="button" href="#sudoku" data-back data-new-game hidden>New game</a>
           </div>
           <p></p>
+          <section class="hint" aria-labelledby="hint-title" hidden>
+            <h2 id="hint-title">Hint</h2>
+            <ol id="hint-steps"></ol>
+            <button type="button" aria-describedby="hint-title hint-steps" data-close-hint>Close</button>
+          </section>
         </div>
       </section>
       <dialog class="result" aria-labelledby="result-title" aria-describedby="result-text">
