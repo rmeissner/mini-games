@@ -1,7 +1,7 @@
 // Solves like a player: a digit is only placed when logic forces it, and nothing is ever tried out.
 // A solved board is therefore the only solution of its clues.
 
-import { type Board, CELLS, DIGITS, PEERS, UNITS } from './board'
+import { ALL_DIGITS, type Board, bitOf, CELLS, DIGITS, PEERS, UNITS } from './board'
 
 /** How hard a technique is. 1: single candidates. 2: locked candidates and pairs. */
 export type Level = 1 | 2
@@ -27,19 +27,6 @@ export type SolveResult =
   // 'stuck': needs more than the allowed techniques, or has several solutions.
   // 'contradiction': the clues have no solution.
   | { solved: false; reason: 'stuck' | 'contradiction' }
-
-// A set of digits is stored as a bitmask: one number with a bit for each digit, from the right.
-// 0b000000101 is the set of 1 and 3. This is much faster than a Set, which matters because the
-// generator runs the solver very often. With two masks a and b:
-//   a | b   digits in a or b
-//   a & b   digits in both
-//   a & ~b  digits in a, but not in b
-const ALL_DIGITS = 0b111111111
-
-/** The set that holds only this digit, e.g. 0b100 for 3. */
-function bitOf(digit: number): number {
-  return 1 << (digit - 1)
-}
 
 /** The digit of a set with one digit, e.g. 3 for 0b100. */
 function digitOf(bit: number): number {

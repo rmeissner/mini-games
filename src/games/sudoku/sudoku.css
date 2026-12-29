@@ -102,6 +102,23 @@ body:has(.game:not([hidden])) {
   line-height: 1;
 }
 
+/* The notes of an empty cell, inside the outline that marks the selected cell. */
+.board .notes {
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  color: #c7d2fe;
+  font-size: 3.2cqi;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.board [aria-current] .notes {
+  color: #fff;
+}
+
 .controls {
   display: grid;
   gap: 0.5rem;
@@ -121,6 +138,28 @@ body:has(.game:not([hidden])) {
 
 .pad [data-erase] {
   font-size: 0.875rem;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+}
+
+.actions > * {
+  padding: 0;
+}
+
+/* Small enough to stay on one line in the narrow controls of landscape. */
+.actions [data-new-game] {
+  font-size: 0.875rem;
+}
+
+/* Outlined while notes mode is off, filled like the other buttons while it is on. */
+.actions [aria-pressed="false"] {
+  border: 2px solid #fbbf24;
+  background: transparent;
+  color: #fbbf24;
 }
 
 .game button:disabled {

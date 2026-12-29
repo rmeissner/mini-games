@@ -4,6 +4,26 @@ export type Board = readonly number[]
 export const DIGITS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const CELLS: readonly number[] = Array.from({ length: 81 }, (_, cell) => cell)
 
+// A set of digits is stored as a bitmask: one number with a bit for each digit, from the right.
+// 0b000000101 is the set of 1 and 3, and 0 is the empty set. This is much faster than a Set, which
+// matters because the generator runs the solver very often, and can be saved as JSON.
+// With two masks a and b:
+//   a | b   digits in a or b
+//   a & b   digits in both
+//   a & ~b  digits in a, but not in b
+//   a ^ b   digits in only one of them, so a ^ bitOf(3) adds 3 to a or removes it
+export const ALL_DIGITS = 0b111111111
+
+/** The set that holds only this digit, e.g. 0b100 for 3. */
+export function bitOf(digit: number): number {
+  return 1 << (digit - 1)
+}
+
+/** The digits of a set in ascending order, e.g. [1, 3] for 0b101. */
+export function digitsOf(mask: number): number[] {
+  return DIGITS.filter((digit) => mask & bitOf(digit))
+}
+
 function rowOf(cell: number): number {
   return Math.floor(cell / 9)
 }

@@ -1,8 +1,18 @@
 // Connects the Sudoku pages of index.html with the game state.
 
 import './sudoku.css'
-import { CELLS, DIGITS } from './board'
-import { check, createGame, type Game, isClue, isFull, setCell } from './game'
+import { bitOf, CELLS, DIGITS, digitsOf } from './board'
+import {
+  check,
+  createGame,
+  erase,
+  type Game,
+  isClue,
+  isFull,
+  setCell,
+  toggleNote,
+  undo,
+} from './game'
 import { type Difficulty, generate } from './generator'
 import { loadGame, saveGame } from './storage'
 
@@ -23,6 +33,8 @@ interface Screen {
   cells: HTMLButtonElement[]
   digits: HTMLButtonElement[]
   erase: HTMLButtonElement
+  notes: HTMLButtonElement
+  undo: HTMLButtonElement
   check: HTMLButtonElement
   status: HTMLElement
   newGame: HTMLElement
@@ -33,6 +45,8 @@ interface Screen {
 interface State {
   game?: Game
   selected?: number
+  /** Whether numbers are noted as possible instead of entered. */
+  noting?: boolean
 }
 
 /** Sets up the Sudoku pages. Returns a function that tells whether there is a game to show. */
@@ -58,7 +72,9 @@ export function setupSudoku(): () => boolean {
   screen.digits.forEach((button, index) => {
     button.addEventListener('click', () => enter(screen, state, index + 1))
   })
-  screen.erase.addEventListener('click', () => enter(screen, state, 0))
+  screen.erase.addEventListener('click', () => eraseSelected(screen, state))
+  screen.notes.addEventListener('click', () => toggleNoting(screen, state))
+  screen.undo.addEventListener('click', () => undoLast(screen, state))
   screen.check.addEventListener('click', () => {
     if (!state.game) return
     check(state.game)
@@ -89,6 +105,8 @@ function createScreen(): Screen {
     cells,
     digits,
     erase,
+    notes: find(page, '[data-notes]'),
+    undo: find(page, '[data-undo]'),
     check: find(page, '[data-check]'),
     status: find(page, '[role="status"]'),
     newGame: find(page, '[data-new-game]'),
@@ -114,7 +132,9 @@ function createButton(className: string, text = ''): HTMLButtonElement {
 /** Asks before an unsolved game is replaced, unless it holds no entries that would be lost. */
 function mayReplace(game: Game | undefined): boolean {
   if (!game || game.solved) return true
-  const untouched = game.values.every((value, cell) => value === game.clues[cell])
+  const untouched = game.values.every(
+    (value, cell) => value === game.clues[cell] && game.notes[cell] === 0,
+  )
   return untouched || confirm('Start a new game? The one in progress will be lost.')
 }
 
@@ -122,6 +142,7 @@ function mayReplace(game: Game | undefined): boolean {
 function start(screen: Screen, state: State, difficulty: Difficulty): void {
   state.game = createGame(generate(difficulty))
   state.selected = undefined
+  state.noting = false
   saveGame(state.game)
   showGame(screen, state)
 }
@@ -144,28 +165,59 @@ function select(screen: Screen, state: State, cell: number): void {
   render(screen, state)
 }
 
-/** Enters the number into the selected cell. The number it already holds clears it, like 0. */
+/**
+ * Enters the number into the selected cell, or toggles it as a note in notes mode. Entering the
+ * number that the cell already holds clears it.
+ */
 function enter(screen: Screen, state: State, digit: number): void {
   const { game, selected } = state
   if (!game || selected === undefined) return
-  setCell(game, selected, game.values[selected] === digit ? 0 : digit)
+  if (state.noting) toggleNote(game, selected, digit)
+  else setCell(game, selected, game.values[selected] === digit ? 0 : digit)
   saveAndRender(screen, state)
 }
 
-/** Keyboard control: arrow keys move the selection, 1-9 enter and 0 or the delete keys erase. */
+function eraseSelected(screen: Screen, state: State): void {
+  if (!state.game || state.selected === undefined) return
+  erase(state.game, state.selected)
+  saveAndRender(screen, state)
+}
+
+function toggleNoting(screen: Screen, state: State): void {
+  if (state.game?.solved) return
+  state.noting = !state.noting
+  render(screen, state)
+}
+
+function undoLast(screen: Screen, state: State): void {
+  if (!state.game) return
+  const focused = document.activeElement === screen.undo
+  undo(state.game)
+  saveAndRender(screen, state)
+  // A disabled button loses the focus, and with it the keys would stop working.
+  if (focused && screen.undo.disabled) screen.notes.focus()
+}
+
+/**
+ * Keyboard control: arrow keys move the selection, 1-9 enter or note, 0 and the delete keys erase,
+ * N switches the notes mode and Ctrl or Cmd with Z undoes.
+ */
 function handleKey(screen: Screen, state: State, event: KeyboardEvent): void {
-  // Leave shortcuts of the browser alone, such as zooming with Ctrl and 0.
-  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.altKey) return
   const step = ARROWS.get(event.key)
-  if (step) {
+  if (event.ctrlKey || event.metaKey) {
+    // Leave other shortcuts of the browser alone, such as zooming with Ctrl and 0.
+    if (event.shiftKey || event.key.toLowerCase() !== 'z') return
+    undoLast(screen, state)
+  } else if (step) {
     const [rows = 0, columns = 0] = step
     screen.cells[neighbour(state.selected, rows, columns)]?.focus()
   } else if (/^[1-9]$/.test(event.key)) {
     enter(screen, state, Number(event.key))
   } else if (['Backspace', 'Delete', '0'].includes(event.key)) {
-    // Unlike the number keys, these clear a cell whatever it holds.
-    if (state.game && state.selected !== undefined) setCell(state.game, state.selected, 0)
-    saveAndRender(screen, state)
+    eraseSelected(screen, state)
+  } else if (event.key.toLowerCase() === 'n') {
+    toggleNoting(screen, state)
   } else {
     return
   }
@@ -192,7 +244,11 @@ function render(screen: Screen, state: State): void {
     // Only one cell is reached with the Tab key, the arrow keys move from there.
     button.tabIndex = cell === (selected ?? 0) ? 0 : -1
   })
-  for (const button of [...screen.digits, screen.erase]) button.disabled = game.solved
+  for (const button of [...screen.digits, screen.erase, screen.notes]) {
+    button.disabled = game.solved
+  }
+  screen.notes.ariaPressed = String(state.noting === true)
+  screen.undo.disabled = game.history.length === 0
   screen.check.disabled = !isFull(game)
   screen.check.hidden = game.solved
   screen.newGame.hidden = !game.solved
@@ -210,12 +266,29 @@ function renderCell(button: HTMLButtonElement, game: Game, cell: number): void {
   const clue = isClue(game, cell)
   const wrong = game.wrong.includes(cell)
 
-  button.textContent = value === 0 ? '' : String(value)
+  // Notes show only while the cell is empty.
+  const notes = value === 0 ? (game.notes[cell] ?? 0) : 0
+
+  if (notes) button.replaceChildren(createNotes(notes))
+  else button.textContent = value === 0 ? '' : String(value)
   button.classList.toggle('clue', clue)
   button.classList.toggle('wrong', wrong)
   const kind = clue ? ', clue' : wrong ? ', wrong' : ''
   const position = `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
-  button.ariaLabel = `${position}: ${value || 'empty'}${kind}`
+  const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
+  button.ariaLabel = `${position}: ${value || 'empty'}${kind}${noted}`
+}
+
+/** A 3x3 grid in which every noted digit has its own fixed place. */
+function createNotes(notes: number): HTMLElement {
+  const grid = document.createElement('span')
+  grid.className = 'notes'
+  for (const digit of DIGITS) {
+    const place = document.createElement('span')
+    place.textContent = notes & bitOf(digit) ? String(digit) : ''
+    grid.append(place)
+  }
+  return grid
 }
 
 /** The result of the check, as long as it applies. */
