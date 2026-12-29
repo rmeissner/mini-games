@@ -88,6 +88,13 @@ function hintText(): (string | null)[] | null {
   return [...document.querySelectorAll('.hint h2, .hint li')].map((line) => line.textContent)
 }
 
+/** The labels of the buttons that the hint offers. */
+function hintActions(): (string | null)[] {
+  return [...document.querySelectorAll('.hint button:not([hidden])')].map(
+    (button) => button.textContent,
+  )
+}
+
 /** The message on the selection page. */
 function loading(): string | null {
   return find('[data-page="sudoku"] [role="status"]').textContent
@@ -299,6 +306,7 @@ describe('sudoku view', () => {
     const index = (Number(row) - 1) * 9 + Number(column) - 1
     expect(PUZZLE.solution[index]).toBe(Number(digit))
     expect(steps.length).toBeGreaterThan(0)
+    expect(hintActions()).toEqual(['Close'])
     expect(cell(index).ariaCurrent).toBe('true')
     expect(cell(index).textContent).toBe('')
     expect(document.activeElement).toBe(find('[data-close-hint]'))
@@ -320,7 +328,63 @@ describe('sudoku view', () => {
     find('[data-hint]').click()
 
     expect(hintText()).toEqual(['1 number is wrong. Correct it first.'])
+    expect(hintActions()).toEqual(['Show mistakes', 'Close'])
+    expect(cellsWith('wrong')).toEqual([])
     expect(cell(2).ariaCurrent).toBe('true')
+  })
+
+  it('shows all mistakes until the next change', () => {
+    cell(2).click()
+    tap(1)
+    cell(3).click()
+    tap(1)
+    find('[data-hint]').click()
+
+    find('[data-show-mistakes]').click()
+    expect(cellsWith('wrong')).toEqual([2, 3])
+    expect(status()).toBe('2 wrong numbers are marked.')
+    expect(hintActions()).toEqual(['Undo mistakes', 'Close'])
+
+    // They stay after closing the hint, which then offers to undo them right away.
+    find('[data-close-hint]').click()
+    expect(cellsWith('wrong')).toEqual([2, 3])
+    find('[data-hint]').click()
+    expect(hintActions()).toEqual(['Undo mistakes', 'Close'])
+    find('[data-close-hint]').click()
+
+    // Any change removes all marks, also a change of another cell.
+    cell(5).click()
+    tap(8)
+    expect(cellsWith('wrong')).toEqual([])
+    expect(status()).toBe('')
+    find('[data-hint]').click()
+    expect(hintActions()).toEqual(['Show mistakes', 'Close'])
+  })
+
+  it('goes back to the last board without mistakes from the hint', () => {
+    cell(2).click()
+    tap(4)
+    cell(3).click()
+    tap(1)
+    cell(5).click()
+    tap(8)
+    find('[data-hint]').click()
+    find('[data-show-mistakes]').click()
+
+    find('[data-reset]').click()
+
+    expect([2, 3, 5].map((index) => cell(index).textContent)).toEqual(['4', '', ''])
+    expect(cellsWith('wrong')).toEqual([])
+    expect(hintText()).toBeNull()
+  })
+
+  it('offers to undo mistakes that the final check has marked', () => {
+    fillBoard({ 2: 9 })
+    find('[data-close]').click()
+
+    find('[data-hint]').click()
+
+    expect(hintActions()).toEqual(['Undo mistakes', 'Close'])
   })
 
   it('is played with the keyboard', () => {
@@ -696,6 +760,18 @@ describe('sudoku timer', () => {
 
     expect(resultText()).toEqual(['Solved!', 'Time 0:10', 'Does not count as a best time'])
     expect(find('[data-difficulty="easy"]').textContent).toBe('Easy')
+  })
+
+  it('sets no best time when mistakes were shown', () => {
+    cell(2).click()
+    tap(1)
+    find('[data-hint]').click()
+    find('[data-show-mistakes]').click()
+    find('[data-reset]').click()
+
+    solveAfter(10)
+
+    expect(resultText()).toContain('Does not count as a best time')
   })
 
   it('sets no best time with a game saved before there was a timer', () => {
