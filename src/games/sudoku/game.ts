@@ -66,6 +66,23 @@ export function undo(game: Game): void {
   if (marked) game.wrong.push(cell)
 }
 
+/**
+ * Takes back changes, the latest first, until no wrong number is left. A game saved before there
+ * was undo cannot go back that far, so the mistakes that remain are marked.
+ */
+export function undoMistakes(game: Game): void {
+  while (game.history.length > 0 && mistakesOf(game).length > 0) undo(game)
+  game.wrong = mistakesOf(game)
+}
+
+/** The cells that hold a number other than the one of the solution. */
+function mistakesOf(game: Game): number[] {
+  return CELLS.filter((cell) => {
+    const value = game.values[cell]
+    return value !== 0 && value !== game.solution[cell]
+  })
+}
+
 /** Every change by the player goes through here, so that it can be undone. */
 function changeCell(game: Game, cell: number, value: number, notes: number): void {
   const before = game.values[cell] ?? 0
@@ -84,7 +101,7 @@ function unmark(game: Game, cell: number): void {
 /** The final check of a full board: marks the wrong cells, or else the game is solved. */
 function check(game: Game): void {
   if (game.values.includes(0)) return
-  game.wrong = CELLS.filter((cell) => game.values[cell] !== game.solution[cell])
+  game.wrong = mistakesOf(game)
   game.solved = game.wrong.length === 0
   // A solved game is finished, so there is nothing left to undo.
   if (game.solved) game.history = []

@@ -47,9 +47,18 @@
             <button type="button" data-undo>Undo</button>
             <a class="button" href="#sudoku" data-back data-new-game hidden>New game</a>
           </div>
-          <p role="status"></p>
+          <p></p>
         </div>
       </section>
+      <dialog class="result" aria-labelledby="result-title" aria-describedby="result-text">
+        <h2 id="result-title">Result</h2>
+        <div id="result-text"></div>
+        <div class="menu">
+          <a class="button" href="#sudoku" data-back>New game</a>
+          <button type="button" data-undo-mistakes>Undo mistakes</button>
+          <button type="button" data-close></button>
+        </div>
+      </dialog>
     </main>
     <div id="update-prompt" role="status">
       <template>

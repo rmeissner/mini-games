@@ -2,9 +2,20 @@
 
 import './sudoku.css'
 import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from './board'
-import { createGame, erase, type Game, isClue, setCell, toggleNote, undo } from './game'
+import { find } from './dom'
+import {
+  createGame,
+  erase,
+  type Game,
+  isClue,
+  setCell,
+  toggleNote,
+  undo,
+  undoMistakes,
+} from './game'
 import { setupGeneration } from './generation'
 import type { Difficulty, Puzzle } from './generator'
+import { createResultScreen, type ResultScreen } from './result'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
 import { createTimer, formatTime, type Timer } from './timer'
 
@@ -42,6 +53,7 @@ interface Screen {
   newGame: HTMLElement
   /** The link on the selection page that leads back to an unsolved game. */
   resume: HTMLElement
+  result: ResultScreen
 }
 
 interface State {
@@ -55,6 +67,8 @@ interface State {
   ticking?: number
   /** Whether solving the game set a new best time. */
   newBest?: boolean
+  /** The best time that was there before the game was solved. */
+  previousBest?: number
 }
 
 /** Sets up the Sudoku pages. Returns a function that tells whether there is a game to show. */
@@ -63,11 +77,13 @@ export function setupSudoku(): () => boolean {
   const state: State = { game: loadGame(), timer: createTimer(0) }
   if (state.game) showGame(screen, state)
   showBestTimes()
+  setupResult(screen, state)
 
   // The route and the visibility of the app decide whether the time runs. A page can come back
   // from the back/forward cache without loading anew, which "pageshow" tells.
   for (const type of ['hashchange', 'pageshow']) {
     window.addEventListener(type, () => {
+      syncResult(screen, state)
       updateTimer(screen, state)
       showBestTimes()
     })
@@ -102,6 +118,53 @@ export function setupSudoku(): () => boolean {
   return () => state.game !== undefined
 }
 
+/** Connects the buttons of the result screen, and opens it if the restored game calls for it. */
+function setupResult(screen: Screen, state: State): void {
+  const { dialog, undo } = screen.result
+  undo.addEventListener('click', () => {
+    if (!state.game) return
+    undoMistakes(state.game)
+    saveAndRender(screen, state)
+    dialog.close()
+  })
+  // Every way of closing ends here, including Escape and the back gesture of Android.
+  dialog.addEventListener('close', () => {
+    updateTimer(screen, state)
+    // Back to the board, so that the keys work. Not if the dialog closed because the page was left.
+    const cell = state.selected ?? state.game?.wrong[0] ?? 0
+    if (location.hash === '#sudoku/game') screen.cells[cell]?.focus()
+  })
+  syncResult(screen, state)
+}
+
+/**
+ * Keeps the result screen with the game page: closes it anywhere else, and opens it on the page for
+ * a full board with mistakes, e.g. after a restart. This runs before the router shows the page, so
+ * it goes by the address.
+ */
+function syncResult(screen: Screen, state: State): void {
+  const { game } = state
+  if (location.hash !== '#sudoku/game') screen.result.dialog.close()
+  else if (game && game.wrong.length > 0 && !game.values.includes(0)) showResult(screen, state)
+}
+
+/** Opens the result screen with the outcome of the final check. The time pauses while it is open. */
+function showResult(screen: Screen, state: State): void {
+  const { game } = state
+  if (!game || screen.result.dialog.open) return
+  screen.result.show({
+    solved: game.solved,
+    mistakes: game.wrong.length,
+    time: state.timer.time(),
+    // A new best time is saved by now, so the one before it was noted down.
+    best: state.newBest ? state.previousBest : loadBestTimes()[game.difficulty],
+    newBest: state.newBest === true,
+    // A game saved before there was undo may have nothing to take back.
+    canUndo: game.history.length > 0,
+  })
+  updateTimer(screen, state)
+}
+
 /** Looks up the game page and fills in the cells and number buttons. */
 function createScreen(): Screen {
   const page = find(document, '[data-page="sudoku-game"]')
@@ -123,17 +186,11 @@ function createScreen(): Screen {
     erase,
     notes: find(page, '[data-notes]'),
     undo: find(page, '[data-undo]'),
-    status: find(page, '[role="status"]'),
+    status: find(page, '.controls p'),
     newGame: find(page, '[data-new-game]'),
     resume: find(document, '[data-continue]'),
+    result: createResultScreen(find<HTMLDialogElement>(document, '.result')),
   }
-}
-
-/** Like querySelector, but for elements that index.html must have. */
-function find<T extends HTMLElement = HTMLElement>(parent: ParentNode, selector: string): T {
-  const element = parent.querySelector<T>(selector)
-  if (!element) throw new Error(`Missing element: ${selector}`)
-  return element
 }
 
 function createButton(className: string, text = ''): HTMLButtonElement {
@@ -171,18 +228,20 @@ function showGame(screen: Screen, state: State): void {
   state.ticking = undefined
   state.timer = createTimer(state.game.time)
   state.newBest = false
+  // The result of a replaced game no longer applies.
+  screen.result.dialog.close()
   render(screen, state)
   updateTimer(screen, state)
 }
 
 /** Whether the player has the unsolved game in front of them. */
-function isPlaying(state: State): boolean {
-  if (!state.game || state.game.solved) return false
+function isPlaying(screen: Screen, state: State): boolean {
+  if (!state.game || state.game.solved || screen.result.dialog.open) return false
   return !document.hidden && location.hash === '#sudoku/game'
 }
 
 /** Starts or pauses the timer. Pausing saves the time, as the app may be closed next. */
-function updateTimer(screen: Screen, state: State, running = isPlaying(state)): void {
+function updateTimer(screen: Screen, state: State, running = isPlaying(screen, state)): void {
   if (running === (state.ticking !== undefined)) return
   state.timer.setRunning(running)
   if (running) {
@@ -218,6 +277,7 @@ function finish(screen: Screen, state: State): void {
   updateTimer(screen, state)
   saveProgress(state)
   if (!state.game?.timed) return
+  state.previousBest = loadBestTimes()[state.game.difficulty]
   state.newBest = saveBestTime(state.game.difficulty, state.game.time)
   showBestTimes()
 }
@@ -254,12 +314,13 @@ function select(screen: Screen, state: State, cell: number): void {
 function enter(screen: Screen, state: State, digit: number): void {
   const { game, selected } = state
   if (!game || game.solved || selected === undefined) return
+  const before = game.values[selected]
   if (state.noting) toggleNote(game, selected, digit)
   else setCell(game, selected, game.values[selected] === digit ? 0 : digit)
   if (game.solved) finish(screen, state)
   saveAndRender(screen, state)
-  // The number buttons are disabled now, so move the focus to what comes next.
-  if (game.solved) screen.newGame.focus()
+  // The final check ran if this filled the board. A tap on a clue, say, changes nothing.
+  if (game.values[selected] !== before && !game.values.includes(0)) showResult(screen, state)
 }
 
 function eraseSelected(screen: Screen, state: State): void {

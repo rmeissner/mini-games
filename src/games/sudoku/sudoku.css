@@ -218,6 +218,75 @@ body:has(.game:not([hidden])) {
   margin: 0;
 }
 
+/* The result screen over the game. It stays clear of notches and fits the screen. */
+.result {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  width: 20rem;
+  max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+  padding: 1rem;
+  border: 2px solid #a5b4fc;
+  border-radius: 0.75rem;
+  background: #312e81;
+  color: inherit;
+  text-align: center;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.result::backdrop {
+  background: rgb(10 8 32 / 70%);
+}
+
+.result h2 {
+  margin: 0 0 0.5rem;
+}
+
+.result p {
+  margin: 0.25rem 0;
+}
+
+.result .menu {
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* The classes of the buttons would otherwise override the hidden attribute. */
+.result [hidden] {
+  display: none;
+}
+
+/* Outlined, as the second choice. */
+.result [data-close] {
+  border: 2px solid #fbbf24;
+  background: transparent;
+  color: #fbbf24;
+}
+
+/*
+ * No taps for a moment after opening, so that a double tap on the last number cannot hit a button
+ * that appeared under the finger.
+ */
+.result[open] .menu {
+  animation: no-taps 0.5s step-end;
+}
+
+@keyframes no-taps {
+  from {
+    pointer-events: none;
+  }
+}
+
+/* Phones held sideways: the buttons next to each other. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .result .menu {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    max-width: none;
+  }
+}
+
 @media (orientation: landscape) {
   /* The controls are next to the board. */
   .game {
