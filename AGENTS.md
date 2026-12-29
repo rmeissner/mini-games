@@ -1,7 +1,8 @@
 # Mini Games
 
 Installable PWA with mobile mini games. Purely client-side: no server, no backend APIs.
-Stack: Vite, vanilla TypeScript (no UI framework), `vite-plugin-pwa` (Workbox).
+Stack: Vite, vanilla TypeScript (no UI framework), `vite-plugin-pwa` (Workbox),
+Biome (linting and formatting), Vitest (tests).
 
 This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` just import it.
 
@@ -10,10 +11,13 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 - `npm ci`: install dependencies
 - `npm run dev`: dev server (no service worker)
 - `npm run typecheck`: type check only
+- `npm run lint`: check lint rules and formatting; warnings fail too
+- `npm run lint:fix`: apply safe fixes and formatting
+- `npm test`: run the tests once
 - `npm run build`: type check and build to `dist/`
 - `npm run preview`: serve `dist/`; use this to test install, offline and update behaviour
 
-Run `npm run build` before committing.
+`npm run lint`, `npm test` and `npm run build` should pass before committing.
 
 ## Layout
 
