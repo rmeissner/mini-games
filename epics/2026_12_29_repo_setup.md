@@ -15,8 +15,6 @@ Set up the repository for Mini Games, an installable PWA with mobile mini games.
 3. PWA support: manifest, icons, service worker and update prompt.
 4. Remove this plan.
 
-A working draft of phases 1 to 3 exists in commit `d3735fd` on branch `claude/pensive-lovelace-ibusx1`. The phases reuse its code.
-
 ---
 
 ## Architecture Decision
