@@ -6,6 +6,8 @@
     <title>Mini Games</title>
     <meta name="description" content="A collection of mobile mini games that work offline." />
     <meta name="theme-color" content="#1e1b4b" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
@@ -13,6 +15,13 @@
       <h1>Mini Games</h1>
       <p>No games yet. Check back soon!</p>
     </main>
+    <div id="update-prompt" role="status">
+      <template>
+        <p>A new version is available.</p>
+        <button type="button" data-action="update">Update</button>
+        <button type="button" data-action="dismiss">Later</button>
+      </template>
+    </div>
     <noscript>Mini Games needs JavaScript to run.</noscript>
   </body>
 </html>

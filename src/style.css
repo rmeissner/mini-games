@@ -21,3 +21,41 @@ body {
 main {
   text-align: center;
 }
+
+button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #fbbf24;
+  color: #1e1b4b;
+  font: inherit;
+  font-weight: 600;
+}
+
+button[data-action='dismiss'] {
+  background: transparent;
+  color: inherit;
+}
+
+#update-prompt {
+  position: fixed;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin-inline: auto;
+  border-radius: 0.75rem;
+  background: #312e81;
+}
+
+#update-prompt:has(button) {
+  padding: 0.75rem 1rem;
+}
+
+#update-prompt p {
+  flex: 1;
+  margin: 0;
+}
