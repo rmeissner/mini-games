@@ -236,6 +236,24 @@ body:has(.game:not([hidden])) {
   font-size: 1.0625rem;
 }
 
+.hint-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+}
+
+/* Small enough to stay on one line in the narrow controls of landscape. */
+.hint-actions > * {
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+/* It appears under the finger that tapped "Show mistakes", so a double tap must not hit it. */
+.hint [data-reset] {
+  animation: no-taps 0.5s step-end;
+}
+
 /* Scrolls if there are many steps. */
 .hint ol {
   overflow-y: auto;

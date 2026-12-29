@@ -54,6 +54,9 @@ interface Screen {
   hint: HTMLButtonElement
   /** Shows the hint in place of the other controls. */
   hintPanel: HTMLElement
+  showMistakes: HTMLButtonElement
+  /** The "Undo mistakes" button of the hint, which takes the place of "Show mistakes". */
+  reset: HTMLButtonElement
   status: HTMLElement
   newGame: HTMLElement
   /** The link on the selection page that leads back to an unsolved game. */
@@ -66,6 +69,8 @@ interface State {
   selected?: number
   /** Whether numbers are noted as possible instead of entered. */
   noting?: boolean
+  /** Whether the player asked to see the mistakes. Lasts until the next change. */
+  showMistakes?: boolean
   /** Counts the time of the game. */
   timer: Timer
   /** The interval that shows the time, set only while the timer runs. */
@@ -119,7 +124,11 @@ export function setupSudoku(): () => boolean {
   screen.notes.addEventListener('click', () => toggleNoting(screen, state))
   screen.undo.addEventListener('click', () => undoLast(screen, state))
   screen.hint.addEventListener('click', () => showHint(screen, state))
-  find(screen.hintPanel, 'button').addEventListener('click', () => closeHint(screen, state))
+  screen.showMistakes.addEventListener('click', () => showMistakes(screen, state))
+  screen.reset.addEventListener('click', () => resetMistakes(screen, state))
+  find(screen.hintPanel, '[data-close-hint]').addEventListener('click', () =>
+    closeHint(screen, state),
+  )
   screen.page.addEventListener('keydown', (event) => handleKey(screen, state, event))
 
   return () => state.game !== undefined
@@ -129,9 +138,7 @@ export function setupSudoku(): () => boolean {
 function setupResult(screen: Screen, state: State): void {
   const { dialog, undo } = screen.result
   undo.addEventListener('click', () => {
-    if (!state.game) return
-    undoMistakes(state.game)
-    saveAndRender(screen, state)
+    resetMistakes(screen, state)
     dialog.close()
   })
   // Every way of closing ends here, including Escape and the back gesture of Android.
@@ -196,6 +203,8 @@ function createScreen(): Screen {
     undo: find(page, '[data-undo]'),
     hint: find(page, '[data-hint]'),
     hintPanel: find(page, '.hint'),
+    showMistakes: find(page, '[data-show-mistakes]'),
+    reset: find(page, '[data-reset]'),
     status: find(page, '.controls p'),
     newGame: find(page, '[data-new-game]'),
     resume: find(document, '[data-continue]'),
@@ -238,6 +247,7 @@ function showGame(screen: Screen, state: State): void {
   state.ticking = undefined
   state.timer = createTimer(state.game.time)
   state.newBest = false
+  state.showMistakes = false
   // The result of a replaced game no longer applies.
   screen.result.dialog.close()
   screen.hintPanel.hidden = true
@@ -309,12 +319,16 @@ function showBestTimes(): void {
 
 /** To be called after every change of the game. */
 function saveAndRender(screen: Screen, state: State): void {
+  state.showMistakes = false
   saveProgress(state)
   render(screen, state)
   closeHint(screen, state)
 }
 
-/** Shows the next number and how to find it, and selects its cell. */
+/**
+ * Shows the next number and how to find it, and selects its cell. If there are mistakes, offers to
+ * show them, or to undo them once they are marked.
+ */
 function showHint(screen: Screen, state: State): void {
   const { game } = state
   if (!game) return
@@ -339,13 +353,41 @@ function showHint(screen: Screen, state: State): void {
   // The list may still be scrolled down from the hint before.
   list.scrollTop = 0
 
+  const allMarked = markedCells(state, game).length === mistakes
+  screen.showMistakes.hidden = mistakes === 0 || allMarked
+  // A game saved before there was undo may have nothing to take back.
+  screen.reset.hidden = mistakes === 0 || !allMarked || game.history.length === 0
+
   if (hint) {
     // A time reached with help does not compare to the others.
     game.timed = false
     saveProgress(state)
     select(screen, state, hint.cell)
   }
-  find(screen.hintPanel, 'button').focus()
+  find(screen.hintPanel, '[data-close-hint]').focus()
+}
+
+/** Marks all wrong numbers until the next change, and offers to undo them. */
+function showMistakes(screen: Screen, state: State): void {
+  if (!state.game) return
+  state.showMistakes = true
+  // This is help, like a hint.
+  state.game.timed = false
+  saveProgress(state)
+  render(screen, state)
+  showHint(screen, state)
+}
+
+/** Goes back to the latest board without a wrong number. */
+function resetMistakes(screen: Screen, state: State): void {
+  if (!state.game) return
+  undoMistakes(state.game)
+  saveAndRender(screen, state)
+}
+
+/** The wrong cells to mark: those found by the last final check, or all if the player asked. */
+function markedCells(state: State, game: Game): number[] {
+  return state.showMistakes ? mistakesOf(game) : game.wrong
 }
 
 /** Brings the controls back, and the focus to the board so that the keys work. */
@@ -438,8 +480,9 @@ function render(screen: Screen, state: State): void {
   if (!game) return
 
   const conflicts = new Set(conflictsOf(game.values))
+  const marked = markedCells(state, game)
   screen.cells.forEach((button, cell) => {
-    renderCell(button, game, cell, conflicts.has(cell))
+    renderCell(button, game, cell, marked.includes(cell), conflicts.has(cell))
     button.ariaCurrent = cell === selected ? 'true' : null
     // Only one cell is reached with the Tab key, the arrow keys move from there.
     button.tabIndex = cell === (selected ?? 0) ? 0 : -1
@@ -456,16 +499,21 @@ function render(screen: Screen, state: State): void {
   screen.resume.textContent = `Continue (${NAMES[game.difficulty]})`
 
   showTime(screen, state)
-  const message = statusOf(game, state.newBest)
+  const message = statusOf(game, marked.length, state.newBest)
   // Writing the same text again could announce it again.
   if (screen.status.textContent !== message) screen.status.textContent = message
 }
 
 /** Shows the content of one cell, and describes it for screen readers. */
-function renderCell(button: HTMLButtonElement, game: Game, cell: number, conflict: boolean): void {
+function renderCell(
+  button: HTMLButtonElement,
+  game: Game,
+  cell: number,
+  wrong: boolean,
+  conflict: boolean,
+): void {
   const value = game.values[cell] ?? 0
   const clue = isClue(game, cell)
-  const wrong = game.wrong.includes(cell)
 
   // Notes show only while the cell is empty.
   const notes = value === 0 ? (game.notes[cell] ?? 0) : 0
@@ -498,12 +546,11 @@ function createNotes(notes: number): HTMLElement {
   return grid
 }
 
-/** The result of the final check, as long as it applies. */
-function statusOf(game: Game, newBest?: boolean): string {
+/** That the game is solved, or how many wrong numbers are marked. */
+function statusOf(game: Game, count: number, newBest?: boolean): string {
   if (game.solved) {
     return `Solved in ${formatTime(game.time)}.${newBest ? ' New best time!' : ''}`
   }
-  const count = game.wrong.length
   if (count === 0) return ''
   return count === 1 ? '1 wrong number is marked.' : `${count} wrong numbers are marked.`
 }
