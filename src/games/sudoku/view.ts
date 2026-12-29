@@ -13,10 +13,16 @@ import {
   toggleNote,
   undo,
 } from './game'
-import { type Difficulty, generate } from './generator'
+import { setupGeneration } from './generation'
+import type { Difficulty, Puzzle } from './generator'
 import { loadGame, saveGame } from './storage'
 
-const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+const NAMES: Record<Difficulty, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+  expert: 'Expert',
+}
 
 /** Row and column steps of the arrow keys. */
 const ARROWS = new Map([
@@ -55,11 +61,13 @@ export function setupSudoku(): () => boolean {
   const state: State = { game: loadGame() }
   if (state.game) showGame(screen, state)
 
+  const generate = setupGeneration((puzzle) => {
+    start(screen, state, puzzle)
+    location.hash = '#sudoku/game'
+  })
   for (const button of document.querySelectorAll<HTMLElement>('[data-difficulty]')) {
     button.addEventListener('click', () => {
-      if (!mayReplace(state.game)) return
-      start(screen, state, button.dataset.difficulty as Difficulty)
-      location.hash = '#sudoku/game'
+      if (mayReplace(state.game)) generate(button)
     })
   }
 
@@ -138,9 +146,9 @@ function mayReplace(game: Game | undefined): boolean {
   return untouched || confirm('Start a new game? The one in progress will be lost.')
 }
 
-/** Generates a new puzzle and shows it, with no cell selected. */
-function start(screen: Screen, state: State, difficulty: Difficulty): void {
-  state.game = createGame(generate(difficulty))
+/** Starts a game with a new puzzle and shows it, with no cell selected. */
+function start(screen: Screen, state: State, puzzle: Puzzle): void {
+  state.game = createGame(puzzle)
   state.selected = undefined
   state.noting = false
   saveGame(state.game)

@@ -21,12 +21,15 @@
       <section data-page="sudoku" hidden>
         <a class="back" href="/" data-back>‹ Mini Games</a>
         <h1 tabindex="-1">Sudoku</h1>
-        <div class="menu">
+        <div class="menu" data-levels>
           <a class="button" href="#sudoku/game" data-continue hidden>Continue</a>
           <button type="button" data-difficulty="easy">Easy</button>
           <button type="button" data-difficulty="medium">Medium</button>
           <button type="button" data-difficulty="hard">Hard</button>
+          <button type="button" data-difficulty="expert">Expert</button>
         </div>
+        <p role="status"></p>
+        <button type="button" data-cancel hidden>Cancel</button>
       </section>
       <section data-page="sudoku-game" class="game" hidden>
         <header>
