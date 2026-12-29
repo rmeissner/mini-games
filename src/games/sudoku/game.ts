@@ -16,6 +16,10 @@ export interface Game extends Puzzle {
   solved: boolean
   /** One step for each change that can be undone, the latest last. */
   history: Step[]
+  /** The time played in milliseconds, as of the last save. Undo does not change it. */
+  time: number
+  /** Whether the time was counted from the start, so that it can be a best time. */
+  timed: boolean
 }
 
 /** What one cell held before a change. Every change affects only one cell. */
@@ -23,7 +27,8 @@ export type Step = [cell: number, value: number, notes: number, marked: boolean]
 
 export function createGame(puzzle: Puzzle): Game {
   const notes = CELLS.map(() => 0)
-  return { ...puzzle, values: [...puzzle.clues], notes, wrong: [], solved: false, history: [] }
+  const values = [...puzzle.clues]
+  return { ...puzzle, values, notes, wrong: [], solved: false, history: [], time: 0, timed: true }
 }
 
 export function isClue(game: Game, cell: number): boolean {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import indexHtml from '../../../index.html?raw'
 import { PUZZLE } from './test-utils'
 import { setupSudoku } from './view'
@@ -50,8 +50,26 @@ function tabbable(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('.cell[tabindex="0"]')]
 }
 
+/** Records the listeners that the app adds to the window and the document. */
+let listenerSpies: { target: EventTarget; spy: MockInstance<EventTarget['addEventListener']> }[] =
+  []
+
+/** Removes these listeners, so that an app opened before does not react anymore. */
+function closeApp(): void {
+  for (const { target, spy } of listenerSpies) {
+    for (const [type, listener] of spy.mock.calls) target.removeEventListener(type, listener)
+    spy.mockRestore()
+  }
+  listenerSpies = []
+}
+
 /** Loads the pages anew, as opening the app does. Saved data stays. */
 function openApp(): () => boolean {
+  closeApp()
+  listenerSpies = [window, document].map((target: EventTarget) => ({
+    target,
+    spy: vi.spyOn(target, 'addEventListener'),
+  }))
   const page = new DOMParser().parseFromString(indexHtml, 'text/html')
   document.body.innerHTML = page.body.innerHTML
   return setupSudoku()
@@ -133,7 +151,7 @@ describe('sudoku view', () => {
     fillBoard()
     find('[data-check]').click()
 
-    expect(status()).toBe('Solved! Well done.')
+    expect(status()).toMatch(/^Solved in 0:0\d\./)
     expect(find('[data-check]').hidden).toBe(true)
     expect(find<HTMLAnchorElement>('[data-new-game]').hidden).toBe(false)
     cell(2).click()
@@ -274,5 +292,141 @@ describe('sudoku view', () => {
     find('[data-check]').click()
     expect(openApp()()).toBe(false)
     expect(continueLabel()).toBeNull()
+  })
+})
+
+describe('sudoku timer', () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get')
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    localStorage.clear()
+    hidden.mockReturnValue(false)
+    history.replaceState(null, '', '#sudoku')
+    openApp()
+    find('[data-difficulty="easy"]').click()
+    visit('#sudoku/game')
+  })
+
+  afterEach(() => {
+    closeApp()
+    vi.useRealTimers()
+  })
+
+  function visit(hash: string): void {
+    history.replaceState(null, '', hash)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+
+  function setHidden(value: boolean): void {
+    hidden.mockReturnValue(value)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+
+  function time(): string | null {
+    return find('[role="timer"]').textContent
+  }
+
+  function savedTime(): number {
+    return JSON.parse(localStorage.getItem('sudoku-game') ?? 'null').time
+  }
+
+  function solveAfter(seconds: number): void {
+    vi.advanceTimersByTime(seconds * 1000)
+    fillBoard()
+    find('[data-check]').click()
+  }
+
+  function playAgain(): void {
+    visit('#sudoku')
+    find('[data-difficulty="easy"]').click()
+    visit('#sudoku/game')
+  }
+
+  it('runs only while the game is shown and the app is visible', () => {
+    vi.advanceTimersByTime(3000)
+    expect(time()).toBe('0:03')
+
+    setHidden(true)
+    setHidden(true)
+    expect(savedTime()).toBe(3000)
+    vi.advanceTimersByTime(60_000)
+    setHidden(false)
+    setHidden(false)
+    vi.advanceTimersByTime(2000)
+    expect(time()).toBe('0:05')
+
+    visit('#sudoku')
+    vi.advanceTimersByTime(60_000)
+    expect(vi.getTimerCount()).toBe(0)
+    visit('#sudoku/game')
+    vi.advanceTimersByTime(1000)
+    expect(time()).toBe('0:06')
+  })
+
+  it('saves the time now and then, on closing, and continues it when opened again', () => {
+    vi.advanceTimersByTime(7000)
+    expect(savedTime()).toBe(5000)
+
+    window.dispatchEvent(new Event('pagehide'))
+    expect(savedTime()).toBe(7000)
+    vi.advanceTimersByTime(60_000)
+    // Back from the back/forward cache.
+    window.dispatchEvent(new Event('pageshow'))
+    vi.advanceTimersByTime(1000)
+    expect(time()).toBe('0:08')
+
+    window.dispatchEvent(new Event('pagehide'))
+    openApp()
+    expect(time()).toBe('0:08')
+    vi.advanceTimersByTime(1000)
+    expect(time()).toBe('0:09')
+  })
+
+  it('starts anew with a new game', () => {
+    vi.advanceTimersByTime(3000)
+    visit('#sudoku')
+    find('[data-difficulty="easy"]').click()
+
+    expect(time()).toBe('0:00')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops when solved, and shows the best time of the difficulty', () => {
+    const easy = find('[data-difficulty="easy"]')
+    expect(easy.textContent).toBe('Easy')
+
+    solveAfter(250)
+    vi.advanceTimersByTime(5000)
+    expect(time()).toBe('4:10')
+    expect(status()).toBe('Solved in 4:10. New best time!')
+    expect(easy.textContent).toBe('Easy Best 4:10')
+    expect(find('[data-difficulty="medium"]').textContent).toBe('Medium')
+
+    playAgain()
+    solveAfter(300)
+    expect(status()).toBe('Solved in 5:00.')
+    expect(easy.textContent).toBe('Easy Best 4:10')
+
+    playAgain()
+    solveAfter(3600)
+    playAgain()
+    solveAfter(100)
+    expect(status()).toBe('Solved in 1:40. New best time!')
+    openApp()
+    expect(find('[data-difficulty="easy"]').textContent).toBe('Easy Best 1:40')
+  })
+
+  it('sets no best time with a game saved before there was a timer', () => {
+    const saved = JSON.parse(localStorage.getItem('sudoku-game') ?? 'null')
+    const { time: _, timed, ...old } = saved
+    closeApp()
+    localStorage.setItem('sudoku-game', JSON.stringify({ ...old, version: 2 }))
+    openApp()
+
+    solveAfter(10)
+
+    expect(status()).toBe('Solved in 0:10.')
+    expect(find('[data-difficulty="easy"]').textContent).toBe('Easy')
   })
 })

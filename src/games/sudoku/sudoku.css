@@ -33,6 +33,19 @@ body:has(.game:not([hidden])) {
   justify-self: start;
 }
 
+/* Digits of equal width, so that the time does not jump. */
+.game [role="timer"] {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The best time on the button of its difficulty. On a narrow button it moves to a second line. */
+[data-difficulty] small {
+  margin-inline: 0.25rem;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
 .board {
   display: grid;
   grid-template: repeat(9, 1fr) / repeat(9, 1fr);
@@ -203,8 +216,16 @@ body:has(.game:not([hidden])) {
     grid-area: board;
   }
 
+  /* Tighter, so that a long time fits next to the heading above the narrow controls. */
   .game header {
     grid-area: header;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.25rem;
+  }
+
+  .game h1,
+  .game [role="timer"] {
+    font-size: 0.9375rem;
   }
 
   .controls {

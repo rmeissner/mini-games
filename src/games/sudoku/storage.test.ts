@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { check, createGame, type Game, setCell, toggleNote, undo } from './game'
-import { loadGame, saveGame } from './storage'
+import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
 import { PUZZLE } from './test-utils'
 
 /** A game with notes and with one right and one wrong number, marked as by a check. */
@@ -12,12 +12,13 @@ function playedGame(): Game {
   setCell(game, 2, 4)
   setCell(game, 3, 9)
   game.wrong = [3]
+  game.time = 65_000
   return game
 }
 
 /** The saved data of a played game, with some of it replaced. */
 function savedWith(changes: object): string {
-  return JSON.stringify({ version: 2, ...playedGame(), ...changes })
+  return JSON.stringify({ version: 3, ...playedGame(), ...changes })
 }
 
 /** A board or other list of cells with one of them replaced. */
@@ -45,14 +46,49 @@ describe('storage', () => {
 
     while (game.history.length > 0) undo(game)
 
-    expect(game).toEqual(createGame(PUZZLE))
+    // Undo does not turn back the time.
+    expect(game).toEqual({ ...createGame(PUZZLE), time: 65_000 })
   })
 
-  it('continues a game saved without notes and undo', () => {
-    const { notes, history, ...old } = playedGame()
+  it('continues a game saved without notes, undo and time, which sets no best time', () => {
+    const { notes, history, time, timed, ...old } = playedGame()
     localStorage.setItem('sudoku-game', JSON.stringify({ version: 1, ...old }))
 
-    expect(loadGame()).toEqual({ ...old, notes: createGame(PUZZLE).notes, history: [] })
+    const added = { notes: createGame(PUZZLE).notes, history: [], time: 0, timed: false }
+    expect(loadGame()).toEqual({ ...old, ...added })
+  })
+
+  it('continues a game saved without time, which sets no best time', () => {
+    const { time, timed, ...old } = playedGame()
+    localStorage.setItem('sudoku-game', JSON.stringify({ version: 2, ...old }))
+
+    expect(loadGame()).toEqual({ ...old, time: 0, timed: false })
+  })
+
+  it('replaces a best time only with a faster one of the same difficulty', () => {
+    expect(loadBestTimes()).toEqual({})
+
+    expect(saveBestTime('easy', 250_900)).toBe(true)
+    expect(saveBestTime('hard', 600_000)).toBe(true)
+    // Both are shown as 4:10, so this is no better time.
+    expect(saveBestTime('easy', 250_100)).toBe(false)
+    expect(saveBestTime('easy', 300_000)).toBe(false)
+    expect(loadBestTimes()).toEqual({ easy: 250_000, hard: 600_000 })
+
+    expect(saveBestTime('easy', 249_999)).toBe(true)
+    expect(loadBestTimes()).toEqual({ easy: 249_000, hard: 600_000 })
+  })
+
+  it.each([
+    ['text that is not JSON', '{'],
+    ['null', 'null'],
+    ['another version', '{"version":2,"times":{"easy":1000}}'],
+    ['no times', '{"version":1}'],
+    ['broken entries', '{"version":1,"times":{"easy":-1,"medium":"9","toString":1}}'],
+  ])('ignores best times with %s', (_, data) => {
+    localStorage.setItem('sudoku-best-times', data)
+
+    expect(loadBestTimes()).toEqual({})
   })
 
   it('removes the saved game once it is solved', () => {
@@ -90,6 +126,9 @@ describe('storage', () => {
     ['notes with more than 9 digits', savedWith({ notes: changed(playedGame().notes, 5, 512) })],
     ['notes on a clue', savedWith({ notes: changed(playedGame().notes, 0, 1) })],
     ['a missing history', savedWith({ history: undefined })],
+    ['a missing time', savedWith({ time: undefined })],
+    ['a negative time', savedWith({ time: -1 })],
+    ['a missing time flag', savedWith({ timed: undefined })],
     ['a step that is no list', savedWith({ history: [2] })],
     ['a short step', savedWith({ history: [[2, 0, 0]] })],
     ['a step on a clue', savedWith({ history: [[0, 0, 0, false]] })],
@@ -114,5 +153,7 @@ describe('storage', () => {
     expect(() => saveGame(playedGame())).not.toThrow()
     expect(() => saveGame({ ...playedGame(), solved: true })).not.toThrow()
     expect(loadGame()).toBeUndefined()
+    expect(saveBestTime('easy', 1000)).toBe(false)
+    expect(loadBestTimes()).toEqual({})
   })
 })

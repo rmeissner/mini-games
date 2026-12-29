@@ -14,9 +14,15 @@ import {
   undo,
 } from './game'
 import { type Difficulty, generate } from './generator'
-import { loadGame, saveGame } from './storage'
+import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
+import { createTimer, formatTime, type Timer } from './timer'
 
 const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+
+/** How often the shown time is brought up to date, in milliseconds. */
+const TICK = 200
+/** How much time played may be lost if the app is killed without notice, in milliseconds. */
+const SAVE_EVERY = 5000
 
 /** Row and column steps of the arrow keys. */
 const ARROWS = new Map([
@@ -30,6 +36,7 @@ const ARROWS = new Map([
 interface Screen {
   page: HTMLElement
   heading: HTMLElement
+  time: HTMLElement
   cells: HTMLButtonElement[]
   digits: HTMLButtonElement[]
   erase: HTMLButtonElement
@@ -47,13 +54,31 @@ interface State {
   selected?: number
   /** Whether numbers are noted as possible instead of entered. */
   noting?: boolean
+  /** Counts the time of the game. */
+  timer: Timer
+  /** The interval that shows the time, set only while the timer runs. */
+  ticking?: number
+  /** Whether solving the game set a new best time. */
+  newBest?: boolean
 }
 
 /** Sets up the Sudoku pages. Returns a function that tells whether there is a game to show. */
 export function setupSudoku(): () => boolean {
   const screen = createScreen()
-  const state: State = { game: loadGame() }
+  const state: State = { game: loadGame(), timer: createTimer(0) }
   if (state.game) showGame(screen, state)
+  showBestTimes()
+
+  // The route and the visibility of the app decide whether the time runs. A page can come back
+  // from the back/forward cache without loading anew, which "pageshow" tells.
+  for (const type of ['hashchange', 'pageshow']) {
+    window.addEventListener(type, () => {
+      updateTimer(screen, state)
+      showBestTimes()
+    })
+  }
+  document.addEventListener('visibilitychange', () => updateTimer(screen, state))
+  window.addEventListener('pagehide', () => updateTimer(screen, state, false))
 
   for (const button of document.querySelectorAll<HTMLElement>('[data-difficulty]')) {
     button.addEventListener('click', () => {
@@ -78,6 +103,7 @@ export function setupSudoku(): () => boolean {
   screen.check.addEventListener('click', () => {
     if (!state.game) return
     check(state.game)
+    if (state.game.solved) finish(screen, state)
     saveAndRender(screen, state)
     // The check button is hidden now, so move the focus to its replacement.
     if (state.game.solved) screen.newGame.focus()
@@ -102,6 +128,7 @@ function createScreen(): Screen {
   return {
     page,
     heading: find(page, 'h1'),
+    time: find(page, '[role="timer"]'),
     cells,
     digits,
     erase,
@@ -151,12 +178,79 @@ function start(screen: Screen, state: State, difficulty: Difficulty): void {
 function showGame(screen: Screen, state: State): void {
   if (!state.game) return
   screen.heading.textContent = `${NAMES[state.game.difficulty]} Sudoku`
+  // The timer of a game that was replaced must not go on.
+  clearInterval(state.ticking)
+  state.ticking = undefined
+  state.timer = createTimer(state.game.time)
+  state.newBest = false
   render(screen, state)
+  updateTimer(screen, state)
+}
+
+/** Whether the player has the unsolved game in front of them. */
+function isPlaying(state: State): boolean {
+  if (!state.game || state.game.solved) return false
+  return !document.hidden && location.hash === '#sudoku/game'
+}
+
+/** Starts or pauses the timer. Pausing saves the time, as the app may be closed next. */
+function updateTimer(screen: Screen, state: State, running = isPlaying(state)): void {
+  if (running === (state.ticking !== undefined)) return
+  state.timer.setRunning(running)
+  if (running) {
+    state.ticking = window.setInterval(() => tick(screen, state), TICK)
+  } else {
+    clearInterval(state.ticking)
+    state.ticking = undefined
+    saveProgress(state)
+    showTime(screen, state)
+  }
+}
+
+/** Shows the running time, and saves it now and then. */
+function tick(screen: Screen, state: State): void {
+  showTime(screen, state)
+  if (state.game && state.timer.time() - state.game.time >= SAVE_EVERY) saveProgress(state)
+}
+
+function showTime(screen: Screen, state: State): void {
+  const text = formatTime(state.timer.time())
+  if (screen.time.textContent !== text) screen.time.textContent = text
+}
+
+/** Saves the game with the time played up to now. */
+function saveProgress(state: State): void {
+  if (!state.game) return
+  state.game.time = Math.floor(state.timer.time())
+  saveGame(state.game)
+}
+
+/** Stops the time of a solved game and records it, if it was counted from the start. */
+function finish(screen: Screen, state: State): void {
+  updateTimer(screen, state)
+  saveProgress(state)
+  if (!state.game?.timed) return
+  state.newBest = saveBestTime(state.game.difficulty, state.game.time)
+  showBestTimes()
+}
+
+/** Shows the best time of each difficulty on its button, which is also part of its name. */
+function showBestTimes(): void {
+  const times = loadBestTimes()
+  for (const button of document.querySelectorAll<HTMLElement>('[data-difficulty]')) {
+    const difficulty = button.dataset.difficulty as Difficulty
+    const time = times[difficulty]
+    button.textContent = NAMES[difficulty]
+    if (time === undefined) continue
+    const best = document.createElement('small')
+    best.textContent = `Best ${formatTime(time)}`
+    button.append(' ', best)
+  }
 }
 
 /** To be called after every change of the game. */
 function saveAndRender(screen: Screen, state: State): void {
-  if (state.game) saveGame(state.game)
+  saveProgress(state)
   render(screen, state)
 }
 
@@ -255,7 +349,8 @@ function render(screen: Screen, state: State): void {
   screen.resume.hidden = game.solved
   screen.resume.textContent = `Continue (${NAMES[game.difficulty]})`
 
-  const message = statusOf(game)
+  showTime(screen, state)
+  const message = statusOf(game, state.newBest)
   // Writing the same text again could announce it again.
   if (screen.status.textContent !== message) screen.status.textContent = message
 }
@@ -292,8 +387,10 @@ function createNotes(notes: number): HTMLElement {
 }
 
 /** The result of the check, as long as it applies. */
-function statusOf(game: Game): string {
-  if (game.solved) return 'Solved! Well done.'
+function statusOf(game: Game, newBest?: boolean): string {
+  if (game.solved) {
+    return `Solved in ${formatTime(game.time)}.${newBest ? ' New best time!' : ''}`
+  }
   const count = game.wrong.length
   if (count === 0) return ''
   return count === 1 ? '1 wrong number is marked.' : `${count} wrong numbers are marked.`
