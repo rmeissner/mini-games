@@ -34,6 +34,11 @@ export function generate(difficulty: Difficulty, random: Random = Math.random): 
   return { difficulty, clues, solution }
 }
 
+/** Whether a value, e.g. from storage, names a difficulty. */
+export function isDifficulty(value: unknown): value is Difficulty {
+  return typeof value === 'string' && Object.hasOwn(MIN_CLUES, value)
+}
+
 /** A random completely filled board. */
 function randomSolution(random: Random): Board {
   const board: number[] = CELLS.map(() => 0)

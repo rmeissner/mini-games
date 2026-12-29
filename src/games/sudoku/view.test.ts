@@ -4,7 +4,10 @@ import indexHtml from '../../../index.html?raw'
 import { PUZZLE } from './test-utils'
 import { setupSudoku } from './view'
 
-vi.mock('./generator', () => ({ generate: () => PUZZLE }))
+vi.mock('./generator', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./generator')>()),
+  generate: () => PUZZLE,
+}))
 
 function find<T extends HTMLElement = HTMLButtonElement>(selector: string): T {
   const element = document.querySelector<T>(selector)
@@ -42,12 +45,29 @@ function tabbable(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('.cell[tabindex="0"]')]
 }
 
+/** Loads the pages anew, as opening the app does. Saved data stays. */
+function openApp(): () => boolean {
+  const page = new DOMParser().parseFromString(indexHtml, 'text/html')
+  document.body.innerHTML = page.body.innerHTML
+  return setupSudoku()
+}
+
+/** The link to the game in progress, or null while it is hidden. */
+function continueLabel(): string | null {
+  const link = find<HTMLAnchorElement>('[data-continue]')
+  return link.hidden ? null : link.textContent
+}
+
 describe('sudoku view', () => {
+  const confirm = vi.fn<(message: string) => boolean>()
+
   beforeEach(() => {
-    const page = new DOMParser().parseFromString(indexHtml, 'text/html')
-    document.body.innerHTML = page.body.innerHTML
-    const hasGame = setupSudoku()
+    localStorage.clear()
+    confirm.mockReset()
+    vi.stubGlobal('confirm', confirm)
+    const hasGame = openApp()
     expect(hasGame()).toBe(false)
+    expect(continueLabel()).toBeNull()
     find('[data-difficulty="easy"]').click()
     expect(hasGame()).toBe(true)
   })
@@ -138,5 +158,51 @@ describe('sudoku view', () => {
       press(key)
       expect(cell(11).textContent).toBe('')
     }
+  })
+
+  it('restores the game and its marks when the app is opened again', () => {
+    fillBoard({ 2: 9 })
+    find('[data-check]').click()
+
+    const hasGame = openApp()
+
+    expect(hasGame()).toBe(true)
+    expect(continueLabel()).toBe('Continue (Easy)')
+    expect(find('.game h1').textContent).toBe('Easy Sudoku')
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 9, wrong')
+    expect(cell(3).textContent).toBe('6')
+    expect(status()).toBe('1 wrong number is marked.')
+  })
+
+  it('asks before replacing a game with entries, and keeps it if declined', () => {
+    find('[data-difficulty="medium"]').click()
+    expect(confirm).not.toHaveBeenCalled()
+
+    cell(2).click()
+    tap(4)
+    find('[data-difficulty="easy"]').click()
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(cell(2).textContent).toBe('4')
+
+    confirm.mockReturnValue(true)
+    find('[data-difficulty="easy"]').click()
+    expect(cell(2).textContent).toBe('')
+    openApp()
+    expect(cell(2).textContent).toBe('')
+  })
+
+  it('removes a solved game, but keeps showing it', () => {
+    fillBoard()
+    find('[data-check]').click()
+
+    expect(continueLabel()).toBeNull()
+    expect(cell(2).textContent).toBe('4')
+    find('[data-difficulty="easy"]').click()
+    expect(confirm).not.toHaveBeenCalled()
+
+    fillBoard()
+    find('[data-check]').click()
+    expect(openApp()()).toBe(false)
+    expect(continueLabel()).toBeNull()
   })
 })

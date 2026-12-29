@@ -4,6 +4,7 @@ import './sudoku.css'
 import { CELLS, DIGITS } from './board'
 import { check, createGame, type Game, isClue, isFull, setCell } from './game'
 import { type Difficulty, generate } from './generator'
+import { loadGame, saveGame } from './storage'
 
 const NAMES: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium' }
 
@@ -25,6 +26,8 @@ interface Screen {
   check: HTMLButtonElement
   status: HTMLElement
   newGame: HTMLElement
+  /** The link on the selection page that leads back to an unsolved game. */
+  resume: HTMLElement
 }
 
 interface State {
@@ -32,13 +35,15 @@ interface State {
   selected?: number
 }
 
-/** Sets up the Sudoku pages. Returns a function that tells whether a game was started. */
+/** Sets up the Sudoku pages. Returns a function that tells whether there is a game to show. */
 export function setupSudoku(): () => boolean {
   const screen = createScreen()
-  const state: State = {}
+  const state: State = { game: loadGame() }
+  if (state.game) showGame(screen, state)
 
   for (const button of document.querySelectorAll<HTMLElement>('[data-difficulty]')) {
     button.addEventListener('click', () => {
+      if (!mayReplace(state.game)) return
       start(screen, state, button.dataset.difficulty as Difficulty)
       location.hash = '#sudoku/game'
     })
@@ -57,7 +62,7 @@ export function setupSudoku(): () => boolean {
   screen.check.addEventListener('click', () => {
     if (!state.game) return
     check(state.game)
-    render(screen, state)
+    saveAndRender(screen, state)
     // The check button is hidden now, so move the focus to its replacement.
     if (state.game.solved) screen.newGame.focus()
   })
@@ -87,6 +92,7 @@ function createScreen(): Screen {
     check: find(page, '[data-check]'),
     status: find(page, '[role="status"]'),
     newGame: find(page, '[data-new-game]'),
+    resume: find(document, '[data-continue]'),
   }
 }
 
@@ -105,11 +111,31 @@ function createButton(className: string, text = ''): HTMLButtonElement {
   return button
 }
 
+/** Asks before an unsolved game is replaced, unless it holds no entries that would be lost. */
+function mayReplace(game: Game | undefined): boolean {
+  if (!game || game.solved) return true
+  const untouched = game.values.every((value, cell) => value === game.clues[cell])
+  return untouched || confirm('Start a new game? The one in progress will be lost.')
+}
+
 /** Generates a new puzzle and shows it, with no cell selected. */
 function start(screen: Screen, state: State, difficulty: Difficulty): void {
   state.game = createGame(generate(difficulty))
   state.selected = undefined
-  screen.heading.textContent = `${NAMES[difficulty]} Sudoku`
+  saveGame(state.game)
+  showGame(screen, state)
+}
+
+/** Puts a new or restored game on the game page. */
+function showGame(screen: Screen, state: State): void {
+  if (!state.game) return
+  screen.heading.textContent = `${NAMES[state.game.difficulty]} Sudoku`
+  render(screen, state)
+}
+
+/** To be called after every change of the game. */
+function saveAndRender(screen: Screen, state: State): void {
+  if (state.game) saveGame(state.game)
   render(screen, state)
 }
 
@@ -123,7 +149,7 @@ function enter(screen: Screen, state: State, digit: number): void {
   const { game, selected } = state
   if (!game || selected === undefined) return
   setCell(game, selected, game.values[selected] === digit ? 0 : digit)
-  render(screen, state)
+  saveAndRender(screen, state)
 }
 
 /** Keyboard control: arrow keys move the selection, 1-9 enter and 0 or the delete keys erase. */
@@ -139,7 +165,7 @@ function handleKey(screen: Screen, state: State, event: KeyboardEvent): void {
   } else if (['Backspace', 'Delete', '0'].includes(event.key)) {
     // Unlike the number keys, these clear a cell whatever it holds.
     if (state.game && state.selected !== undefined) setCell(state.game, state.selected, 0)
-    render(screen, state)
+    saveAndRender(screen, state)
   } else {
     return
   }
@@ -155,7 +181,7 @@ function neighbour(cell: number | undefined, rows: number, columns: number): num
   return row * 9 + column
 }
 
-/** Brings the whole game page up to date with the state. */
+/** Brings the game page, and the link to it on the selection page, up to date with the state. */
 function render(screen: Screen, state: State): void {
   const { game, selected } = state
   if (!game) return
@@ -170,6 +196,8 @@ function render(screen: Screen, state: State): void {
   screen.check.disabled = !isFull(game)
   screen.check.hidden = game.solved
   screen.newGame.hidden = !game.solved
+  screen.resume.hidden = game.solved
+  screen.resume.textContent = `Continue (${NAMES[game.difficulty]})`
 
   const message = statusOf(game)
   // Writing the same text again could announce it again.
