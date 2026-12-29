@@ -4,7 +4,7 @@ Installable PWA with mobile mini games. It runs entirely in the browser, can be 
 
 ## Games
 
-- **Sudoku:** generated puzzles (Easy, Medium, Hard and Expert) that can be solved by logic, without guessing. Possible numbers can be noted and changes undone. A final check marks wrong numbers. An unfinished game is saved on the device and can be continued later.
+- **Sudoku:** generated puzzles (Easy, Medium, Hard and Expert) that can be solved by logic, without guessing. Possible numbers can be noted and changes undone. A final check marks wrong numbers. An unfinished game is saved on the device and can be continued later. The time played is shown, and the best time of each difficulty is kept.
 
 ## Development
 
