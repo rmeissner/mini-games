@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { check, createGame, type Game, setCell } from './game'
+import { check, createGame, type Game, setCell, toggleNote, undo } from './game'
 import { loadGame, saveGame } from './storage'
 import { PUZZLE } from './test-utils'
 
-/** A game with one right and one wrong number, the wrong one marked as by a check. */
+/** A game with notes and with one right and one wrong number, marked as by a check. */
 function playedGame(): Game {
   const game = createGame(PUZZLE)
+  toggleNote(game, 5, 2)
+  toggleNote(game, 5, 8)
   setCell(game, 2, 4)
   setCell(game, 3, 9)
   game.wrong = [3]
@@ -15,11 +17,11 @@ function playedGame(): Game {
 
 /** The saved data of a played game, with some of it replaced. */
 function savedWith(changes: object): string {
-  return JSON.stringify({ version: 1, ...playedGame(), ...changes })
+  return JSON.stringify({ version: 2, ...playedGame(), ...changes })
 }
 
-/** A board of the puzzle with one cell replaced. */
-function changed(board: readonly number[], cell: number, digit: unknown): unknown[] {
+/** A board or other list of cells with one of them replaced. */
+function changed(board: readonly unknown[], cell: number, digit: unknown): unknown[] {
   return board.map((other, index) => (index === cell ? digit : other))
 }
 
@@ -34,6 +36,23 @@ describe('storage', () => {
 
     expect(loadGame()).toEqual(playedGame())
     expect(localStorage.length).toBe(1)
+  })
+
+  it('restores a game that can still be undone to the start', () => {
+    saveGame(playedGame())
+    const game = loadGame()
+    if (!game) throw new Error('No saved game')
+
+    while (game.history.length > 0) undo(game)
+
+    expect(game).toEqual(createGame(PUZZLE))
+  })
+
+  it('continues a game saved without notes and undo', () => {
+    const { notes, history, ...old } = playedGame()
+    localStorage.setItem('sudoku-game', JSON.stringify({ version: 1, ...old }))
+
+    expect(loadGame()).toEqual({ ...old, notes: createGame(PUZZLE).notes, history: [] })
   })
 
   it('removes the saved game once it is solved', () => {
@@ -65,6 +84,21 @@ describe('storage', () => {
     ['marks that are no list', savedWith({ wrong: 3 })],
     ['a mark on a right number', savedWith({ wrong: [0] })],
     ['a mark outside the board', savedWith({ wrong: [81] })],
+    ['missing notes', savedWith({ notes: undefined })],
+    ['too few notes', savedWith({ notes: [] })],
+    ['notes that are no text', savedWith({ notes: changed(playedGame().notes, 5, 2) })],
+    ['unordered notes', savedWith({ notes: changed(playedGame().notes, 5, '82') })],
+    ['notes on a clue', savedWith({ notes: changed(playedGame().notes, 0, '1') })],
+    ['a missing history', savedWith({ history: undefined })],
+    ['a step that is no list', savedWith({ history: [2] })],
+    ['a short step', savedWith({ history: [[2, 0, '']] })],
+    ['a step on a clue', savedWith({ history: [[0, 0, '', false]] })],
+    ['a step outside the board', savedWith({ history: [[81, 0, '', false]] })],
+    ['a step with a number above 9', savedWith({ history: [[2, 10, '', false]] })],
+    ['a step with broken notes', savedWith({ history: [[2, 0, '11', false]] })],
+    ['a step without a mark flag', savedWith({ history: [[2, 0, '', 1]] })],
+    ['a step that marks an empty cell', savedWith({ history: [[2, 0, '', true]] })],
+    ['a step that marks a right number', savedWith({ history: [[2, 4, '', true]] })],
   ])('ignores %s', (_, data) => {
     localStorage.setItem('sudoku-game', data)
 

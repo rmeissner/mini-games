@@ -23,8 +23,9 @@ function tap(digit: number): void {
   find(`.digit:nth-child(${digit})`).click()
 }
 
-function press(key: string): void {
-  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+function press(key: string, modifiers: KeyboardEventInit = {}): void {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers })
+  document.activeElement?.dispatchEvent(event)
 }
 
 /** Taps in the solution, except for the given wrong entries. */
@@ -34,6 +35,10 @@ function fillBoard(mistakes: Record<number, number> = {}): void {
     cell(index).click()
     tap(mistakes[index] ?? digit)
   })
+}
+
+function undoButton(): HTMLButtonElement {
+  return find('[data-undo]')
 }
 
 function status(): string | null {
@@ -135,6 +140,8 @@ describe('sudoku view', () => {
     press('Backspace')
     expect(cell(2).textContent).toBe('4')
     expect(find('.digit').disabled).toBe(true)
+    expect(find('[data-notes]').disabled).toBe(true)
+    expect(find('[data-undo]').disabled).toBe(true)
   })
 
   it('is played with the keyboard', () => {
@@ -158,6 +165,69 @@ describe('sudoku view', () => {
       press(key)
       expect(cell(11).textContent).toBe('')
     }
+  })
+
+  it('notes numbers while Notes is on', () => {
+    const notes = find('[data-notes]')
+    cell(2).click()
+    expect(notes.ariaPressed).toBe('false')
+    notes.click()
+    expect(notes.ariaPressed).toBe('true')
+
+    tap(4)
+    tap(1)
+    expect(cell(2).textContent).toBe('14')
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: empty, notes 1, 4')
+
+    notes.click()
+    tap(2)
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: 2')
+    find('[data-erase]').click()
+    expect(cell(2).textContent).toBe('14')
+    find('[data-erase]').click()
+    expect(cell(2).textContent).toBe('')
+  })
+
+  it('switches Notes with the N key and undoes with Ctrl or Cmd and Z', () => {
+    cell(2).focus()
+    press('n')
+    press('7')
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: empty, notes 7')
+    press('N')
+    press('7')
+    expect(cell(2).textContent).toBe('7')
+
+    press('z', { ctrlKey: true })
+    expect(cell(2).ariaLabel).toBe('Row 1, column 3: empty, notes 7')
+    press('z', { metaKey: true })
+    expect(cell(2).textContent).toBe('')
+  })
+
+  it('enables Undo only when there is something to undo, also after opening again', () => {
+    expect(undoButton().disabled).toBe(true)
+    cell(2).click()
+    tap(4)
+    expect(undoButton().disabled).toBe(false)
+
+    openApp()
+    undoButton().focus()
+    undoButton().click()
+
+    expect(cell(2).textContent).toBe('')
+    expect(undoButton().disabled).toBe(true)
+    // The focus stays on the page, so that the keys keep working.
+    expect(document.activeElement).toBe(find('[data-notes]'))
+  })
+
+  it('asks before replacing a game that only has notes', () => {
+    find('[data-notes]').click()
+    cell(2).click()
+    tap(4)
+
+    find('[data-difficulty="easy"]').click()
+
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(cell(2).textContent).toBe('4')
   })
 
   it('restores the game and its marks when the app is opened again', () => {

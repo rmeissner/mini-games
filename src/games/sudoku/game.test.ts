@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { check, createGame, type Game, isFull, setCell } from './game'
+import { check, createGame, erase, type Game, isFull, setCell, toggleNote, undo } from './game'
 import { PUZZLE } from './test-utils'
 
 /** A game with the solution filled in, except for the given wrong entries. */
@@ -69,6 +69,84 @@ describe('game', () => {
     setCell(game, 2, 0)
 
     expect(game.solved).toBe(true)
+    expect(game.values).toEqual(PUZZLE.solution)
+  })
+
+  it('notes numbers on empty cells only, and keeps them under an entered number', () => {
+    const game = createGame(PUZZLE)
+
+    toggleNote(game, 0, 1)
+    toggleNote(game, 2, 4)
+    toggleNote(game, 2, 1)
+    toggleNote(game, 3, 4)
+    toggleNote(game, 2, 2)
+    toggleNote(game, 2, 2)
+    expect(game.notes.slice(0, 4)).toEqual(['', '', '14', '4'])
+
+    setCell(game, 2, 4)
+    toggleNote(game, 2, 9)
+    expect(game.notes.slice(2, 4)).toEqual(['14', '4'])
+    erase(game, 2)
+    expect([game.values[2], game.notes[2]]).toEqual([0, '14'])
+    erase(game, 2)
+    expect(game.notes[2]).toBe('')
+  })
+
+  it('undoes every kind of change, step by step back to the start', () => {
+    const game = createGame(PUZZLE)
+    const changes = [
+      () => toggleNote(game, 2, 4),
+      () => setCell(game, 2, 9),
+      () => setCell(game, 2, 4),
+      () => erase(game, 2),
+      () => erase(game, 2),
+      () => toggleNote(game, 3, 6),
+      () => toggleNote(game, 3, 6),
+    ]
+    const states = changes.map((change) => {
+      const before = structuredClone(game)
+      change()
+      return before
+    })
+
+    for (const before of states.reverse()) {
+      undo(game)
+      expect(game).toEqual(before)
+    }
+    undo(game)
+    expect(game).toEqual(createGame(PUZZLE))
+  })
+
+  it('adds no step for an action that changes nothing', () => {
+    const game = createGame(PUZZLE)
+
+    setCell(game, 0, 9)
+    erase(game, 0)
+    erase(game, 2)
+    setCell(game, 2, 0)
+    toggleNote(game, 0, 1)
+
+    expect(game.history).toEqual([])
+  })
+
+  it('brings back the mark of a failed check along with the wrong number', () => {
+    const game = filledGame({ 2: 9 })
+    check(game)
+    setCell(game, 2, 4)
+
+    undo(game)
+    expect([game.values[2], game.wrong]).toEqual([9, [2]])
+    // Taking back the entry of the wrong number removes its mark with it.
+    while (game.values[2] !== 0) undo(game)
+    expect(game.wrong).toEqual([])
+  })
+
+  it('cannot undo a solved game', () => {
+    const game = filledGame()
+    check(game)
+
+    undo(game)
+
     expect(game.values).toEqual(PUZZLE.solution)
   })
 })

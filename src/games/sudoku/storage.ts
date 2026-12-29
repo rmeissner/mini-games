@@ -1,13 +1,13 @@
 // Keeps the game in progress on the device. Storage can be unavailable, full or hold anything, so
 // none of these functions throws: without it, the game is just not there after a restart.
 
-import type { Board } from './board'
-import type { Game } from './game'
+import { type Board, CELLS } from './board'
+import type { Game, Step } from './game'
 import { isDifficulty } from './generator'
 
 const KEY = 'sudoku-game'
 /** To be increased when the saved data changes in a way that older data no longer fits. */
-const VERSION = 1
+const VERSION = 2
 
 /** Saves the game, or removes the saved one once the game is solved. */
 export function saveGame(game: Game): void {
@@ -31,8 +31,12 @@ export function loadGame(): Game | undefined {
 /** Checks saved data, which may be broken or from another version of the app. */
 function parseGame(data: unknown): Game | undefined {
   if (typeof data !== 'object' || data === null) return undefined
-  const saved: Partial<Record<keyof Game | 'version', unknown>> = data
-  const { version, difficulty, clues, solution, values, wrong } = saved
+  let saved: Partial<Record<keyof Game | 'version', unknown>> = data
+  // Version 1 had no notes and no undo. Such a game is continued without them.
+  if (saved.version === 1) {
+    saved = { ...saved, version: VERSION, notes: CELLS.map(() => ''), history: [] }
+  }
+  const { version, difficulty, clues, solution, values, notes, wrong, history } = saved
   if (version !== VERSION || !isDifficulty(difficulty)) return undefined
   if (!isBoard(clues, 0) || !isBoard(solution, 1) || !isBoard(values, 0)) return undefined
   // A clue is the right number of its cell, and the player cannot change it.
@@ -45,7 +49,40 @@ function parseGame(data: unknown): Game | undefined {
   if (!Array.isArray(wrong) || !wrong.every((cell) => isMistake(values, solution, cell))) {
     return undefined
   }
-  return { difficulty, clues, solution, values: [...values], wrong, solved: false }
+  // A clue never has notes.
+  if (!Array.isArray(notes) || notes.length !== 81) return undefined
+  if (!notes.every((noted, cell) => isNotes(noted) && (noted === '' || clues[cell] === 0))) {
+    return undefined
+  }
+  if (!Array.isArray(history) || !history.every((step) => isStep(step, clues, solution))) {
+    return undefined
+  }
+  return {
+    difficulty,
+    clues,
+    solution,
+    values: [...values],
+    notes,
+    wrong,
+    solved: false,
+    history,
+  }
+}
+
+/** Whether the value lists noted digits: each at most once, in ascending order. */
+function isNotes(value: unknown): value is string {
+  return typeof value === 'string' && /^1?2?3?4?5?6?7?8?9?$/.test(value)
+}
+
+/** Whether undoing the step would leave the game in a state that could have been saved. */
+function isStep(step: unknown, clues: Board, solution: Board): step is Step {
+  if (!Array.isArray(step) || step.length !== 4) return false
+  const [cell, value, notes, marked] = step
+  // Only cells without a clue can be changed, which also rules out cells outside the board.
+  if (clues[cell] !== 0 || !Number.isInteger(value) || value < 0 || value > 9) return false
+  if (!isNotes(notes) || typeof marked !== 'boolean') return false
+  // As above, only a wrong number can be marked.
+  return !marked || (value !== 0 && value !== solution[cell])
 }
 
 /** Whether the value names a cell that holds a number other than the right one. */
