@@ -12,7 +12,7 @@ const solution = parseBoard(`
   859761423 426853791 713924856
   961537284 287419635 345286179
 `)
-// Has one solution, but needs far more than singles.
+// Has one solution, but needs far more than singles and pairs.
 const hardPuzzle = parseBoard(`
   8........ ..36..... .7..9.2..
   .5...7... ....457.. ...1...3.
@@ -31,14 +31,49 @@ describe('solver', () => {
     expect(countSolutions(puzzle)).toBe(1)
     expect(isValidSolution(solution)).toBe(true)
 
-    expect(solve(puzzle)).toEqual({ solved: true, solution })
+    expect(solve(puzzle)).toEqual({ solved: true, solution, level: 1 })
   })
 
   it('accepts a full board', () => {
-    expect(solve(solution)).toEqual({ solved: true, solution })
+    expect(solve(solution)).toEqual({ solved: true, solution, level: 1 })
   })
 
-  it('gives up on a puzzle that needs more than singles', () => {
+  // Each of these puzzles cannot be solved without its technique, not even with all the others.
+  it.each([
+    [
+      'lockedCandidates',
+      `........7 4..2.58.. ...9.8.34
+       ..8...... .1...45.. ..739....
+       6...321.5 ......... ..2416.8.`,
+    ],
+    [
+      'nakedPairs',
+      `5..3.2... ...5..3.. .6..897.5
+       ...2....1 74.....6. 6.2....9.
+       ..7.4.... 9..1..... 4....3.28`,
+    ],
+    [
+      'hiddenPairs',
+      `.4...7.8. ..2.68.7. ......1..
+       .5.4...92 4..7....3 ....156..
+       ......... .29.74... .87.5...1`,
+    ],
+  ] as const)('needs %s for a puzzle', (technique, text) => {
+    const clues = parseBoard(text)
+    expect(countSolutions(clues)).toBe(1)
+    const stuck = { solved: false, reason: 'stuck' }
+
+    expect(solve(clues, { maxLevel: 1 })).toEqual(stuck)
+    expect(solve(clues, { without: technique })).toEqual(stuck)
+    const result = solve(clues)
+    expect(result).toMatchObject({ solved: true, level: 2 })
+    // The solution keeps the clues and follows the rules, so it is the only one there is.
+    const solved = result.solved ? result.solution : []
+    expect(isValidSolution(solved)).toBe(true)
+    expect(clues).toEqual(solved.map((digit, cell) => (clues[cell] === 0 ? 0 : digit)))
+  })
+
+  it('gives up on a puzzle that needs more than pairs', () => {
     expect(countSolutions(hardPuzzle)).toBe(1)
 
     expect(solve(hardPuzzle)).toEqual({ solved: false, reason: 'stuck' })
