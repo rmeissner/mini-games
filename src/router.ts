@@ -13,7 +13,7 @@ export function setupRouter(hasGame: () => boolean): void {
   function show(): void {
     // A history entry without state is new, so note which page led to it.
     if (!history.state) history.replaceState({ from: current ?? null }, '')
-    // A game is lost by a reload, so go on to where a new one can be started.
+    // Without a game, e.g. after reloading a solved one, go on to where one can be started.
     if (location.hash === '#sudoku/game' && !hasGame()) {
       goUp('#sudoku')
       return
