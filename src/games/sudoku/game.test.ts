@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { conflictsOf } from './board'
-import { createGame, erase, type Game, setCell, toggleNote, undo } from './game'
+import { createGame, erase, type Game, setCell, toggleNote, undo, undoMistakes } from './game'
 import { PUZZLE } from './test-utils'
 
 /** A game with the solution filled in, except for the given wrong entries. */
@@ -100,6 +100,37 @@ describe('game', () => {
 
     expect(game.solved).toBe(true)
     expect(game.values).toEqual(PUZZLE.solution)
+  })
+
+  it('undoes mistakes back to the latest board without a wrong number', () => {
+    const game = createGame(PUZZLE)
+    setCell(game, 2, 4)
+    toggleNote(game, 3, 6)
+    const right = structuredClone(game)
+    // All but the first entry, with mistakes in two of them.
+    setCell(game, 3, 1)
+    PUZZLE.solution.forEach((digit, cell) => {
+      if (cell > 3) setCell(game, cell, cell === 74 ? 1 : digit)
+    })
+    expect(game.wrong).toEqual([3, 74])
+
+    undoMistakes(game)
+
+    expect(game).toEqual(right)
+  })
+
+  it('marks the mistakes that are older than the undo history', () => {
+    const game = filledGame({ 2: 9, 74: 1 })
+    // As restored from a save without history, followed by a change of one of the mistakes.
+    game.history = []
+    setCell(game, 2, 8)
+    erase(game, 3)
+
+    undoMistakes(game)
+
+    expect(game.history).toEqual([])
+    expect([game.values[2], game.values[74]]).toEqual([9, 1])
+    expect(game.wrong).toEqual([2, 74])
   })
 
   it('notes numbers on empty cells only, and keeps them under an entered number', () => {

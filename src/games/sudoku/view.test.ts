@@ -62,7 +62,24 @@ function cellsWith(className: string): number[] {
 }
 
 function status(): string | null {
-  return find('.game [role="status"]').textContent
+  return find('.controls p').textContent
+}
+
+function dialog(): HTMLDialogElement {
+  return find<HTMLDialogElement>('.result')
+}
+
+/** The title and the lines of the result screen, or null while it is closed. */
+function resultText(): (string | null)[] | null {
+  if (!dialog().open) return null
+  return [...document.querySelectorAll('.result h2, .result p')].map((line) => line.textContent)
+}
+
+/** The labels of the buttons that the result screen offers. */
+function actions(): (string | null)[] {
+  return [...document.querySelectorAll<HTMLElement>('.result .menu > :not([hidden])')].map(
+    (button) => button.textContent,
+  )
 }
 
 /** The message on the selection page. */
@@ -183,12 +200,23 @@ describe('sudoku view', () => {
 
   it('announces a solved puzzle and locks the board', () => {
     fillBoard({ 2: 9 })
+    find('.result [data-close]').click()
     cell(2).click()
     tap(4)
 
     expect(status()).toMatch(/^Solved in 0:0\d\./)
     expect(find<HTMLAnchorElement>('[data-new-game]').hidden).toBe(false)
-    expect(document.activeElement).toBe(find('[data-new-game]'))
+    expect(resultText()?.[0]).toBe('Solved!')
+    expect(actions()).toEqual(['New game', 'Show board'])
+    expect(document.activeElement).toBe(find('.result [data-close]'))
+    // Keys behind the dialog do nothing to the board.
+    press('Backspace')
+    press('9')
+    expect(cell(2).textContent).toBe('4')
+
+    find('.result [data-close]').click()
+    expect(dialog().open).toBe(false)
+    expect(document.activeElement).toBe(cell(2))
     cell(2).click()
     press('Backspace')
     press('9')
@@ -196,6 +224,65 @@ describe('sudoku view', () => {
     expect(find('.digit').disabled).toBe(true)
     expect(find('[data-notes]').disabled).toBe(true)
     expect(find('[data-undo]').disabled).toBe(true)
+  })
+
+  it('opens the result screen after each check with mistakes, and on return', () => {
+    history.replaceState(null, '', '#sudoku/game')
+    fillBoard({ 2: 9 })
+
+    expect(resultText()).toEqual(['Not quite', '1 number is wrong', 'Time 0:00'])
+    expect(actions()).toEqual(['Undo mistakes', 'Keep playing'])
+    find('.result [data-close]').click()
+    expect(cellsWith('wrong')).toEqual([2])
+    // A clue cannot be changed, so no check runs.
+    cell(0).click()
+    tap(1)
+    expect(dialog().open).toBe(false)
+
+    // The next number on the full board is checked again.
+    cell(3).click()
+    tap(1)
+    expect(resultText()?.[1]).toBe('2 numbers are wrong')
+
+    history.replaceState(null, '', '#sudoku')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(dialog().open).toBe(false)
+    history.replaceState(null, '', '#sudoku/game')
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(resultText()?.[1]).toBe('2 numbers are wrong')
+  })
+
+  it('undoes mistakes from the result screen, also after opening again', () => {
+    history.replaceState(null, '', '#sudoku/game')
+    cell(2).click()
+    tap(4)
+    PUZZLE.solution.forEach((digit, index) => {
+      if (index <= 2 || PUZZLE.clues[index] !== 0) return
+      cell(index).click()
+      tap(index === 3 ? 1 : digit)
+    })
+    openApp()
+    expect(resultText()?.[1]).toBe('1 number is wrong')
+
+    find('.result [data-undo-mistakes]').click()
+
+    expect(dialog().open).toBe(false)
+    expect([cell(2).textContent, cell(3).textContent, cell(5).textContent]).toEqual(['4', '', ''])
+    expect(cellsWith('wrong')).toEqual([])
+    expect(status()).toBe('')
+    expect(document.activeElement).toBe(cell(0))
+  })
+
+  it('offers no undo when there is nothing to take back', () => {
+    history.replaceState(null, '', '#sudoku/game')
+    fillBoard({ 2: 9 })
+    const saved = JSON.parse(localStorage.getItem('sudoku-game') ?? 'null')
+    closeApp()
+    localStorage.setItem('sudoku-game', JSON.stringify({ ...saved, history: [] }))
+
+    openApp()
+
+    expect(actions()).toEqual(['Keep playing'])
   })
 
   it('is played with the keyboard', () => {
@@ -529,12 +616,14 @@ describe('sudoku timer', () => {
     vi.advanceTimersByTime(5000)
     expect(time()).toBe('4:10')
     expect(status()).toBe('Solved in 4:10. New best time!')
+    expect(resultText()).toEqual(['Solved!', 'Time 4:10', 'New best time!'])
     expect(easy.textContent).toBe('Easy Best 4:10')
     expect(find('[data-difficulty="medium"]').textContent).toBe('Medium')
 
     playAgain()
     solveAfter(300)
     expect(status()).toBe('Solved in 5:00.')
+    expect(resultText()).toEqual(['Solved!', 'Time 5:00', 'Best time 4:10'])
     expect(easy.textContent).toBe('Easy Best 4:10')
 
     playAgain()
@@ -542,8 +631,23 @@ describe('sudoku timer', () => {
     playAgain()
     solveAfter(100)
     expect(status()).toBe('Solved in 1:40. New best time!')
+    expect(resultText()).toEqual(['Solved!', 'Time 1:40', 'New best time!', 'Previous best 4:10'])
     openApp()
     expect(find('[data-difficulty="easy"]').textContent).toBe('Easy Best 1:40')
+  })
+
+  it('pauses while the result screen shows mistakes', () => {
+    vi.advanceTimersByTime(3000)
+    fillBoard({ 2: 9 })
+    setHidden(true)
+    setHidden(false)
+    vi.advanceTimersByTime(60_000)
+    expect(time()).toBe('0:03')
+
+    // As Escape does it too.
+    dialog().close()
+    vi.advanceTimersByTime(2000)
+    expect(time()).toBe('0:05')
   })
 
   it('sets no best time with a game saved before there was a timer', () => {
