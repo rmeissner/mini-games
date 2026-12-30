@@ -1,8 +1,7 @@
 :root {
-  color-scheme: dark;
   font-family: system-ui, sans-serif;
-  background: #1e1b4b;
-  color: #eef2ff;
+  background: var(--color-background);
+  color: var(--color-text);
 }
 
 * {
@@ -33,8 +32,8 @@ button,
   padding: 0 1rem;
   border: 0;
   border-radius: 0.5rem;
-  background: #fbbf24;
-  color: #1e1b4b;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font: inherit;
   font-weight: 600;
 }
@@ -65,7 +64,7 @@ button,
   align-items: center;
   min-width: 44px;
   min-height: 44px;
-  color: #c7d2fe;
+  color: var(--color-text-muted);
 }
 
 /* The display values above and in the games would otherwise override the hidden attribute. */
@@ -89,7 +88,7 @@ button[data-action="dismiss"] {
   max-width: 28rem;
   margin-inline: auto;
   border-radius: 0.75rem;
-  background: #312e81;
+  background: var(--color-surface);
 }
 
 #update-prompt:has(button) {

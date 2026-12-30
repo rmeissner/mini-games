@@ -1,0 +1,10 @@
+/* The colors that only Sudoku needs. The others are in src/theme.css. */
+:root {
+  --sudoku-cell-border: #4f46e5;
+  --sudoku-clue: #37307a;
+  --sudoku-selected: #6d28d9;
+  --sudoku-on-selected: #fff;
+  --sudoku-wrong: #7f1d1d;
+  --sudoku-on-wrong: #fee2e2;
+  --sudoku-conflict: #fca5a5;
+}

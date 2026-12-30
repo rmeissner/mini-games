@@ -1,5 +1,6 @@
 // Connects the Sudoku pages of index.html with the game state.
 
+import './theme.css'
 import './sudoku.css'
 import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from './board'
 import { find } from './dom'
