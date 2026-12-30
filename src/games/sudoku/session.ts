@@ -1,9 +1,17 @@
 // The state of play, and one function for each thing the player can do to the board. The view calls
-// these and only reads the state, so the rules of playing can be tested without a page.
+// these and only reads the state, so the rules of playing can be tested without a page. The time
+// played and saving are handled here too.
 
 import * as rules from './model/game'
 import { type Hint, hintFor } from './model/hint'
 import type { Puzzle } from './model/puzzle'
+import { type BestTimes, loadBestTimes, loadGame, saveBestTime, saveGame } from './model/storage'
+import { createTimer } from './model/timer'
+
+export type { BestTimes }
+
+/** How much time played may be lost if the app is killed without notice, in milliseconds. */
+const SAVE_EVERY = 5000
 
 export interface SessionState {
   readonly game?: rules.Game
@@ -12,6 +20,10 @@ export interface SessionState {
   readonly noting: boolean
   /** Whether the player asked to see the mistakes. Lasts until the next change. */
   readonly mistakesShown: boolean
+  /** Whether solving the game set a new best time. */
+  readonly newBest?: boolean
+  /** The best time that was there before the game was solved. */
+  readonly previousBest?: number
 }
 
 /** What a number did: nothing can be entered now, or it was taken, maybe with the final check. */
@@ -31,8 +43,8 @@ export interface Session {
   readonly state: SessionState
   /** The wrong cells to mark: those found by the last final check, or all if the player asked. */
   markedCells(): readonly number[]
-  /** Starts a game with a new puzzle and returns it. */
-  start(puzzle: Puzzle): rules.Game
+  /** Starts a game with a new puzzle. */
+  start(puzzle: Puzzle): void
   select(cell: number): void
   /**
    * Enters the number into the selected cell, or toggles it as a note in notes mode. Entering the
@@ -46,16 +58,28 @@ export interface Session {
   showHint(): Advice | undefined
   showMistakes(): boolean
   undoMistakes(): boolean
-  /** Notes down the time played, which the view counts. */
-  setTime(time: number): void
+  /**
+   * To be told whether the player has the game in front of them. Returns whether the time runs,
+   * which it does only for an unsolved game.
+   */
+  setActive(active: boolean): boolean
+  /** The time played in milliseconds. */
+  time(): number
+  /** To be called regularly while the time runs. Saves if the last save is a while ago. */
+  saveNowAndThen(): void
+  bestTimes(): BestTimes
 }
 
-export function createSession(saved?: rules.Game): Session {
+/** Continues the saved game, if there is one. */
+export function createSession(now?: () => number): Session {
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
-    game: saved,
+    game: loadGame(),
     noting: false,
     mistakesShown: false,
   }
+  let timer = createTimer(state.game?.time ?? 0, now)
+  let active = false
+  let running = false
 
   function markedCells(): readonly number[] {
     const { game, mistakesShown } = state
@@ -63,13 +87,15 @@ export function createSession(saved?: rules.Game): Session {
     return mistakesShown ? rules.mistakesOf(game) : game.wrong
   }
 
-  function start(puzzle: Puzzle): rules.Game {
-    const game = rules.createGame(puzzle)
-    state.game = game
+  function start(puzzle: Puzzle): void {
+    state.game = rules.createGame(puzzle)
     state.selected = undefined
     state.noting = false
     state.mistakesShown = false
-    return game
+    state.newBest = undefined
+    timer = createTimer(0, now)
+    startOrStopTimer()
+    save()
   }
 
   function select(cell: number): void {
@@ -83,6 +109,10 @@ export function createSession(saved?: rules.Game): Session {
     if (state.noting) rules.toggleNote(game, selected, digit)
     else rules.setCell(game, selected, before === digit ? 0 : digit)
     state.mistakesShown = false
+    // Solving stops the time, which is saved before the best time is recorded.
+    startOrStopTimer()
+    save()
+    if (game.solved) recordBestTime(game)
     // The final check ran if this filled the board. A tap on a clue, say, changes nothing.
     const checked = game.values[selected] !== before && !game.values.includes(0)
     return checked ? 'checked' : 'entered'
@@ -93,6 +123,7 @@ export function createSession(saved?: rules.Game): Session {
     if (!game || selected === undefined) return false
     rules.erase(game, selected)
     state.mistakesShown = false
+    save()
     return true
   }
 
@@ -106,6 +137,7 @@ export function createSession(saved?: rules.Game): Session {
     if (!state.game) return false
     rules.undo(state.game)
     state.mistakesShown = false
+    save()
     return true
   }
 
@@ -119,6 +151,7 @@ export function createSession(saved?: rules.Game): Session {
     if (hint) {
       rules.markHelped(game)
       state.selected = hint.cell
+      save()
     }
     return {
       hint,
@@ -134,6 +167,7 @@ export function createSession(saved?: rules.Game): Session {
     state.mistakesShown = true
     // This is help, like a hint.
     rules.markHelped(state.game)
+    save()
     return true
   }
 
@@ -141,11 +175,44 @@ export function createSession(saved?: rules.Game): Session {
     if (!state.game) return false
     rules.undoMistakes(state.game)
     state.mistakesShown = false
+    save()
     return true
   }
 
-  function setTime(time: number): void {
-    if (state.game) rules.setTime(state.game, time)
+  function setActive(value: boolean): boolean {
+    const wasRunning = running
+    active = value
+    startOrStopTimer()
+    // The app may be closed next.
+    if (wasRunning && !running) save()
+    return running
+  }
+
+  function startOrStopTimer(): void {
+    running = active && state.game?.solved === false
+    timer.setRunning(running)
+  }
+
+  function time(): number {
+    return timer.time()
+  }
+
+  function saveNowAndThen(): void {
+    if (state.game && timer.time() - state.game.time >= SAVE_EVERY) save()
+  }
+
+  /** Saves the game with the time played up to now. */
+  function save(): void {
+    if (!state.game) return
+    rules.setTime(state.game, Math.floor(timer.time()))
+    saveGame(state.game)
+  }
+
+  /** Records the time of a solved game, if it can be a best time. */
+  function recordBestTime(game: rules.Game): void {
+    if (!game.timed) return
+    state.previousBest = loadBestTimes()[game.difficulty]
+    state.newBest = saveBestTime(game.difficulty, game.time)
   }
 
   return {
@@ -160,6 +227,9 @@ export function createSession(saved?: rules.Game): Session {
     showHint,
     showMistakes,
     undoMistakes,
-    setTime,
+    setActive,
+    time,
+    saveNowAndThen,
+    bestTimes: loadBestTimes,
   }
 }

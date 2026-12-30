@@ -3,8 +3,8 @@
 import { find } from '../../../dom'
 import type { Game } from '../model/game'
 import type { Difficulty, Puzzle } from '../model/puzzle'
-import { loadBestTimes } from '../model/storage'
 import { formatTime } from '../model/timer'
+import type { BestTimes } from '../session'
 
 export const NAMES: Record<Difficulty, string> = {
   easy: 'Easy',
@@ -20,7 +20,7 @@ export interface SelectionPage {
   /** The difficulty buttons. */
   buttons: HTMLElement[]
   /** Shows the best time of each difficulty on its button, which is also part of its name. */
-  showBestTimes(): void
+  showBestTimes(times: BestTimes): void
   showContinue(game: Game): void
   /** Calls `open` with a new puzzle, unless the player cancels or leaves first. */
   generate(button: HTMLElement, open: (puzzle: Puzzle) => void): void
@@ -38,8 +38,7 @@ export function createSelectionPage(page: HTMLElement): SelectionPage {
   /** The difficulty button that was pressed last, which gets the focus back. */
   let pressed: HTMLElement
 
-  function showBestTimes(): void {
-    const times = loadBestTimes()
+  function showBestTimes(times: BestTimes): void {
     for (const button of buttons) {
       const difficulty = button.dataset.difficulty as Difficulty
       const time = times[difficulty]

@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from 'vitest'
+import { loadGame, saveBestTime } from './model/storage'
 import { createSession, type Session } from './session'
 import { PUZZLE } from './test-utils'
 
+/** The time of the clock of the sessions, in milliseconds. */
+let clock = 0
+
 /** A new game with the first empty cell selected. Its number is 4. */
 function playing(): Session {
-  const session = createSession()
+  const session = createSession(() => clock)
   session.start(PUZZLE)
   session.select(2)
   return session
@@ -22,6 +27,8 @@ function fill(session: Session, { mistake = false } = {}): void {
 }
 
 describe('session', () => {
+  beforeEach(() => localStorage.clear())
+
   it('does nothing without a game', () => {
     const session = createSession()
 
@@ -150,5 +157,103 @@ describe('session', () => {
       offerShowMistakes: false,
       offerUndoMistakes: true,
     })
+  })
+
+  it('runs the time only for an unsolved game in front of the player', () => {
+    const session = playing()
+    clock += 1000
+    expect(session.time()).toBe(0)
+
+    expect(session.setActive(true)).toBe(true)
+    clock += 2000
+    expect(session.setActive(false)).toBe(false)
+    clock += 1000
+    expect(session.time()).toBe(2000)
+
+    session.setActive(true)
+    clock += 3000
+    fill(session)
+    clock += 1000
+    expect(session.time()).toBe(5000)
+    expect(session.setActive(true)).toBe(false)
+  })
+
+  it('saves each change with the time played up to then', () => {
+    const session = playing()
+    expect(loadGame()?.time).toBe(0)
+    session.setActive(true)
+
+    const changes = [
+      () => session.enter(1),
+      () => session.showMistakes(),
+      () => session.undoMistakes(),
+      () => session.showHint(),
+      () => session.erase(),
+      () => session.undo(),
+    ]
+    for (const change of changes) {
+      clock += 1000.5
+      change()
+      expect(loadGame()).toEqual(session.state.game)
+      expect(loadGame()?.time).toBe(Math.floor(session.time()))
+    }
+  })
+
+  it('saves the time on pausing, and now and then while it runs', () => {
+    const session = playing()
+    session.setActive(true)
+
+    clock += 4999
+    session.saveNowAndThen()
+    expect(loadGame()?.time).toBe(0)
+    clock += 1
+    session.saveNowAndThen()
+    expect(loadGame()?.time).toBe(5000)
+
+    clock += 2000
+    session.setActive(false)
+    expect(loadGame()?.time).toBe(7000)
+  })
+
+  it('continues the saved game with its time, and starts a new one from zero', () => {
+    const before = playing()
+    before.setActive(true)
+    clock += 3000
+    before.setActive(false)
+
+    const session = createSession(() => clock)
+    expect(session.state.game).toEqual(before.state.game)
+    expect(session.time()).toBe(3000)
+
+    session.setActive(true)
+    session.start(PUZZLE)
+    clock += 1000
+    expect(session.time()).toBe(1000)
+  })
+
+  it('records a best time on solving, and notes down the one before', () => {
+    saveBestTime(PUZZLE.difficulty, 9000)
+    const session = playing()
+    session.setActive(true)
+    clock += 4000
+
+    fill(session)
+
+    expect(session.state).toMatchObject({ newBest: true, previousBest: 9000 })
+    expect(session.bestTimes()).toEqual({ [PUZZLE.difficulty]: 4000 })
+    expect(loadGame()).toBeUndefined()
+
+    session.start(PUZZLE)
+    expect(session.state.newBest).toBeUndefined()
+  })
+
+  it('records no best time after help', () => {
+    const session = playing()
+    session.showHint()
+
+    fill(session)
+
+    expect(session.state.newBest).toBeUndefined()
+    expect(session.bestTimes()).toEqual({})
   })
 })
