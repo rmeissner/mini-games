@@ -5,22 +5,11 @@ import './sudoku.css'
 import { createButton, find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIGITS } from '../model/board'
-import {
-  createGame,
-  erase,
-  type Game,
-  markHelped,
-  mistakesOf,
-  setCell,
-  setTime,
-  toggleNote,
-  undo,
-  undoMistakes,
-} from '../model/game'
-import { hintFor } from '../model/hint'
+import type { Game } from '../model/game'
 import type { Puzzle } from '../model/puzzle'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from '../model/storage'
 import { createTimer, formatTime, type Timer } from '../model/timer'
+import { createSession, type Session } from '../session'
 import { type BoardView, createBoard, neighbour, positionOf } from './board'
 import { createHintPanel, type HintPanel } from './hint'
 import { createResultScreen, type ResultScreen } from './result'
@@ -54,12 +43,7 @@ interface Screen {
 }
 
 interface State {
-  game?: Game
-  selected?: number
-  /** Whether numbers are noted as possible instead of entered. */
-  noting?: boolean
-  /** Whether the player asked to see the mistakes. Lasts until the next change. */
-  showMistakes?: boolean
+  session: Session
   /** Counts the time of the game. */
   timer: Timer
   /** The interval that shows the time, set only while the timer runs. */
@@ -73,8 +57,8 @@ interface State {
 /** Sets up the Sudoku pages and returns them for the router. */
 export function setupSudoku(): Page[] {
   const screen = createScreen()
-  const state: State = { game: loadGame(), timer: createTimer(0) }
-  if (state.game) showGame(screen, state)
+  const state: State = { session: createSession(loadGame()), timer: createTimer(0) }
+  if (state.session.state.game) showGame(screen, state)
   screen.selection.showBestTimes()
   setupResult(screen, state)
 
@@ -92,7 +76,7 @@ export function setupSudoku(): Page[] {
 
   for (const button of screen.selection.buttons) {
     button.addEventListener('click', () => {
-      if (!mayReplace(state.game)) return
+      if (!mayReplace(state.session.state.game)) return
       screen.selection.generate(button, (puzzle) => {
         start(screen, state, puzzle)
         location.hash = GAME_HASH
@@ -119,7 +103,7 @@ export function setupSudoku(): Page[] {
   screen.page.addEventListener('keydown', (event) => handleKey(screen, state, event))
 
   // Without a game, e.g. after reloading a solved one, the player goes on to where one is started.
-  const fallback = { hash: SELECTION_HASH, needed: () => state.game === undefined }
+  const fallback = { hash: SELECTION_HASH, needed: () => state.session.state.game === undefined }
   return [
     { hash: SELECTION_HASH, name: 'sudoku' },
     { hash: GAME_HASH, name: 'sudoku-game', fallback },
@@ -137,7 +121,8 @@ function setupResult(screen: Screen, state: State): void {
   dialog.addEventListener('close', () => {
     updateTimer(screen, state)
     // Back to the board, so that the keys work. Not if the dialog closed because the page was left.
-    const cell = state.selected ?? state.game?.wrong[0] ?? 0
+    const { game, selected } = state.session.state
+    const cell = selected ?? game?.wrong[0] ?? 0
     if (location.hash === GAME_HASH) screen.board.cells[cell]?.focus()
   })
   syncResult(screen, state)
@@ -149,14 +134,14 @@ function setupResult(screen: Screen, state: State): void {
  * it goes by the address.
  */
 function syncResult(screen: Screen, state: State): void {
-  const { game } = state
+  const { game } = state.session.state
   if (location.hash !== GAME_HASH) screen.result.dialog.close()
   else if (game && game.wrong.length > 0 && !game.values.includes(0)) showResult(screen, state)
 }
 
 /** Opens the result screen with the outcome of the final check. The time pauses while it is open. */
 function showResult(screen: Screen, state: State): void {
-  const { game } = state
+  const { game } = state.session.state
   if (!game || screen.result.dialog.open) return
   screen.result.show({
     solved: game.solved,
@@ -208,25 +193,22 @@ function mayReplace(game: Game | undefined): boolean {
   return untouched || confirm('Start a new game? The one in progress will be lost.')
 }
 
-/** Starts a game with a new puzzle and shows it, with no cell selected. */
+/** Starts a game with a new puzzle and shows it. */
 function start(screen: Screen, state: State, puzzle: Puzzle): void {
-  state.game = createGame(puzzle)
-  state.selected = undefined
-  state.noting = false
-  saveGame(state.game)
+  saveGame(state.session.start(puzzle))
   showGame(screen, state)
 }
 
 /** Puts a new or restored game on the game page. */
 function showGame(screen: Screen, state: State): void {
-  if (!state.game) return
-  screen.heading.textContent = `${NAMES[state.game.difficulty]} Sudoku`
+  const { game } = state.session.state
+  if (!game) return
+  screen.heading.textContent = `${NAMES[game.difficulty]} Sudoku`
   // The timer of a game that was replaced must not go on.
   clearInterval(state.ticking)
   state.ticking = undefined
-  state.timer = createTimer(state.game.time)
+  state.timer = createTimer(game.time)
   state.newBest = false
-  state.showMistakes = false
   // The result of a replaced game no longer applies.
   screen.result.dialog.close()
   screen.hintPanel.close()
@@ -236,7 +218,8 @@ function showGame(screen: Screen, state: State): void {
 
 /** Whether the player has the unsolved game in front of them. */
 function isPlaying(screen: Screen, state: State): boolean {
-  if (!state.game || state.game.solved || screen.result.dialog.open) return false
+  const { game } = state.session.state
+  if (!game || game.solved || screen.result.dialog.open) return false
   return !document.hidden && location.hash === GAME_HASH
 }
 
@@ -257,7 +240,8 @@ function updateTimer(screen: Screen, state: State, running = isPlaying(screen, s
 /** Shows the running time, and saves it now and then. */
 function tick(screen: Screen, state: State): void {
   showTime(screen, state)
-  if (state.game && state.timer.time() - state.game.time >= SAVE_EVERY) saveProgress(state)
+  const { game } = state.session.state
+  if (game && state.timer.time() - game.time >= SAVE_EVERY) saveProgress(state)
 }
 
 function showTime(screen: Screen, state: State): void {
@@ -267,24 +251,25 @@ function showTime(screen: Screen, state: State): void {
 
 /** Saves the game with the time played up to now. */
 function saveProgress(state: State): void {
-  if (!state.game) return
-  setTime(state.game, Math.floor(state.timer.time()))
-  saveGame(state.game)
+  const { game } = state.session.state
+  if (!game) return
+  state.session.setTime(Math.floor(state.timer.time()))
+  saveGame(game)
 }
 
 /** Stops the time of a solved game and records it, if it can be a best time. */
 function finish(screen: Screen, state: State): void {
   updateTimer(screen, state)
   saveProgress(state)
-  if (!state.game?.timed) return
-  state.previousBest = loadBestTimes()[state.game.difficulty]
-  state.newBest = saveBestTime(state.game.difficulty, state.game.time)
+  const { game } = state.session.state
+  if (!game?.timed) return
+  state.previousBest = loadBestTimes()[game.difficulty]
+  state.newBest = saveBestTime(game.difficulty, game.time)
   screen.selection.showBestTimes()
 }
 
 /** To be called after every change of the game. */
 function saveAndRender(screen: Screen, state: State): void {
-  state.showMistakes = false
   saveProgress(state)
   render(screen, state)
   closeHint(screen, state)
@@ -295,39 +280,31 @@ function saveAndRender(screen: Screen, state: State): void {
  * show them, or to undo them once they are marked.
  */
 function showHint(screen: Screen, state: State): void {
-  const { game } = state
-  if (!game) return
-  const mistakes = mistakesOf(game).length
-  // With a wrong number on the board, the solver would come to wrong conclusions.
-  const hint = mistakes === 0 ? hintFor(game.values) : undefined
+  const advice = state.session.showHint()
+  if (!advice) return
+  const { hint, mistakes, offerShowMistakes, offerUndoMistakes } = advice
   let title = 'No hint found'
   if (hint) title = `${positionOf(hint.cell)} is ${hint.digit}`
   else if (mistakes === 1) title = '1 number is wrong. Correct it first.'
   else if (mistakes > 1) title = `${mistakes} numbers are wrong. Correct them first.`
 
-  const allMarked = markedCells(state, game).length === mistakes
   screen.hintPanel.show({
     title,
     deductions: hint?.deductions ?? [],
-    offerShowMistakes: mistakes > 0 && !allMarked,
-    // A game saved before there was undo may have nothing to take back.
-    offerUndoMistakes: mistakes > 0 && allMarked && game.history.length > 0,
+    offerShowMistakes,
+    offerUndoMistakes,
   })
 
   if (hint) {
-    markHelped(game)
     saveProgress(state)
-    select(screen, state, hint.cell)
+    render(screen, state)
   }
   screen.hintPanel.closeButton.focus()
 }
 
 /** Marks all wrong numbers until the next change, and offers to undo them. */
 function showMistakes(screen: Screen, state: State): void {
-  if (!state.game) return
-  state.showMistakes = true
-  // This is help, like a hint.
-  markHelped(state.game)
+  if (!state.session.showMistakes()) return
   saveProgress(state)
   render(screen, state)
   showHint(screen, state)
@@ -335,60 +312,41 @@ function showMistakes(screen: Screen, state: State): void {
 
 /** Goes back to the latest board without a wrong number. */
 function resetMistakes(screen: Screen, state: State): void {
-  if (!state.game) return
-  undoMistakes(state.game)
-  saveAndRender(screen, state)
-}
-
-/** The wrong cells to mark: those found by the last final check, or all if the player asked. */
-function markedCells(state: State, game: Game): readonly number[] {
-  return state.showMistakes ? mistakesOf(game) : game.wrong
+  if (state.session.undoMistakes()) saveAndRender(screen, state)
 }
 
 /** Brings the controls back, and the focus to the board so that the keys work. */
 function closeHint(screen: Screen, state: State): void {
   if (!screen.hintPanel.isOpen()) return
   screen.hintPanel.close()
-  screen.board.cells[state.selected ?? 0]?.focus()
+  screen.board.cells[state.session.state.selected ?? 0]?.focus()
 }
 
 function select(screen: Screen, state: State, cell: number): void {
-  state.selected = cell
+  state.session.select(cell)
   render(screen, state)
 }
 
-/**
- * Enters the number into the selected cell, or toggles it as a note in notes mode. Entering the
- * number that the cell already holds clears it. Filling the last cell right solves the game.
- */
+/** Enters or notes the number. Filling the last cell right solves the game. */
 function enter(screen: Screen, state: State, digit: number): void {
-  const { game, selected } = state
-  if (!game || game.solved || selected === undefined) return
-  const before = game.values[selected]
-  if (state.noting) toggleNote(game, selected, digit)
-  else setCell(game, selected, game.values[selected] === digit ? 0 : digit)
-  if (game.solved) finish(screen, state)
+  const entry = state.session.enter(digit)
+  if (entry === 'ignored') return
+  if (state.session.state.game?.solved) finish(screen, state)
   saveAndRender(screen, state)
-  // The final check ran if this filled the board. A tap on a clue, say, changes nothing.
-  if (game.values[selected] !== before && !game.values.includes(0)) showResult(screen, state)
+  if (entry === 'checked') showResult(screen, state)
 }
 
 function eraseSelected(screen: Screen, state: State): void {
-  if (!state.game || state.selected === undefined) return
-  erase(state.game, state.selected)
-  saveAndRender(screen, state)
+  if (state.session.erase()) saveAndRender(screen, state)
 }
 
 function toggleNoting(screen: Screen, state: State): void {
-  if (state.game?.solved) return
-  state.noting = !state.noting
-  render(screen, state)
+  if (state.session.toggleNoting()) render(screen, state)
 }
 
 function undoLast(screen: Screen, state: State): void {
-  if (!state.game) return
   const focused = document.activeElement === screen.undo
-  undo(state.game)
+  if (!state.session.undo()) return
   saveAndRender(screen, state)
   // A disabled button loses the focus, and with it the keys would stop working.
   if (focused && screen.undo.disabled) screen.notes.focus()
@@ -400,7 +358,7 @@ function undoLast(screen: Screen, state: State): void {
  */
 function handleKey(screen: Screen, state: State, event: KeyboardEvent): void {
   if (event.altKey) return
-  const target = neighbour(state.selected, event.key)
+  const target = neighbour(state.session.state.selected, event.key)
   if (event.ctrlKey || event.metaKey) {
     // Leave other shortcuts of the browser alone, such as zooming with Ctrl and 0.
     if (event.shiftKey || event.key.toLowerCase() !== 'z') return
@@ -422,15 +380,15 @@ function handleKey(screen: Screen, state: State, event: KeyboardEvent): void {
 
 /** Brings the game page, and the link to it on the selection page, up to date with the state. */
 function render(screen: Screen, state: State): void {
-  const { game, selected } = state
+  const { game, selected, noting } = state.session.state
   if (!game) return
 
-  const marked = markedCells(state, game)
+  const marked = state.session.markedCells()
   screen.board.render(game, selected, marked)
   for (const button of [...screen.digits, screen.erase, screen.notes]) {
     button.disabled = game.solved
   }
-  screen.notes.ariaPressed = String(state.noting === true)
+  screen.notes.ariaPressed = String(noting)
   screen.undo.disabled = game.history.length === 0
   // They share their place.
   screen.hint.hidden = game.solved
