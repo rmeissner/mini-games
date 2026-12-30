@@ -7,8 +7,7 @@ import type { Page } from '../../../router'
 import { DIGITS } from '../model/board'
 import type { Game } from '../model/game'
 import type { Puzzle } from '../model/puzzle'
-import { loadBestTimes, loadGame, saveBestTime, saveGame } from '../model/storage'
-import { createTimer, formatTime, type Timer } from '../model/timer'
+import { formatTime } from '../model/timer'
 import { createSession, type Session } from '../session'
 import { type BoardView, createBoard, neighbour, positionOf } from './board'
 import { createHintPanel, type HintPanel } from './hint'
@@ -21,8 +20,6 @@ const GAME_HASH = '#sudoku/game'
 
 /** How often the shown time is brought up to date, in milliseconds. */
 const TICK = 200
-/** How much time played may be lost if the app is killed without notice, in milliseconds. */
-const SAVE_EVERY = 5000
 
 /** The elements of the game page that change while playing. */
 interface Screen {
@@ -44,22 +41,16 @@ interface Screen {
 
 interface State {
   session: Session
-  /** Counts the time of the game. */
-  timer: Timer
-  /** The interval that shows the time, set only while the timer runs. */
+  /** The interval that shows the time, set only while the time runs. */
   ticking?: number
-  /** Whether solving the game set a new best time. */
-  newBest?: boolean
-  /** The best time that was there before the game was solved. */
-  previousBest?: number
 }
 
 /** Sets up the Sudoku pages and returns them for the router. */
 export function setupSudoku(): Page[] {
   const screen = createScreen()
-  const state: State = { session: createSession(loadGame()), timer: createTimer(0) }
+  const state: State = { session: createSession() }
   if (state.session.state.game) showGame(screen, state)
-  screen.selection.showBestTimes()
+  showBestTimes(screen, state)
   setupResult(screen, state)
 
   // The route and the visibility of the app decide whether the time runs. A page can come back
@@ -68,7 +59,7 @@ export function setupSudoku(): Page[] {
     window.addEventListener(type, () => {
       syncResult(screen, state)
       updateTimer(screen, state)
-      screen.selection.showBestTimes()
+      showBestTimes(screen, state)
     })
   }
   document.addEventListener('visibilitychange', () => updateTimer(screen, state))
@@ -141,15 +132,15 @@ function syncResult(screen: Screen, state: State): void {
 
 /** Opens the result screen with the outcome of the final check. The time pauses while it is open. */
 function showResult(screen: Screen, state: State): void {
-  const { game } = state.session.state
+  const { game, newBest, previousBest } = state.session.state
   if (!game || screen.result.dialog.open) return
   screen.result.show({
     solved: game.solved,
     mistakes: game.wrong.length,
-    time: state.timer.time(),
+    time: state.session.time(),
     // A new best time is saved by now, so the one before it was noted down.
-    best: state.newBest ? state.previousBest : loadBestTimes()[game.difficulty],
-    newBest: state.newBest === true,
+    best: newBest ? previousBest : state.session.bestTimes()[game.difficulty],
+    newBest: newBest === true,
     counts: game.timed,
     // A game saved before there was undo may have nothing to take back.
     canUndo: game.history.length > 0,
@@ -195,7 +186,7 @@ function mayReplace(game: Game | undefined): boolean {
 
 /** Starts a game with a new puzzle and shows it. */
 function start(screen: Screen, state: State, puzzle: Puzzle): void {
-  saveGame(state.session.start(puzzle))
+  state.session.start(puzzle)
   showGame(screen, state)
 }
 
@@ -204,11 +195,6 @@ function showGame(screen: Screen, state: State): void {
   const { game } = state.session.state
   if (!game) return
   screen.heading.textContent = `${NAMES[game.difficulty]} Sudoku`
-  // The timer of a game that was replaced must not go on.
-  clearInterval(state.ticking)
-  state.ticking = undefined
-  state.timer = createTimer(game.time)
-  state.newBest = false
   // The result of a replaced game no longer applies.
   screen.result.dialog.close()
   screen.hintPanel.close()
@@ -216,61 +202,40 @@ function showGame(screen: Screen, state: State): void {
   updateTimer(screen, state)
 }
 
-/** Whether the player has the unsolved game in front of them. */
-function isPlaying(screen: Screen, state: State): boolean {
-  const { game } = state.session.state
-  if (!game || game.solved || screen.result.dialog.open) return false
-  return !document.hidden && location.hash === GAME_HASH
+/** Whether the player has the game in front of them. */
+function isPlaying(screen: Screen): boolean {
+  return !screen.result.dialog.open && !document.hidden && location.hash === GAME_HASH
 }
 
-/** Starts or pauses the timer. Pausing saves the time, as the app may be closed next. */
-function updateTimer(screen: Screen, state: State, running = isPlaying(screen, state)): void {
+/** Tells the session whether the player is playing, and shows the time while it runs. */
+function updateTimer(screen: Screen, state: State, active = isPlaying(screen)): void {
+  const running = state.session.setActive(active)
   if (running === (state.ticking !== undefined)) return
-  state.timer.setRunning(running)
   if (running) {
     state.ticking = window.setInterval(() => tick(screen, state), TICK)
   } else {
     clearInterval(state.ticking)
     state.ticking = undefined
-    saveProgress(state)
     showTime(screen, state)
   }
 }
 
-/** Shows the running time, and saves it now and then. */
 function tick(screen: Screen, state: State): void {
   showTime(screen, state)
-  const { game } = state.session.state
-  if (game && state.timer.time() - game.time >= SAVE_EVERY) saveProgress(state)
+  state.session.saveNowAndThen()
 }
 
 function showTime(screen: Screen, state: State): void {
-  const text = formatTime(state.timer.time())
+  const text = formatTime(state.session.time())
   if (screen.time.textContent !== text) screen.time.textContent = text
 }
 
-/** Saves the game with the time played up to now. */
-function saveProgress(state: State): void {
-  const { game } = state.session.state
-  if (!game) return
-  state.session.setTime(Math.floor(state.timer.time()))
-  saveGame(game)
+function showBestTimes(screen: Screen, state: State): void {
+  screen.selection.showBestTimes(state.session.bestTimes())
 }
 
-/** Stops the time of a solved game and records it, if it can be a best time. */
-function finish(screen: Screen, state: State): void {
-  updateTimer(screen, state)
-  saveProgress(state)
-  const { game } = state.session.state
-  if (!game?.timed) return
-  state.previousBest = loadBestTimes()[game.difficulty]
-  state.newBest = saveBestTime(game.difficulty, game.time)
-  screen.selection.showBestTimes()
-}
-
-/** To be called after every change of the game. */
-function saveAndRender(screen: Screen, state: State): void {
-  saveProgress(state)
+/** To be called after a change of the board. */
+function renderChange(screen: Screen, state: State): void {
   render(screen, state)
   closeHint(screen, state)
 }
@@ -295,24 +260,20 @@ function showHint(screen: Screen, state: State): void {
     offerUndoMistakes,
   })
 
-  if (hint) {
-    saveProgress(state)
-    render(screen, state)
-  }
+  if (hint) render(screen, state)
   screen.hintPanel.closeButton.focus()
 }
 
 /** Marks all wrong numbers until the next change, and offers to undo them. */
 function showMistakes(screen: Screen, state: State): void {
   if (!state.session.showMistakes()) return
-  saveProgress(state)
   render(screen, state)
   showHint(screen, state)
 }
 
 /** Goes back to the latest board without a wrong number. */
 function resetMistakes(screen: Screen, state: State): void {
-  if (state.session.undoMistakes()) saveAndRender(screen, state)
+  if (state.session.undoMistakes()) renderChange(screen, state)
 }
 
 /** Brings the controls back, and the focus to the board so that the keys work. */
@@ -331,13 +292,17 @@ function select(screen: Screen, state: State, cell: number): void {
 function enter(screen: Screen, state: State, digit: number): void {
   const entry = state.session.enter(digit)
   if (entry === 'ignored') return
-  if (state.session.state.game?.solved) finish(screen, state)
-  saveAndRender(screen, state)
+  if (state.session.state.game?.solved) {
+    // The time has stopped, and there may be a new best time.
+    updateTimer(screen, state)
+    showBestTimes(screen, state)
+  }
+  renderChange(screen, state)
   if (entry === 'checked') showResult(screen, state)
 }
 
 function eraseSelected(screen: Screen, state: State): void {
-  if (state.session.erase()) saveAndRender(screen, state)
+  if (state.session.erase()) renderChange(screen, state)
 }
 
 function toggleNoting(screen: Screen, state: State): void {
@@ -347,7 +312,7 @@ function toggleNoting(screen: Screen, state: State): void {
 function undoLast(screen: Screen, state: State): void {
   const focused = document.activeElement === screen.undo
   if (!state.session.undo()) return
-  saveAndRender(screen, state)
+  renderChange(screen, state)
   // A disabled button loses the focus, and with it the keys would stop working.
   if (focused && screen.undo.disabled) screen.notes.focus()
 }
@@ -380,7 +345,7 @@ function handleKey(screen: Screen, state: State, event: KeyboardEvent): void {
 
 /** Brings the game page, and the link to it on the selection page, up to date with the state. */
 function render(screen: Screen, state: State): void {
-  const { game, selected, noting } = state.session.state
+  const { game, selected, noting, newBest } = state.session.state
   if (!game) return
 
   const marked = state.session.markedCells()
@@ -396,7 +361,7 @@ function render(screen: Screen, state: State): void {
   screen.selection.showContinue(game)
 
   showTime(screen, state)
-  const message = statusOf(game, marked.length, state.newBest)
+  const message = statusOf(game, marked.length, newBest)
   // Writing the same text again could announce it again.
   if (screen.status.textContent !== message) screen.status.textContent = message
 }
