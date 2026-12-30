@@ -38,7 +38,12 @@ export function createSelectionPage(page: HTMLElement): SelectionPage {
   /** The difficulty button that was pressed last, which gets the focus back. */
   let pressed: HTMLElement
 
+  /** The best times on the buttons, to leave them alone while nothing changes. */
+  let shownTimes: string | undefined
+
   function showBestTimes(times: BestTimes): void {
+    if (JSON.stringify(times) === shownTimes) return
+    shownTimes = JSON.stringify(times)
     for (const button of buttons) {
       const difficulty = button.dataset.difficulty as Difficulty
       const time = times[difficulty]

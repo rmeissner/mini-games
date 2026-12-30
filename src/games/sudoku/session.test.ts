@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadGame, saveBestTime } from './model/storage'
 import { createSession, type Session } from './session'
 import { PUZZLE } from './test-utils'
@@ -9,7 +9,7 @@ let clock = 0
 
 /** A new game with the first empty cell selected. Its number is 4. */
 function playing(): Session {
-  const session = createSession(() => clock)
+  const session = createSession({ now: () => clock })
   session.start(PUZZLE)
   session.select(2)
   return session
@@ -33,29 +33,32 @@ describe('session', () => {
     const session = createSession()
 
     session.select(2)
-    expect(session.enter(4)).toBe('ignored')
-    expect(session.erase()).toBe(false)
-    expect(session.toggleNoting()).toBe(false)
-    expect(session.undo()).toBe(false)
-    expect(session.showHint()).toBeUndefined()
-    expect(session.showMistakes()).toBe(false)
-    expect(session.undoMistakes()).toBe(false)
+    session.enter(4)
+    session.erase()
+    session.toggleNoting()
+    session.undo()
+    session.showHint()
+    session.showMistakes()
+    session.undoMistakes()
+    session.reopenResult()
 
-    expect(session.state).toEqual({ noting: false, mistakesShown: false })
+    expect(session.state).toEqual({ noting: false, mistakesShown: false, running: false })
   })
 
   it('needs a selected cell to enter or erase', () => {
     const session = createSession()
     session.start(PUZZLE)
 
-    expect(session.enter(4)).toBe('ignored')
-    expect(session.erase()).toBe(false)
+    session.enter(4)
+    session.erase()
+
+    expect(session.state.game?.history).toEqual([])
   })
 
   it('clears a number that is entered again', () => {
     const session = playing()
 
-    expect(session.enter(4)).toBe('entered')
+    session.enter(4)
     expect(session.state.game?.values[2]).toBe(4)
     session.enter(4)
     expect(session.state.game?.values[2]).toBe(0)
@@ -81,26 +84,95 @@ describe('session', () => {
     expect(session.state.noting).toBe(false)
   })
 
-  it('reports the final check, and takes no numbers once solved', () => {
+  it('takes no numbers once solved', () => {
     const session = playing()
-
     fill(session)
 
-    expect(session.state.game?.solved).toBe(true)
-    expect(session.enter(1)).toBe('ignored')
-    expect(session.toggleNoting()).toBe(false)
+    session.enter(1)
+    session.toggleNoting()
+
+    expect(session.state.game?.values[2]).toBe(4)
+    expect(session.state.noting).toBe(false)
   })
 
-  it('reports the final check of a board with a mistake only when it changes', () => {
+  it('opens the result of the final check, and pauses the time while it is open', () => {
+    const session = playing()
+    session.setActive(true)
+    clock += 2000
+
+    fill(session, { mistake: true })
+
+    expect(session.state.result).toMatchObject({ solved: false, mistakes: 1, time: 2000 })
+    expect(session.state.running).toBe(false)
+    clock += 1000
+    session.closeResult()
+    expect(session.state.result).toBeUndefined()
+    clock += 3000
+    expect(session.time()).toBe(5000)
+  })
+
+  it('opens a result again only when a number changes the full board', () => {
     const session = playing()
     fill(session, { mistake: true })
-    expect(session.markedCells()).toEqual([2])
+    session.closeResult()
 
     session.select(0)
-    expect(session.enter(5)).toBe('entered')
+    session.enter(5)
+    expect(session.state.result).toBeUndefined()
+
     session.select(2)
     session.enter(1)
-    expect(session.enter(1)).toBe('checked')
+    session.enter(1)
+    expect(session.state.result).toBeDefined()
+  })
+
+  it('reopens the result for a full board with mistakes, also after a restart', () => {
+    fill(playing(), { mistake: true })
+
+    const session = createSession()
+    session.reopenResult()
+
+    expect(session.state.result).toMatchObject({ mistakes: 1 })
+    session.start(PUZZLE)
+    expect(session.state.result).toBeUndefined()
+  })
+
+  it('does not reopen the result of a solved game', () => {
+    const session = playing()
+    fill(session)
+    expect(session.state.result).toMatchObject({ solved: true })
+    session.closeResult()
+
+    session.reopenResult()
+
+    expect(session.state.result).toBeUndefined()
+  })
+
+  it('keeps the hint open on selecting and noting, until it is closed', () => {
+    const session = playing()
+    session.showHint()
+
+    session.select(0)
+    session.toggleNoting()
+    expect(session.state.hint).toBeDefined()
+
+    session.closeHint()
+    expect(session.state.hint).toBeUndefined()
+  })
+
+  it('reports each action once', () => {
+    const onChange = vi.fn()
+    const session = createSession({ onChange })
+    session.start(PUZZLE)
+    session.select(2)
+    onChange.mockClear()
+
+    // Filling in a number and showing mistakes take further steps of their own.
+    session.enter(1)
+    session.showHint()
+    session.showMistakes()
+
+    expect(onChange).toHaveBeenCalledTimes(3)
   })
 
   it('shows mistakes, which counts as help', () => {
@@ -120,23 +192,25 @@ describe('session', () => {
     ['undoing', (session) => session.undo()],
     ['undoing the mistakes', (session) => session.undoMistakes()],
     ['a new game', (session) => session.start(PUZZLE)],
-  ])('stops showing mistakes after %s', (_, change) => {
+  ])('closes the hint and stops showing mistakes after %s', (_, change) => {
     const session = playing()
     session.enter(1)
     session.showMistakes()
+    session.showHint()
 
     change(session)
 
     expect(session.state.mistakesShown).toBe(false)
+    expect(session.state.hint).toBeUndefined()
   })
 
   it('selects the cell of a hint, which counts as help', () => {
     const session = playing()
 
-    const advice = session.showHint()
+    session.showHint()
 
-    expect(advice?.hint).toBeDefined()
-    expect(session.state.selected).toBe(advice?.hint?.cell)
+    expect(session.state.hint?.next).toBeDefined()
+    expect(session.state.selected).toBe(session.state.hint?.next?.cell)
     expect(session.state.game?.timed).toBe(false)
   })
 
@@ -144,7 +218,9 @@ describe('session', () => {
     const session = playing()
     session.enter(1)
 
-    expect(session.showHint()).toEqual({
+    session.showHint()
+
+    expect(session.state.hint).toEqual({
       mistakes: 1,
       offerShowMistakes: true,
       offerUndoMistakes: false,
@@ -152,8 +228,9 @@ describe('session', () => {
     // Asking alone is no help yet.
     expect(session.state.game?.timed).toBe(true)
 
+    // The open hint follows.
     session.showMistakes()
-    expect(session.showHint()).toMatchObject({
+    expect(session.state.hint).toMatchObject({
       offerShowMistakes: false,
       offerUndoMistakes: true,
     })
@@ -164,9 +241,11 @@ describe('session', () => {
     clock += 1000
     expect(session.time()).toBe(0)
 
-    expect(session.setActive(true)).toBe(true)
+    session.setActive(true)
+    expect(session.state.running).toBe(true)
     clock += 2000
-    expect(session.setActive(false)).toBe(false)
+    session.setActive(false)
+    expect(session.state.running).toBe(false)
     clock += 1000
     expect(session.time()).toBe(2000)
 
@@ -175,7 +254,8 @@ describe('session', () => {
     fill(session)
     clock += 1000
     expect(session.time()).toBe(5000)
-    expect(session.setActive(true)).toBe(false)
+    session.setActive(true)
+    expect(session.state.running).toBe(false)
   })
 
   it('saves each change with the time played up to then', () => {
@@ -221,7 +301,7 @@ describe('session', () => {
     clock += 3000
     before.setActive(false)
 
-    const session = createSession(() => clock)
+    const session = createSession({ now: () => clock })
     expect(session.state.game).toEqual(before.state.game)
     expect(session.time()).toBe(3000)
 

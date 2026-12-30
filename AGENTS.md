@@ -26,7 +26,7 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 - `src/games/`: one folder per game. `src/main.ts` only uses the `index.ts` of a game.
   - `model/`: the game logic, plain TypeScript without DOM access
   - `session.ts`: the state of play and the actions of the player, without DOM access
-  - `view/`: connects the session to the page. It changes a game only through the session.
+  - `view/`: connects the session to the page. It changes a game only through the session. Input calls the session, the session reports the change, and one `render` draws the state, so nothing is read from the page to tell what is open. The exceptions are the focus, which follows a change, and the running time, which an interval updates.
   - Dependencies go one way: view → session → model, never the reverse. `view/` may also import types and reading functions from `model/`.
 - `src/router.ts`: shows the page of `index.html` that belongs to the URL hash
 - `src/dom.ts`: DOM helpers that every game can use
