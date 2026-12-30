@@ -1,0 +1,93 @@
+// The board of the game page: the 81 cells, and what belongs to a position on it.
+
+import { createButton } from '../../../dom'
+import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from '../model/board'
+import { type Game, isClue } from '../model/game'
+
+/** Row and column steps of the arrow keys. */
+const ARROWS = new Map([
+  ['ArrowUp', [-1, 0]],
+  ['ArrowDown', [1, 0]],
+  ['ArrowLeft', [0, -1]],
+  ['ArrowRight', [0, 1]],
+])
+
+export interface BoardView {
+  /** The buttons of the cells. What happens when one is used is up to the caller. */
+  cells: HTMLButtonElement[]
+  /** Draws the game, with the selected cell and the wrong cells to mark. */
+  render(game: Game, selected: number | undefined, marked: readonly number[]): void
+}
+
+export function createBoard(element: HTMLElement): BoardView {
+  const cells = CELLS.map(() => createButton('cell'))
+  element.replaceChildren(...cells)
+
+  function render(game: Game, selected: number | undefined, marked: readonly number[]): void {
+    const conflicts = new Set(conflictsOf(game.values))
+    cells.forEach((button, cell) => {
+      renderCell(button, game, cell, marked.includes(cell), conflicts.has(cell))
+      button.ariaCurrent = cell === selected ? 'true' : null
+      // Only one cell is reached with the Tab key, the arrow keys move from there.
+      button.tabIndex = cell === (selected ?? 0) ? 0 : -1
+    })
+  }
+
+  return { cells, render }
+}
+
+/** E.g. "Row 1, column 3" for the third cell. */
+export function positionOf(cell: number): string {
+  return `Row ${Math.floor(cell / 9) + 1}, column ${(cell % 9) + 1}`
+}
+
+/**
+ * The cell that an arrow key moves to from the given one, stopping at the edges. The first cell if
+ * none is selected. Nothing for other keys.
+ */
+export function neighbour(cell: number | undefined, key: string): number | undefined {
+  const step = ARROWS.get(key)
+  if (!step) return undefined
+  if (cell === undefined) return 0
+  const [rows = 0, columns = 0] = step
+  const row = Math.min(Math.max(Math.floor(cell / 9) + rows, 0), 8)
+  const column = Math.min(Math.max((cell % 9) + columns, 0), 8)
+  return row * 9 + column
+}
+
+/** Shows the content of one cell, and describes it for screen readers. */
+function renderCell(
+  button: HTMLButtonElement,
+  game: Game,
+  cell: number,
+  wrong: boolean,
+  conflict: boolean,
+): void {
+  const value = game.values[cell] ?? 0
+  const clue = isClue(game, cell)
+
+  // Notes show only while the cell is empty.
+  const notes = value === 0 ? (game.notes[cell] ?? 0) : 0
+
+  if (notes) button.replaceChildren(createNotes(notes))
+  else button.textContent = value === 0 ? '' : String(value)
+  button.classList.toggle('clue', clue)
+  button.classList.toggle('wrong', wrong)
+  button.classList.toggle('conflict', conflict)
+  // A clue is never wrong, but like an entered number it can be in conflict.
+  const kind = `${clue ? ', clue' : ''}${wrong ? ', wrong' : ''}${conflict ? ', conflict' : ''}`
+  const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
+  button.ariaLabel = `${positionOf(cell)}: ${value || 'empty'}${kind}${noted}`
+}
+
+/** A 3x3 grid in which every noted digit has its own fixed place. */
+function createNotes(notes: number): HTMLElement {
+  const grid = document.createElement('span')
+  grid.className = 'notes'
+  for (const digit of DIGITS) {
+    const place = document.createElement('span')
+    place.textContent = notes & bitOf(digit) ? String(digit) : ''
+    grid.append(place)
+  }
+  return grid
+}
