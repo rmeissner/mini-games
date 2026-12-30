@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { countSolutions, isValidSolution, parseBoard } from '../test-utils'
 import { solve } from './solver'
-import { countSolutions, isValidSolution, parseBoard } from './test-utils'
 
 const puzzle = parseBoard(`
   53..7.... 6..195... .98....6.

@@ -1,10 +1,10 @@
 // Connects the Sudoku pages of index.html with the game state.
 
-import './theme.css'
+import '../theme.css'
 import './sudoku.css'
-import type { Page } from '../../router'
-import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from './board'
-import { find } from './dom'
+import { find } from '../../../dom'
+import type { Page } from '../../../router'
+import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from '../model/board'
 import {
   createGame,
   erase,
@@ -15,13 +15,13 @@ import {
   toggleNote,
   undo,
   undoMistakes,
-} from './game'
+} from '../model/game'
+import type { Difficulty, Puzzle } from '../model/generator'
+import { hintFor } from '../model/hint'
+import { loadBestTimes, loadGame, saveBestTime, saveGame } from '../model/storage'
+import { createTimer, formatTime, type Timer } from '../model/timer'
 import { setupGeneration } from './generation'
-import type { Difficulty, Puzzle } from './generator'
-import { hintFor } from './hint'
 import { createResultScreen, type ResultScreen } from './result'
-import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
-import { createTimer, formatTime, type Timer } from './timer'
 
 /** The addresses of the pages. */
 const SELECTION_HASH = '#sudoku'

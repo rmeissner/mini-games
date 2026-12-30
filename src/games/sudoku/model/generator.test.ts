@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { countSolutions, isValidSolution } from '../test-utils'
 import { generate } from './generator'
 import { solve } from './solver'
-import { countSolutions, isValidSolution } from './test-utils'
 
 /** Reproducible random numbers (mulberry32). */
 function seeded(seed: number): () => number {

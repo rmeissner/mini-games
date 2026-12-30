@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
-import indexHtml from '../../../index.html?raw'
-import type { Page } from '../../router'
-import { PUZZLE } from './test-utils'
-import { setupSudoku } from './view'
+import indexHtml from '../../../../index.html?raw'
+import type { Page } from '../../../router'
+import { PUZZLE } from '../test-utils'
+import { setupSudoku } from './page'
 
 /** Stands in for the generator worker. By default it answers at once. */
 class FakeWorker extends EventTarget {
