@@ -60,7 +60,7 @@ const DIGIT_SETS = [0, 1, 2, 3, 4].map((size) =>
 )
 
 /** One use of a technique, for explaining how a digit was found. */
-export interface Step {
+export interface Deduction {
   technique:
     | 'nakedSingle'
     | 'hiddenSingle'
@@ -80,14 +80,14 @@ export interface Step {
   removed: { cell: number; digits: number }[]
 }
 
-type Reason = Omit<Step, 'removed'>
+type Reason = Omit<Deduction, 'removed'>
 
 interface Grid {
   values: number[]
   /** For each empty cell, the mask of the digits still possible. Filled cells have none. */
   candidates: number[]
-  /** Collects the steps, if they are of interest. */
-  steps?: Step[]
+  /** Collects the deductions, if they are of interest. */
+  deductions?: Deduction[]
 }
 
 function candidatesOf(grid: Grid, cell: number): number {
@@ -111,18 +111,18 @@ export function solve(clues: Board, { maxLevel = 3, without }: Limits = {}): Sol
 }
 
 /**
- * Solves until the first digit is found, and returns all steps up to there. The last one gives the
- * digit. Returns no steps if there is no digit to be found.
+ * Solves until the first digit is found, and returns all deductions up to there. The last one gives
+ * the digit. Returns no deductions if there is no digit to be found.
  */
-export function stepsToNextDigit(board: Board): Step[] {
+export function deductionsToNextDigit(board: Board): Deduction[] {
   const grid = createGrid(board)
   if (!grid) return []
-  const steps: Step[] = []
-  grid.steps = steps
+  const deductions: Deduction[] = []
+  grid.deductions = deductions
   while (applyEasiest(grid, TECHNIQUES)) {
     // The singles are the only techniques that place a digit instead of removing candidates.
-    const found = steps.findIndex(({ removed }) => removed.length === 0)
-    if (found !== -1) return steps.slice(0, found + 1)
+    const found = deductions.findIndex(({ removed }) => removed.length === 0)
+    if (found !== -1) return deductions.slice(0, found + 1)
   }
   return []
 }
@@ -184,7 +184,7 @@ function placeNakedSingles(grid: Grid): boolean {
     const mask = candidatesOf(grid, cell)
     if (!hasOneBit(mask)) continue
     place(grid, cell, mask)
-    grid.steps?.push({
+    grid.deductions?.push({
       technique: 'nakedSingle',
       digits: mask,
       cells: [cell],
@@ -226,7 +226,7 @@ function placeHiddenSingles(grid: Grid): boolean {
       const cell = unit.find((cell) => candidatesOf(grid, cell) & bit)
       if (cell === undefined) continue
       place(grid, cell, bit)
-      grid.steps?.push({
+      grid.deductions?.push({
         technique: 'hiddenSingle',
         digits: bit,
         cells: [cell],
@@ -240,8 +240,8 @@ function placeHiddenSingles(grid: Grid): boolean {
 }
 
 /**
- * Crosses the digits of the mask off in the cells, and notes down the reason if steps are of
- * interest. Returns whether any of the digits was a candidate.
+ * Crosses the digits of the mask off in the cells, and notes down the reason if deductions are
+ * of interest. Returns whether any of the digits was a candidate.
  */
 function removeCandidates(
   grid: Grid,
@@ -249,7 +249,7 @@ function removeCandidates(
   mask: number,
   reason: Reason,
 ): boolean {
-  const removed: Step['removed'] = []
+  const removed: Deduction['removed'] = []
   for (const cell of cells) {
     const digits = candidatesOf(grid, cell) & mask
     if (digits === 0) continue
@@ -257,7 +257,7 @@ function removeCandidates(
     removed.push({ cell, digits })
   }
   if (removed.length === 0) return false
-  grid.steps?.push({ ...reason, removed })
+  grid.deductions?.push({ ...reason, removed })
   return true
 }
 

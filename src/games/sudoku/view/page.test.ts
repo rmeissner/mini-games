@@ -83,7 +83,7 @@ function actions(): (string | null)[] {
   )
 }
 
-/** The title and the steps of the hint, or null while it is closed. */
+/** The title and the deductions of the hint, or null while it is closed. */
 function hintText(): (string | null)[] | null {
   if (find('.hint').hidden) return null
   return [...document.querySelectorAll('.hint h2, .hint li')].map((line) => line.textContent)
@@ -317,11 +317,11 @@ describe('sudoku view', () => {
   it('shows the next number in a hint, until it is closed or the board changes', () => {
     find('[data-hint]').click()
 
-    const [title, ...steps] = hintText() ?? []
+    const [title, ...deductions] = hintText() ?? []
     const [, row, column, digit] = title?.match(/^Row (\d), column (\d) is (\d)$/) ?? []
     const index = (Number(row) - 1) * 9 + Number(column) - 1
     expect(PUZZLE.solution[index]).toBe(Number(digit))
-    expect(steps.length).toBeGreaterThan(0)
+    expect(deductions.length).toBeGreaterThan(0)
     expect(hintActions()).toEqual(['Close'])
     expect(cell(index).ariaCurrent).toBe('true')
     expect(cell(index).textContent).toBe('')

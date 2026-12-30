@@ -11,9 +11,7 @@ function playedGame(): Game {
   toggleNote(game, 5, 8)
   setCell(game, 2, 4)
   setCell(game, 3, 9)
-  game.wrong = [3]
-  game.time = 65_000
-  return game
+  return { ...game, wrong: [3], time: 65_000 }
 }
 
 /** The saved data of a played game, with some of it replaced. */
@@ -128,15 +126,15 @@ describe('storage', () => {
     ['a missing time', savedWith({ time: undefined })],
     ['a negative time', savedWith({ time: -1 })],
     ['a missing time flag', savedWith({ timed: undefined })],
-    ['a step that is no list', savedWith({ history: [2] })],
-    ['a short step', savedWith({ history: [[2, 0, 0]] })],
-    ['a step on a clue', savedWith({ history: [[0, 0, 0, false]] })],
-    ['a step outside the board', savedWith({ history: [[81, 0, 0, false]] })],
-    ['a step with a number above 9', savedWith({ history: [[2, 10, 0, false]] })],
-    ['a step with broken notes', savedWith({ history: [[2, 0, -1, false]] })],
-    ['a step without a mark flag', savedWith({ history: [[2, 0, 0, 1]] })],
-    ['a step that marks an empty cell', savedWith({ history: [[2, 0, 0, true]] })],
-    ['a step that marks a right number', savedWith({ history: [[2, 4, 0, true]] })],
+    ['a change that is no list', savedWith({ history: [2] })],
+    ['a short change', savedWith({ history: [[2, 0, 0]] })],
+    ['a change on a clue', savedWith({ history: [[0, 0, 0, false]] })],
+    ['a change outside the board', savedWith({ history: [[81, 0, 0, false]] })],
+    ['a change with a number above 9', savedWith({ history: [[2, 10, 0, false]] })],
+    ['a change with broken notes', savedWith({ history: [[2, 0, -1, false]] })],
+    ['a change without a mark flag', savedWith({ history: [[2, 0, 0, 1]] })],
+    ['a change that marks an empty cell', savedWith({ history: [[2, 0, 0, true]] })],
+    ['a change that marks a right number', savedWith({ history: [[2, 4, 0, true]] })],
   ])('ignores %s', (_, data) => {
     localStorage.setItem('sudoku-game', data)
 

@@ -6,7 +6,7 @@
 // mistake in the solver's logic.
 
 import type { Board } from './model/board'
-import type { Puzzle } from './model/generator'
+import type { Puzzle } from './model/puzzle'
 
 /**
  * Reads a board written as 81 characters, with '.' for empty cells, so that tests can show puzzles

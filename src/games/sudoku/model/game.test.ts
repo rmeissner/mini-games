@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { PUZZLE } from '../test-utils'
 import { conflictsOf } from './board'
-import { createGame, erase, type Game, setCell, toggleNote, undo, undoMistakes } from './game'
+import {
+  createGame,
+  erase,
+  type Game,
+  markHelped,
+  setCell,
+  toggleNote,
+  undo,
+  undoMistakes,
+} from './game'
 
 /** A game with the solution filled in, except for the given wrong entries. */
 function filledGame(mistakes: Record<number, number> = {}): Game {
@@ -120,9 +129,8 @@ describe('game', () => {
   })
 
   it('marks the mistakes that are older than the undo history', () => {
-    const game = filledGame({ 2: 9, 74: 1 })
     // As restored from a save without history, followed by a change of one of the mistakes.
-    game.history = []
+    const game: Game = { ...filledGame({ 2: 9, 74: 1 }), history: [] }
     setCell(game, 2, 8)
     erase(game, 3)
 
@@ -153,7 +161,7 @@ describe('game', () => {
     expect(game.notes[2]).toBe(0)
   })
 
-  it('undoes every kind of change, step by step back to the start', () => {
+  it('undoes every kind of change, one by one back to the start', () => {
     const game = createGame(PUZZLE)
     const changes = [
       () => toggleNote(game, 2, 4),
@@ -178,7 +186,7 @@ describe('game', () => {
     expect(game).toEqual(createGame(PUZZLE))
   })
 
-  it('adds no step for an action that changes nothing', () => {
+  it('keeps no change for an action that changes nothing', () => {
     const game = createGame(PUZZLE)
 
     setCell(game, 0, 9)
@@ -199,6 +207,17 @@ describe('game', () => {
     // Taking back the entry of the wrong number removes its mark with it.
     while (game.values[2] !== 0) undo(game)
     expect(game.wrong).toEqual([])
+  })
+
+  it('can set no best time once helped, not even after undoing', () => {
+    const game = createGame(PUZZLE)
+    expect(game.timed).toBe(true)
+
+    setCell(game, 2, 4)
+    markHelped(game)
+    undo(game)
+
+    expect(game.timed).toBe(false)
   })
 
   it('cannot undo a solved game', () => {

@@ -1,38 +1,58 @@
-// The state of a game. It is plain data that can be stored as JSON.
+// The state of a game and all functions that change it. The state is plain data, so it can be saved
+// as JSON and used right after loading. It is read-only for all other files, lists included.
 
-import { bitOf, CELLS } from './board'
-import type { Puzzle } from './generator'
+import { type Board, bitOf, CELLS } from './board'
+import type { Puzzle } from './puzzle'
 
 export interface Game extends Puzzle {
   /** The board as the player sees it: the clues and the entered numbers. */
-  values: number[]
+  readonly values: Board
   /**
    * The noted possible numbers of each cell, as a bitmask (see board.ts). A cell with a number
    * keeps them, hidden, until the number is cleared.
    */
-  notes: number[]
+  readonly notes: readonly number[]
   /** The cells that the last check marked as wrong and that were not changed since. */
-  wrong: number[]
-  solved: boolean
-  /** One step for each change that can be undone, the latest last. */
-  history: Step[]
+  readonly wrong: readonly number[]
+  readonly solved: boolean
+  /** The changes that can be undone, the latest last. */
+  readonly history: readonly Change[]
   /** The time played in milliseconds, as of the last save. Undo does not change it. */
-  time: number
-  /** Whether it can be a best time: counted from the start, and no hint was used. */
-  timed: boolean
+  readonly time: number
+  /** Whether it can be a best time: counted from the start, and played without help. */
+  readonly timed: boolean
 }
 
-/** What one cell held before a change. Every change affects only one cell. */
-export type Step = [cell: number, value: number, notes: number, marked: boolean]
+/**
+ * For the functions of this file that change a game. TypeScript lets others pass their read-only
+ * Game to them. Lists are replaced instead of changed.
+ */
+type WritableGame = { -readonly [Field in keyof Game]: Game[Field] }
+
+/** A change that can be undone: what its cell held before. Every change affects only one cell. */
+export type Change = readonly [cell: number, value: number, notes: number, marked: boolean]
 
 export function createGame(puzzle: Puzzle): Game {
   const notes = CELLS.map(() => 0)
-  const values = [...puzzle.clues]
+  const values = puzzle.clues
   return { ...puzzle, values, notes, wrong: [], solved: false, history: [], time: 0, timed: true }
 }
 
 export function isClue(game: Game, cell: number): boolean {
   return game.clues[cell] !== 0
+}
+
+/**
+ * To be called when the player gets help, e.g. a hint. A time reached with help does not compare to
+ * the others, so the game cannot set a best time anymore.
+ */
+export function markHelped(game: WritableGame): void {
+  game.timed = false
+}
+
+/** Notes down the time played up to now, in milliseconds. */
+export function setTime(game: WritableGame, time: number): void {
+  game.time = time
 }
 
 /**
@@ -56,21 +76,22 @@ export function erase(game: Game, cell: number): void {
 }
 
 /** Takes back the latest change, including the removal of a mark. */
-export function undo(game: Game): void {
-  const step = game.history.pop()
-  if (!step) return
-  const [cell, value, notes, marked] = step
-  game.values[cell] = value
-  game.notes[cell] = notes
+export function undo(game: WritableGame): void {
+  const change = game.history.at(-1)
+  if (!change) return
+  game.history = game.history.slice(0, -1)
+  const [cell, value, notes, marked] = change
+  game.values = game.values.with(cell, value)
+  game.notes = game.notes.with(cell, notes)
   unmark(game, cell)
-  if (marked) game.wrong.push(cell)
+  if (marked) game.wrong = [...game.wrong, cell]
 }
 
 /**
  * Takes back changes, the latest first, until no wrong number is left. A game saved before there
  * was undo cannot go back that far, so the mistakes that remain are marked.
  */
-export function undoMistakes(game: Game): void {
+export function undoMistakes(game: WritableGame): void {
   while (game.history.length > 0 && mistakesOf(game).length > 0) undo(game)
   game.wrong = mistakesOf(game)
 }
@@ -84,22 +105,22 @@ export function mistakesOf(game: Game): number[] {
 }
 
 /** Every change by the player goes through here, so that it can be undone. */
-function changeCell(game: Game, cell: number, value: number, notes: number): void {
+function changeCell(game: WritableGame, cell: number, value: number, notes: number): void {
   const before = game.values[cell] ?? 0
   const noted = game.notes[cell] ?? 0
   if (game.solved || isClue(game, cell) || (value === before && notes === noted)) return
-  game.history.push([cell, before, noted, game.wrong.includes(cell)])
-  game.values[cell] = value
-  game.notes[cell] = notes
+  game.history = [...game.history, [cell, before, noted, game.wrong.includes(cell)]]
+  game.values = game.values.with(cell, value)
+  game.notes = game.notes.with(cell, notes)
   unmark(game, cell)
 }
 
-function unmark(game: Game, cell: number): void {
+function unmark(game: WritableGame, cell: number): void {
   game.wrong = game.wrong.filter((other) => other !== cell)
 }
 
 /** The final check of a full board: marks the wrong cells, or else the game is solved. */
-function check(game: Game): void {
+function check(game: WritableGame): void {
   if (game.values.includes(0)) return
   game.wrong = mistakesOf(game)
   game.solved = game.wrong.length === 0

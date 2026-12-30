@@ -2,8 +2,8 @@
 // hold anything, so none of these functions throws: without it, nothing is there after a restart.
 
 import { ALL_DIGITS, type Board, CELLS } from './board'
-import type { Game, Step } from './game'
-import { type Difficulty, isDifficulty } from './generator'
+import type { Change, Game } from './game'
+import { type Difficulty, isDifficulty } from './puzzle'
 
 const KEY = 'sudoku-game'
 /** To be increased when the saved data changes in a way that older data no longer fits. */
@@ -99,7 +99,7 @@ function parseGame(data: unknown): Game | undefined {
   if (!notes.every((noted, cell) => isNotes(noted) && (noted === 0 || clues[cell] === 0))) {
     return undefined
   }
-  if (!Array.isArray(history) || !history.every((step) => isStep(step, clues, solution))) {
+  if (!Array.isArray(history) || !history.every((change) => isChange(change, clues, solution))) {
     return undefined
   }
   if (!isTime(time) || typeof timed !== 'boolean') return undefined
@@ -107,7 +107,7 @@ function parseGame(data: unknown): Game | undefined {
     difficulty,
     clues,
     solution,
-    values: [...values],
+    values,
     notes,
     wrong,
     solved: false,
@@ -122,10 +122,10 @@ function isNotes(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= ALL_DIGITS
 }
 
-/** Whether undoing the step would leave the game in a state that could have been saved. */
-function isStep(step: unknown, clues: Board, solution: Board): step is Step {
-  if (!Array.isArray(step) || step.length !== 4) return false
-  const [cell, value, notes, marked] = step
+/** Whether undoing the change would leave the game in a state that could have been saved. */
+function isChange(change: unknown, clues: Board, solution: Board): change is Change {
+  if (!Array.isArray(change) || change.length !== 4) return false
+  const [cell, value, notes, marked] = change
   // Only cells without a clue can be changed, which also rules out cells outside the board.
   if (clues[cell] !== 0 || !Number.isInteger(value) || value < 0 || value > 9) return false
   if (!isNotes(notes) || typeof marked !== 'boolean') return false
