@@ -3,28 +3,14 @@
 
 import { find } from '../../../dom'
 import { formatTime } from '../model/timer'
-
-/** The outcome of a final check, with all times in milliseconds. */
-export interface Outcome {
-  solved: boolean
-  /** The number of wrong numbers. */
-  mistakes: number
-  time: number
-  /** The best time of the difficulty before this game, if there is one. */
-  best?: number
-  newBest: boolean
-  /** Whether the time can be a best time. */
-  counts: boolean
-  /** Whether there are changes to undo. */
-  canUndo: boolean
-}
+import type { Outcome } from '../session'
 
 export interface ResultScreen {
   dialog: HTMLDialogElement
   /** The "Undo mistakes" button. What it does is up to the caller. */
   undo: HTMLButtonElement
-  /** Fills in the outcome and opens the dialog. */
-  show(outcome: Outcome): void
+  /** Opens the dialog for a new outcome, and closes it without one. */
+  render(outcome: Outcome | undefined): void
 }
 
 export function createResultScreen(dialog: HTMLDialogElement): ResultScreen {
@@ -39,6 +25,17 @@ export function createResultScreen(dialog: HTMLDialogElement): ResultScreen {
   dialog.addEventListener('keydown', (event) => {
     if (event.repeat && event.key === 'Enter') event.preventDefault()
   })
+
+  /** What the dialog was opened with last. */
+  let shown: Outcome | undefined
+
+  function render(outcome: Outcome | undefined): void {
+    if (outcome === shown) return
+    // Noted first, as opening and closing move the focus, which can lead back here.
+    shown = outcome
+    if (outcome) show(outcome)
+    else dialog.close()
+  }
 
   function show(outcome: Outcome): void {
     title.textContent = outcome.solved ? 'Solved!' : 'Not quite'
@@ -57,7 +54,7 @@ export function createResultScreen(dialog: HTMLDialogElement): ResultScreen {
     close.focus()
   }
 
-  return { dialog, undo, show }
+  return { dialog, undo, render }
 }
 
 /** The text below the title, one entry per line. */
