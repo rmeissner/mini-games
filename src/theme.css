@@ -1,0 +1,26 @@
+/*
+ * The colors of the app, named by their purpose. No other style than a theme.css holds a color, so
+ * that another theme only needs other values for these variables.
+ */
+:root {
+  color-scheme: dark;
+  --color-background: #1e1b4b;
+  --color-surface: #312e81;
+  --color-text: #eef2ff;
+  --color-text-muted: #c7d2fe;
+  /* Behind text, as of a button. */
+  --color-accent: #fbbf24;
+  --color-on-accent: #1e1b4b;
+  /* As text itself. A light theme needs a darker one here to stay readable. */
+  --color-accent-text: #fbbf24;
+  --color-border: #a5b4fc;
+}
+
+/*
+ * Older browsers do not pass the variables of :root on to ::backdrop, so it is named here too.
+ * A theme that changes this color has to name it in the same way.
+ */
+:root,
+::backdrop {
+  --color-backdrop: rgb(10 8 32 / 70%);
+}

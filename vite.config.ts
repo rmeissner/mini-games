@@ -1,7 +1,9 @@
-import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  // Vitest empties style files by default, but the test of the themes reads them.
+  test: { css: true },
   plugins: [
     VitePWA({
       // Ask before updating, so a running game is never reloaded.

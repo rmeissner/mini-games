@@ -67,7 +67,7 @@ body:has(.game:not([hidden])) {
   grid-template: repeat(9, 1fr) / repeat(9, 1fr);
   width: var(--size);
   aspect-ratio: 1;
-  border: 2px solid #a5b4fc;
+  border: 2px solid var(--color-border);
   container-type: inline-size;
 }
 
@@ -76,18 +76,18 @@ body:has(.game:not([hidden])) {
   min-width: 0;
   min-height: 0;
   padding: 0;
-  border: solid #4f46e5;
+  border: solid var(--sudoku-cell-border);
   border-width: 0 1px 1px 0;
   border-radius: 0;
-  background: #1e1b4b;
-  color: #fbbf24;
+  background: var(--color-background);
+  color: var(--color-accent-text);
   font-size: 6cqi;
   font-weight: 500;
 }
 
 /* Thicker lines between the 3x3 boxes, and none along the outer border. */
 .board .cell:nth-child(3n) {
-  border-right: 2px solid #a5b4fc;
+  border-right: 2px solid var(--color-border);
 }
 
 .board .cell:nth-child(9n) {
@@ -100,25 +100,25 @@ body:has(.game:not([hidden])) {
 
 .board .cell:nth-child(n + 19):nth-child(-n + 27),
 .board .cell:nth-child(n + 46):nth-child(-n + 54) {
-  border-bottom: 2px solid #a5b4fc;
+  border-bottom: 2px solid var(--color-border);
 }
 
 .board .clue {
-  background: #37307a;
-  color: #eef2ff;
+  background: var(--sudoku-clue);
+  color: var(--color-text);
   font-weight: 800;
 }
 
 .board .cell[aria-current] {
-  background: #6d28d9;
-  outline: 3px solid #fff;
+  background: var(--sudoku-selected);
+  outline: 3px solid var(--sudoku-on-selected);
   outline-offset: -3px;
 }
 
 .board .wrong,
 .board .wrong[aria-current] {
-  background: #7f1d1d;
-  color: #fee2e2;
+  background: var(--sudoku-wrong);
+  color: var(--sudoku-on-wrong);
 }
 
 /* The mark does not rely on color alone. */
@@ -141,7 +141,7 @@ body:has(.game:not([hidden])) {
   inset: auto 20% 4px;
   height: 3px;
   border-radius: 2px;
-  background: #fca5a5;
+  background: var(--sudoku-conflict);
 }
 
 /* The notes of an empty cell, inside the outline that marks the selected cell. */
@@ -151,14 +151,14 @@ body:has(.game:not([hidden])) {
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
-  color: #c7d2fe;
+  color: var(--color-text-muted);
   font-size: 3.2cqi;
   font-weight: 600;
   line-height: 1;
 }
 
 .board [aria-current] .notes {
-  color: #fff;
+  color: var(--sudoku-on-selected);
 }
 
 .controls {
@@ -199,9 +199,9 @@ body:has(.game:not([hidden])) {
 
 /* Outlined while notes mode is off, filled like the other buttons while it is on. */
 .actions [aria-pressed="false"] {
-  border: 2px solid #fbbf24;
+  border: 2px solid var(--color-accent-text);
   background: transparent;
-  color: #fbbf24;
+  color: var(--color-accent-text);
 }
 
 .game button:disabled {
@@ -272,9 +272,9 @@ body:has(.game:not([hidden])) {
   max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
   max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
   padding: 1rem;
-  border: 2px solid #a5b4fc;
+  border: 2px solid var(--color-border);
   border-radius: 0.75rem;
-  background: #312e81;
+  background: var(--color-surface);
   color: inherit;
   text-align: center;
   touch-action: manipulation;
@@ -282,7 +282,7 @@ body:has(.game:not([hidden])) {
 }
 
 .result::backdrop {
-  background: rgb(10 8 32 / 70%);
+  background: var(--color-backdrop);
 }
 
 .result h2 {
@@ -305,9 +305,9 @@ body:has(.game:not([hidden])) {
 
 /* Outlined, as the second choice. */
 .result [data-close] {
-  border: 2px solid #fbbf24;
+  border: 2px solid var(--color-accent-text);
   background: transparent;
-  color: #fbbf24;
+  color: var(--color-accent-text);
 }
 
 /*

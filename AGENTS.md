@@ -27,6 +27,7 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 - `src/router.ts`: shows the page of `index.html` that belongs to the URL hash
 - `src/pwa.ts`: service worker registration and update prompt
 - `src/style.css`: global styles; styles of a game are in its folder
+- `src/theme.css`: the colors of the app; colors that only a game needs are in the `theme.css` of its folder
 - `vite.config.ts`: web app manifest and service worker config
 - `public/`: files served as-is, including icons
 - `wrangler.jsonc`: how Cloudflare builds and serves the app, including branch previews
@@ -34,6 +35,7 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 ## Conventions
 
 - Write named functions as `function` declarations; use arrow functions only for callbacks passed directly to a call and for returned closures.
+- Colors belong in a `theme.css`, as variables named by their purpose. All other styles only use these variables. `theme-color` in `index.html` must equal `--color-background`.
 - Everything must work offline. Bundle or self-host assets; do not load them from CDNs.
 - File types not covered by `globPatterns` in `vite.config.ts` are not available offline. Extend it when adding new ones (e.g. audio).
 - Updates are applied only when the user accepts the prompt, so a running game is never reloaded.
