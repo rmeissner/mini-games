@@ -1,27 +1,31 @@
 // Shows the page of index.html that belongs to the hash, so that the browser's back button works.
 
-const PAGES = new Map([
-  ['#sudoku', 'sudoku'],
-  ['#sudoku/game', 'sudoku-game'],
-])
+/** A page besides the start page, which every other hash shows. */
+export interface Page {
+  hash: string
+  /** The value of data-page in index.html. */
+  name: string
+  /** Where to go instead while the page has nothing to show. */
+  fallback?: { hash: string; needed: () => boolean }
+}
 
-/** Starts showing pages. `hasGame` tells whether there is a game for the game page to show. */
-export function setupRouter(hasGame: () => boolean): void {
+/** Starts showing the start page and the given pages. */
+export function setupRouter(pages: Page[]): void {
   // The hash of the page shown last, undefined before the first one.
   let current: string | undefined
 
   function show(): void {
     // A history entry without state is new, so note which page led to it.
     if (!history.state) history.replaceState({ from: current ?? null }, '')
-    // Without a game, e.g. after reloading a solved one, go on to where one can be started.
-    if (location.hash === '#sudoku/game' && !hasGame()) {
-      goUp('#sudoku')
+    const page = pages.find((candidate) => candidate.hash === location.hash)
+    if (page?.fallback?.needed()) {
+      goUp(page.fallback.hash)
       return
     }
 
-    const name = PAGES.get(location.hash) ?? 'start'
-    for (const page of document.querySelectorAll<HTMLElement>('[data-page]')) {
-      page.hidden = page.dataset.page !== name
+    const name = page?.name ?? 'start'
+    for (const section of document.querySelectorAll<HTMLElement>('[data-page]')) {
+      section.hidden = section.dataset.page !== name
     }
     const heading = document.querySelector<HTMLElement>(`[data-page="${name}"] h1`)
     const title = heading?.textContent ?? 'Mini Games'

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import indexHtml from '../../../index.html?raw'
+import type { Page } from '../../router'
 import { PUZZLE } from './test-utils'
 import { setupSudoku } from './view'
 
@@ -118,7 +119,13 @@ function closeApp(): void {
   listenerSpies = []
 }
 
-/** Loads the pages anew, as opening the app does. Saved data stays. */
+/** The pages that the app passed to the router when it was opened last. */
+let pages: Page[] = []
+
+/**
+ * Loads the pages anew, as opening the app does. Saved data stays. Returns a function that tells
+ * whether there is a game for the game page to show.
+ */
 function openApp(): () => boolean {
   closeApp()
   listenerSpies = [window, document].map((target: EventTarget) => ({
@@ -127,7 +134,9 @@ function openApp(): () => boolean {
   }))
   const page = new DOMParser().parseFromString(indexHtml, 'text/html')
   document.body.innerHTML = page.body.innerHTML
-  return setupSudoku()
+  pages = setupSudoku()
+  const game = pages.find((candidate) => candidate.hash === '#sudoku/game')
+  return () => game?.fallback?.needed() === false
 }
 
 /** The link to the game in progress, or null while it is hidden. */
@@ -150,6 +159,13 @@ describe('sudoku view', () => {
     expect(continueLabel()).toBeNull()
     find('[data-difficulty="easy"]').click()
     expect(hasGame()).toBe(true)
+  })
+
+  it('names only pages that index.html has', () => {
+    const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
+
+    expect(pages).toHaveLength(2)
+    expect(missing).toEqual([])
   })
 
   it('shows the puzzle with labelled cells', () => {

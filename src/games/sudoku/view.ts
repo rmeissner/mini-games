@@ -1,6 +1,7 @@
 // Connects the Sudoku pages of index.html with the game state.
 
 import './sudoku.css'
+import type { Page } from '../../router'
 import { bitOf, CELLS, conflictsOf, DIGITS, digitsOf } from './board'
 import { find } from './dom'
 import {
@@ -20,6 +21,10 @@ import { hintFor } from './hint'
 import { createResultScreen, type ResultScreen } from './result'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
 import { createTimer, formatTime, type Timer } from './timer'
+
+/** The addresses of the pages. */
+const SELECTION_HASH = '#sudoku'
+const GAME_HASH = '#sudoku/game'
 
 const NAMES: Record<Difficulty, string> = {
   easy: 'Easy',
@@ -81,8 +86,8 @@ interface State {
   previousBest?: number
 }
 
-/** Sets up the Sudoku pages. Returns a function that tells whether there is a game to show. */
-export function setupSudoku(): () => boolean {
+/** Sets up the Sudoku pages and returns them for the router. */
+export function setupSudoku(): Page[] {
   const screen = createScreen()
   const state: State = { game: loadGame(), timer: createTimer(0) }
   if (state.game) showGame(screen, state)
@@ -103,7 +108,7 @@ export function setupSudoku(): () => boolean {
 
   const generate = setupGeneration((puzzle) => {
     start(screen, state, puzzle)
-    location.hash = '#sudoku/game'
+    location.hash = GAME_HASH
   })
   for (const button of document.querySelectorAll<HTMLElement>('[data-difficulty]')) {
     button.addEventListener('click', () => {
@@ -131,7 +136,12 @@ export function setupSudoku(): () => boolean {
   )
   screen.page.addEventListener('keydown', (event) => handleKey(screen, state, event))
 
-  return () => state.game !== undefined
+  // Without a game, e.g. after reloading a solved one, the player goes on to where one is started.
+  const fallback = { hash: SELECTION_HASH, needed: () => state.game === undefined }
+  return [
+    { hash: SELECTION_HASH, name: 'sudoku' },
+    { hash: GAME_HASH, name: 'sudoku-game', fallback },
+  ]
 }
 
 /** Connects the buttons of the result screen, and opens it if the restored game calls for it. */
@@ -146,7 +156,7 @@ function setupResult(screen: Screen, state: State): void {
     updateTimer(screen, state)
     // Back to the board, so that the keys work. Not if the dialog closed because the page was left.
     const cell = state.selected ?? state.game?.wrong[0] ?? 0
-    if (location.hash === '#sudoku/game') screen.cells[cell]?.focus()
+    if (location.hash === GAME_HASH) screen.cells[cell]?.focus()
   })
   syncResult(screen, state)
 }
@@ -158,7 +168,7 @@ function setupResult(screen: Screen, state: State): void {
  */
 function syncResult(screen: Screen, state: State): void {
   const { game } = state
-  if (location.hash !== '#sudoku/game') screen.result.dialog.close()
+  if (location.hash !== GAME_HASH) screen.result.dialog.close()
   else if (game && game.wrong.length > 0 && !game.values.includes(0)) showResult(screen, state)
 }
 
@@ -258,7 +268,7 @@ function showGame(screen: Screen, state: State): void {
 /** Whether the player has the unsolved game in front of them. */
 function isPlaying(screen: Screen, state: State): boolean {
   if (!state.game || state.game.solved || screen.result.dialog.open) return false
-  return !document.hidden && location.hash === '#sudoku/game'
+  return !document.hidden && location.hash === GAME_HASH
 }
 
 /** Starts or pauses the timer. Pausing saves the time, as the app may be closed next. */
