@@ -4,3 +4,11 @@ export function find<T extends HTMLElement = HTMLElement>(parent: ParentNode, se
   if (!element) throw new Error(`Missing element: ${selector}`)
   return element
 }
+
+export function createButton(className: string, text = ''): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = className
+  button.textContent = text
+  return button
+}
