@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { PUZZLE } from '../test-utils'
 import { conflictsOf } from './board'
 import { createGame, erase, type Game, setCell, toggleNote, undo, undoMistakes } from './game'
-import { PUZZLE } from './test-utils'
 
 /** A game with the solution filled in, except for the given wrong entries. */
 function filledGame(mistakes: Record<number, number> = {}): Game {

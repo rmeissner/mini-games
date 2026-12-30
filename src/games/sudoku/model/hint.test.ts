@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { PUZZLE, parseBoard } from '../test-utils'
 import { hintFor } from './hint'
-import { PUZZLE, parseBoard } from './test-utils'
 
 describe('hint', () => {
   it('gives the only place for a number', () => {

@@ -1,8 +1,8 @@
 // The result screen: a pop-up over the game with the outcome of the final check and what to do
 // next. It is a modal <dialog>, so the game behind it cannot be used while it is open.
 
-import { find } from './dom'
-import { formatTime } from './timer'
+import { find } from '../../../dom'
+import { formatTime } from '../model/timer'
 
 /** The outcome of a final check, with all times in milliseconds. */
 export interface Outcome {

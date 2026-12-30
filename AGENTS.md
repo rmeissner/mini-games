@@ -23,8 +23,11 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 
 - `index.html`: app shell and head metadata
 - `src/main.ts`: entry point
-- `src/games/`: one folder per game; game logic is plain TypeScript without DOM access, `view.ts` connects it to the page
+- `src/games/`: one folder per game. `src/main.ts` only uses the `index.ts` of a game.
+  - `model/`: the game logic, plain TypeScript without DOM access
+  - `view/`: connects the model to the page. Dependencies go one way: `view/` may import from `model/`, never the reverse.
 - `src/router.ts`: shows the page of `index.html` that belongs to the URL hash
+- `src/dom.ts`: DOM helpers that every game can use
 - `src/pwa.ts`: service worker registration and update prompt
 - `src/style.css`: global styles; styles of a game are in its folder
 - `src/theme.css`: the colors of the app; colors that only a game needs are in the `theme.css` of its folder

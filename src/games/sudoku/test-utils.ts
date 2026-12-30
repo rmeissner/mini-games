@@ -1,12 +1,12 @@
 // Independent checks for the tests. They share no code with the solver and generator.
 //
-// Solutions are counted by brute force on purpose. The solver of the game (solver.ts) works like a
-// player and crosses off candidates, but when it gets stuck it cannot tell whether a puzzle is too
-// hard or has several solutions. Trying out everything can, and it would also reveal a mistake in
-// the solver's logic.
+// Solutions are counted by brute force on purpose. The solver of the game (model/solver.ts) works
+// like a player and crosses off candidates, but when it gets stuck it cannot tell whether a puzzle
+// is too hard or has several solutions. Trying out everything can, and it would also reveal a
+// mistake in the solver's logic.
 
-import type { Board } from './board'
-import type { Puzzle } from './generator'
+import type { Board } from './model/board'
+import type { Puzzle } from './model/generator'
 
 /**
  * Reads a board written as 81 characters, with '.' for empty cells, so that tests can show puzzles

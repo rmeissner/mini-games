@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PUZZLE } from '../test-utils'
 import { createGame, type Game, setCell, toggleNote, undo } from './game'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from './storage'
-import { PUZZLE } from './test-utils'
 
 /** A game with notes and with one right and one wrong number, marked as by a check. */
 function playedGame(): Game {
