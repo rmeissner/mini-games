@@ -16,11 +16,11 @@ describe('hint', () => {
     expect(hintFor(board)).toEqual({
       cell: 0,
       digit: 1,
-      steps: ['Hidden single: only place for 1 in row 1'],
+      deductions: ['Hidden single: only place for 1 in row 1'],
     })
   })
 
-  it('explains all steps that lead to a number, and no others', () => {
+  it('explains all deductions that lead to a number, and no others', () => {
     // An Expert game that was hard to continue.
     const board = parseBoard(`
       ....2..38 ..84.5.2. .2...9.4.
@@ -31,7 +31,7 @@ describe('hint', () => {
     expect(hintFor(board)).toEqual({
       cell: 0,
       digit: 4,
-      steps: [
+      deductions: [
         'Naked quad: 3, 6, 7 and 8 in column 5',
         'Locked candidates: 7 of column 5 is in the top middle box',
         'Naked pair: 1 and 6 in row 1',

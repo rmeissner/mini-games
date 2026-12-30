@@ -1,7 +1,6 @@
 import { type Board, CELLS, DIGITS, PEERS } from './board'
+import type { Difficulty, Puzzle } from './puzzle'
 import { type Level, solve } from './solver'
-
-export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
 
 /** The level of techniques a puzzle needs, and the fewest clues it may have. */
 const RULES: Record<Difficulty, { level: Level; minClues: number }> = {
@@ -9,12 +8,6 @@ const RULES: Record<Difficulty, { level: Level; minClues: number }> = {
   medium: { level: 1, minClues: 30 },
   hard: { level: 2, minClues: 26 },
   expert: { level: 3, minClues: 22 },
-}
-
-export interface Puzzle {
-  difficulty: Difficulty
-  clues: Board
-  solution: Board
 }
 
 /** A function like Math.random, returning numbers from 0 up to but excluding 1. */
@@ -43,11 +36,6 @@ export function generate(difficulty: Difficulty, random: Random = Math.random): 
     const result = solve(clues, { maxLevel: level })
     if (result.solved && result.level === level) return { difficulty, clues, solution }
   }
-}
-
-/** Whether a value, e.g. from storage, names a difficulty. */
-export function isDifficulty(value: unknown): value is Difficulty {
-  return typeof value === 'string' && Object.hasOwn(RULES, value)
 }
 
 /** A random completely filled board. */

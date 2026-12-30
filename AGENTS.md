@@ -38,6 +38,9 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 ## Conventions
 
 - Write named functions as `function` declarations; use arrow functions only for callbacks passed directly to a call and for returned closures.
+- State is kept in one of two ways. There are no classes.
+  - **State that is saved**, e.g. a game, is plain data: an interface with only `readonly` fields and lists. Only the functions next to it change it, e.g. `setCell(game, …)` in `game.ts`; all other files call these. So it is saved as JSON as it is, and works right after loading. `storage.ts` checks loaded data before it is used.
+  - **State that is not saved**, e.g. a timer, is hidden in a `create…` function, which returns the functions that use it.
 - Colors belong in a `theme.css`, as variables named by their purpose. All other styles only use these variables. `theme-color` in `index.html` must equal `--color-background`.
 - Everything must work offline. Bundle or self-host assets; do not load them from CDNs.
 - File types not covered by `globPatterns` in `vite.config.ts` are not available offline. Extend it when adding new ones (e.g. audio).

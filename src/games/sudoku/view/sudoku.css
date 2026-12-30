@@ -254,7 +254,7 @@ body:has(.game:not([hidden])) {
   animation: no-taps 0.5s step-end;
 }
 
-/* Scrolls if there are many steps. */
+/* Scrolls if there are many deductions. */
 .hint ol {
   overflow-y: auto;
   margin: 0;

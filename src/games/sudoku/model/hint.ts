@@ -1,49 +1,50 @@
-// Explains the next digit that the solver finds, with only the steps that lead to it.
+// Explains the next digit that the solver finds, with only the deductions that lead to it.
 
 import { ALL_DIGITS, type Board, CELLS, COLUMNS, digitsOf, ROWS, UNITS } from './board'
-import { type Step, stepsToNextDigit } from './solver'
+import { type Deduction, deductionsToNextDigit } from './solver'
 
 export interface Hint {
   cell: number
   digit: number
-  /** The techniques in the order they are used. The last one gives the digit. */
-  steps: string[]
+  /** The deductions in words, in the order they are made. The last one gives the digit. */
+  deductions: string[]
 }
 
 /** The next digit for a board without mistakes, or undefined if the solver finds none. */
 export function hintFor(board: Board): Hint | undefined {
-  const steps = stepsToNextDigit(board)
-  const last = steps.at(-1)
+  const deductions = deductionsToNextDigit(board)
+  const last = deductions.at(-1)
   const cell = last?.cells[0]
   if (!last || cell === undefined) return undefined
   const [digit = 0] = digitsOf(last.digits)
-  return { cell, digit, steps: neededSteps(steps).map(describe) }
+  return { cell, digit, deductions: neededDeductions(deductions).map(describe) }
 }
 
 /**
- * Leaves out the steps that the last one does not build on. The solver crosses off whatever it can,
- * all over the board, and most of that has nothing to do with the digit it finds in the end.
+ * Leaves out the deductions that the last one does not build on. The solver crosses off whatever it
+ * can, all over the board, and most of that has nothing to do with the digit it finds in the end.
  *
- * This goes backwards from the last step and collects what has to be crossed off for it. A step
- * that crossed off any of that is needed, and so is all that it builds on itself.
+ * This goes backwards from the last deduction and collects what has to be crossed off for it. A
+ * deduction that crossed off any of that is needed, and so is all that it builds on itself.
  */
-function neededSteps(steps: Step[]): Step[] {
+function neededDeductions(deductions: Deduction[]): Deduction[] {
   /** For each cell, the digits that have to be crossed off. */
   const required = CELLS.map(() => 0)
-  const needed: Step[] = []
-  for (const step of steps.toReversed()) {
+  const needed: Deduction[] = []
+  for (const deduction of deductions.toReversed()) {
     const isLast = needed.length === 0
-    if (!isLast && !step.removed.some(({ cell, digits }) => (required[cell] ?? 0) & digits))
+    if (!isLast && !deduction.removed.some(({ cell, digits }) => (required[cell] ?? 0) & digits))
       continue
-    needed.unshift(step)
-    const { cells, digits } = conditionOf(step)
+    needed.unshift(deduction)
+    const { cells, digits } = conditionOf(deduction)
     for (const cell of cells) required[cell] = (required[cell] ?? 0) | digits
   }
   return needed
 }
 
-/** What a step builds on: none of the digits is possible in any of the cells. */
-function conditionOf({ technique, digits, cells, units }: Step): Pick<Step, 'cells' | 'digits'> {
+/** What a deduction builds on: none of the digits is possible in any of the cells. */
+function conditionOf(deduction: Deduction): Pick<Deduction, 'cells' | 'digits'> {
+  const { technique, digits, cells, units } = deduction
   // The cells can hold nothing but the digits, so all others are crossed off in them.
   if (technique === 'nakedSingle' || technique === 'nakedGroup') {
     return { cells, digits: ALL_DIGITS & ~digits }
@@ -52,8 +53,8 @@ function conditionOf({ technique, digits, cells, units }: Step): Pick<Step, 'cel
   return { cells: units.flat().filter((cell) => !cells.includes(cell)), digits }
 }
 
-/** The step in words, e.g. "Naked pair: 1 and 6 in row 1". */
-function describe({ technique, digits, cells, units, sharedUnit }: Step): string {
+/** The deduction in words, e.g. "Naked pair: 1 and 6 in row 1". */
+function describe({ technique, digits, cells, units, sharedUnit }: Deduction): string {
   const numbers = listOf(digitsOf(digits))
   const place = listOf(units.map(nameOf))
   switch (technique) {

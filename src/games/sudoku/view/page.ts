@@ -10,14 +10,16 @@ import {
   erase,
   type Game,
   isClue,
+  markHelped,
   mistakesOf,
   setCell,
+  setTime,
   toggleNote,
   undo,
   undoMistakes,
 } from '../model/game'
-import type { Difficulty, Puzzle } from '../model/generator'
 import { hintFor } from '../model/hint'
+import type { Difficulty, Puzzle } from '../model/puzzle'
 import { loadBestTimes, loadGame, saveBestTime, saveGame } from '../model/storage'
 import { createTimer, formatTime, type Timer } from '../model/timer'
 import { setupGeneration } from './generation'
@@ -300,7 +302,7 @@ function showTime(screen: Screen, state: State): void {
 /** Saves the game with the time played up to now. */
 function saveProgress(state: State): void {
   if (!state.game) return
-  state.game.time = Math.floor(state.timer.time())
+  setTime(state.game, Math.floor(state.timer.time()))
   saveGame(state.game)
 }
 
@@ -354,9 +356,9 @@ function showHint(screen: Screen, state: State): void {
   const list = find(screen.hintPanel, 'ol')
   find(screen.hintPanel, 'h2').textContent = title
   list.replaceChildren(
-    ...(hint?.steps ?? []).map((step) => {
+    ...(hint?.deductions ?? []).map((deduction) => {
       const item = document.createElement('li')
-      item.textContent = step
+      item.textContent = deduction
       return item
     }),
   )
@@ -370,8 +372,7 @@ function showHint(screen: Screen, state: State): void {
   screen.reset.hidden = mistakes === 0 || !allMarked || game.history.length === 0
 
   if (hint) {
-    // A time reached with help does not compare to the others.
-    game.timed = false
+    markHelped(game)
     saveProgress(state)
     select(screen, state, hint.cell)
   }
@@ -383,7 +384,7 @@ function showMistakes(screen: Screen, state: State): void {
   if (!state.game) return
   state.showMistakes = true
   // This is help, like a hint.
-  state.game.timed = false
+  markHelped(state.game)
   saveProgress(state)
   render(screen, state)
   showHint(screen, state)
@@ -397,7 +398,7 @@ function resetMistakes(screen: Screen, state: State): void {
 }
 
 /** The wrong cells to mark: those found by the last final check, or all if the player asked. */
-function markedCells(state: State, game: Game): number[] {
+function markedCells(state: State, game: Game): readonly number[] {
   return state.showMistakes ? mistakesOf(game) : game.wrong
 }
 
