@@ -78,38 +78,39 @@ function renderCell(
   const value = game.values[cell] ?? 0
   const clue = isClue(game, cell)
 
-  // Notes show only while the cell is empty.
-  const notes = value === 0 ? (game.notes[cell] ?? 0) : 0
+  // While a hint is open, it hides the notes and shows what is possible instead. So its steps can be
+  // followed whatever the player has noted. Both show only while the cell is empty.
+  const digits = value === 0 ? ((step ? step.possible : game.notes)[cell] ?? 0) : 0
 
-  if (notes) button.replaceChildren(createNotes(notes, cell, step))
+  if (digits) button.replaceChildren(createNotes(digits, cell, step))
   else button.textContent = value === 0 ? '' : String(value)
   button.classList.toggle('clue', clue)
   button.classList.toggle('wrong', wrong)
   button.classList.toggle('conflict', conflict)
+  const crossedOff = digitsOf(step?.crossedOff[cell] ?? 0).join(', ')
   const inPattern = step?.pattern.includes(cell) === true
   button.classList.toggle('hint-area', step?.area.includes(cell) === true)
-  button.classList.toggle('hint-affected', step?.affected.includes(cell) === true)
+  button.classList.toggle('hint-affected', crossedOff !== '')
   button.classList.toggle('hint-pattern', inPattern)
   // A clue is never wrong, but like an entered number it can be in conflict.
   const kind = `${clue ? ', clue' : ''}${wrong ? ', wrong' : ''}${conflict ? ', conflict' : ''}`
-  const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
-  const crossedOff = digitsOf(step?.crossedOff[cell] ?? 0).join(', ')
+  const noted = digits ? `, ${step ? 'possible' : 'notes'} ${digitsOf(digits).join(', ')}` : ''
   const hinted = `${inPattern ? ', part of the hint' : ''}${crossedOff ? `, cross off ${crossedOff}` : ''}`
   button.ariaLabel = `${positionOf(cell)}: ${value || 'empty'}${kind}${noted}${hinted}`
 }
 
 /**
- * A 3x3 grid in which every noted digit has its own fixed place. The digits that the step of a hint
- * is about stand out, and those that it crosses off are struck through.
+ * A 3x3 grid in which every noted or possible digit has its own fixed place. The digits that the
+ * step of a hint is about stand out, and those that it crosses off are red and struck through.
  */
-function createNotes(notes: number, cell: number, step: HintStep | undefined): HTMLElement {
+function createNotes(digits: number, cell: number, step: HintStep | undefined): HTMLElement {
   const crossedOff = step?.crossedOff[cell] ?? 0
   const hinted = step?.pattern.includes(cell) ? step.digits & ~crossedOff : 0
   const grid = document.createElement('span')
   grid.className = 'notes'
   for (const digit of DIGITS) {
     const place = document.createElement('span')
-    place.textContent = notes & bitOf(digit) ? String(digit) : ''
+    place.textContent = digits & bitOf(digit) ? String(digit) : ''
     place.classList.toggle('hinted', (hinted & bitOf(digit)) !== 0)
     place.classList.toggle('crossed-off', (crossedOff & bitOf(digit)) !== 0)
     grid.append(place)

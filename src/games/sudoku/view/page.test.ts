@@ -329,12 +329,13 @@ describe('sudoku view', () => {
     expect(cellsWith('hint-pattern')).toEqual([index])
     expect(hintActions()).toEqual(['Close'])
     expect(cell(index).ariaCurrent).toBe('true')
-    expect(cell(index).textContent).toBe('')
+    expect(cell(index).querySelector('.hinted')?.textContent).toBe(digit)
     expect(document.activeElement).toBe(find('[data-close-hint]'))
 
     find('[data-close-hint]').click()
     expect(hintText()).toBeNull()
     expect(cellsWith('hint-pattern')).toEqual([])
+    expect(cell(index).textContent).toBe('')
     expect(document.activeElement).toBe(cell(index))
 
     find('[data-hint]').click()
@@ -348,15 +349,17 @@ describe('sudoku view', () => {
     find('[data-difficulty="expert"]').click()
     find('[data-notes]').click()
     cell(27).click()
-    for (const digit of [1, 2, 7]) tap(digit)
+    tap(3)
     cell(1).click()
 
     find('[data-hint]').click()
     expect(hintText()).toEqual(['Step 1 of 2', 'Naked triple: 1, 2 and 8 in the middle left box'])
     expect(cellsWith('hint-pattern')).toEqual([36, 45, 46])
     expect(cellsWith('hint-affected')).toEqual([27, 28, 29, 37, 38])
+    // What is possible, and not the note.
+    expect(cell(27).textContent).toBe('127')
     expect(cell(27).querySelectorAll('.crossed-off')).toHaveLength(2)
-    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 1, 2, 7, cross off 1, 2')
+    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, possible 1, 2, 7, cross off 1, 2')
     expect(cell(1).ariaCurrent).toBe('true')
     expect(find('[data-back-step]').disabled).toBe(true)
 
@@ -366,10 +369,8 @@ describe('sudoku view', () => {
     expect(cellsWith('hint-pattern')).toEqual([27])
     expect(cell(27).ariaCurrent).toBe('true')
     expect(cell(27).querySelector('.hinted')?.textContent).toBe('7')
-    // What the first step crossed off still is.
-    expect(cell(27).ariaLabel).toBe(
-      'Row 4, column 1: empty, notes 1, 2, 7, part of the hint, cross off 1, 2',
-    )
+    // What the first step crossed off is gone.
+    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, possible 7, part of the hint')
     // The button that was used is disabled now.
     expect(document.activeElement).toBe(find('[data-close-hint]'))
 
@@ -378,7 +379,7 @@ describe('sudoku view', () => {
 
     find('[data-close-hint]').click()
     expect(cellsWith('hint-affected')).toEqual([])
-    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 1, 2, 7')
+    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 3')
   })
 
   it('gives no hint while a number is wrong', () => {

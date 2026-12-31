@@ -10,7 +10,8 @@
   /* The step of a hint: where to look, its cells, and the cells where it crosses off numbers. */
   --sudoku-hint-area: #1e3a5f;
   --sudoku-hint-pattern: #115e59;
-  --sudoku-hint-affected: #78350f;
+  --sudoku-hint-affected: #431407;
   --sudoku-on-hint: #fff;
   --sudoku-hinted: #fde047;
+  --sudoku-crossed-off: #f87171;
 }

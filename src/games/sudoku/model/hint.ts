@@ -28,9 +28,9 @@ export interface HintStep {
   digits: number
   /** The cells of the rows, columns or boxes in which the pattern was found. */
   area: readonly number[]
-  /** The cells in which this step crosses off digits. */
-  affected: readonly number[]
-  /** For each cell of the board, the set of digits that this and all earlier steps cross off. */
+  /** For each cell of the board, the set of digits that the earlier steps left possible. */
+  possible: readonly number[]
+  /** For each cell of the board, the set of those digits that this step crosses off. */
   crossedOff: readonly number[]
 }
 
@@ -49,24 +49,21 @@ export function hintFor(board: Board): Hint | undefined {
  * may have crossed off a part before, with a deduction that is not shown.
  */
 function stepsOf(board: Board, deductions: Deduction[]): HintStep[] {
-  const possible = CELLS.map((cell) => possibleIn(board, cell))
-  const crossedOff = CELLS.map(() => 0)
+  let left = CELLS.map((cell) => possibleIn(board, cell))
   return deductions.map((deduction) => {
-    const { cells, digits, units, excluded } = deduction
-    const affected: number[] = []
-    for (const cell of excluded?.cells ?? []) {
-      const before = crossedOff[cell] ?? 0
-      const after = before | ((possible[cell] ?? 0) & (excluded?.digits ?? 0))
-      if (after !== before) affected.push(cell)
-      crossedOff[cell] = after
-    }
+    const { cells, units, excluded } = deduction
+    const possible = left
+    const crossedOff = possible.map((digits, cell) =>
+      excluded?.cells.includes(cell) ? digits & excluded.digits : 0,
+    )
+    left = possible.map((digits, cell) => digits & ~(crossedOff[cell] ?? 0))
     return {
       text: describe(deduction),
       pattern: cells,
-      digits,
+      digits: deduction.digits,
       area: units.flat(),
-      affected,
-      crossedOff: [...crossedOff],
+      possible,
+      crossedOff,
     }
   })
 }

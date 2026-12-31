@@ -187,6 +187,8 @@ body:has(.game:not([hidden])) {
 }
 
 .board .notes .crossed-off {
+  color: var(--sudoku-crossed-off);
+  font-weight: 800;
   text-decoration: line-through 2px;
 }
 
