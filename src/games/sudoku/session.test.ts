@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadGame, saveBestTime } from './model/storage'
 import { createSession, type Session } from './session'
-import { PUZZLE } from './test-utils'
+import { PUZZLE, TRIPLE_PUZZLE } from './test-utils'
 
 /** The time of the clock of the sessions, in milliseconds. */
 let clock = 0
@@ -204,6 +204,24 @@ describe('session', () => {
     expect(session.state.hint).toBeUndefined()
   })
 
+  it('selects the cell of a hint only at its last step', () => {
+    const session = createSession()
+    session.start(TRIPLE_PUZZLE)
+    session.select(1)
+
+    session.showHint()
+    expect(session.state.hint?.step).toBe(0)
+    expect(session.state.selected).toBe(1)
+
+    session.showStep(1)
+    expect(session.state.hint?.step).toBe(1)
+    expect(session.state.selected).toBe(27)
+
+    // There is no such step.
+    session.showStep(2)
+    expect(session.state.hint?.step).toBe(1)
+  })
+
   it('selects the cell of a hint, which counts as help', () => {
     const session = playing()
 
@@ -221,6 +239,7 @@ describe('session', () => {
     session.showHint()
 
     expect(session.state.hint).toEqual({
+      step: 0,
       mistakes: 1,
       offerShowMistakes: true,
       offerUndoMistakes: false,

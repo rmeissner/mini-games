@@ -78,9 +78,14 @@ export interface Deduction {
   sharedUnit?: number[]
   /** The candidates that were crossed off. None if the technique placed a digit. */
   removed: { cell: number; digits: number }[]
+  /**
+   * What the technique rules out: none of the digits can go into any of the cells. This can be more
+   * than was crossed off, as an earlier deduction may have done a part of it.
+   */
+  excluded?: { cells: readonly number[]; digits: number }
 }
 
-type Reason = Omit<Deduction, 'removed'>
+type Reason = Omit<Deduction, 'removed' | 'excluded'>
 
 interface Grid {
   values: number[]
@@ -257,7 +262,7 @@ function removeCandidates(
     removed.push({ cell, digits })
   }
   if (removed.length === 0) return false
-  grid.deductions?.push({ ...reason, removed })
+  grid.deductions?.push({ ...reason, removed, excluded: { cells, digits: mask } })
   return true
 }
 

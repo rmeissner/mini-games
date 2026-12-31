@@ -101,3 +101,21 @@ export const PUZZLE: Puzzle = {
     961537284 287419635 345286179
   `),
 }
+
+/**
+ * An Expert puzzle, given here in the middle of the game. It goes on with a naked triple: 1, 2 and 8
+ * take cells 36, 45 and 46 of the middle left box, which leaves only 7 for cell 27.
+ */
+export const TRIPLE_PUZZLE: Puzzle = {
+  difficulty: 'expert',
+  clues: parseBoard(`
+    9...71..8 ....2...7 487..6.12
+    .......89 ...6.7.25 ..5.49376
+    3....47.1 6.....294 .4....8.3
+  `),
+  solution: parseBoard(`
+    923571648 561428937 487396512
+    736215489 894637125 215849376
+    352984761 678153294 149762853
+  `),
+}

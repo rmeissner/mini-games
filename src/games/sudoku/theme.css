@@ -7,4 +7,10 @@
   --sudoku-wrong: #7f1d1d;
   --sudoku-on-wrong: #fee2e2;
   --sudoku-conflict: #fca5a5;
+  /* The step of a hint: where to look, its cells, and the cells where it crosses off numbers. */
+  --sudoku-hint-area: #1e3a5f;
+  --sudoku-hint-pattern: #115e59;
+  --sudoku-hint-affected: #78350f;
+  --sudoku-on-hint: #fff;
+  --sudoku-hinted: #fde047;
 }

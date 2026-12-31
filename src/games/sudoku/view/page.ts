@@ -90,6 +90,8 @@ export function setupSudoku(): Page[] {
   })
   screen.hintPanel.undoMistakes.addEventListener('click', () => session.undoMistakes())
   screen.hintPanel.closeButton.addEventListener('click', () => session.closeHint())
+  screen.hintPanel.back.addEventListener('click', () => moveStep(screen, session, -1))
+  screen.hintPanel.forward.addEventListener('click', () => moveStep(screen, session, 1))
   screen.page.addEventListener('keydown', (event) => handleKey(screen, session, event))
   setupResult(screen, session)
   // Draws the saved game, and opens the result screen if it calls for it.
@@ -199,6 +201,14 @@ function undoLast(screen: Screen, session: Session): void {
   if (focused && screen.undo.disabled) screen.notes.focus()
 }
 
+/** Goes to the next step of the hint with 1, or to the previous one with -1. */
+function moveStep(screen: Screen, session: Session, by: number): void {
+  const { back, forward, closeButton } = screen.hintPanel
+  session.showStep((session.state.hint?.step ?? 0) + by)
+  // The first and the last step disable a button, which would lose the focus.
+  if ((by < 0 ? back : forward).disabled) closeButton.focus()
+}
+
 /**
  * Keyboard control: arrow keys move the selection, 1-9 enter or note, 0 and the delete keys erase,
  * N switches the notes mode and Ctrl or Cmd with Z undoes.
@@ -228,13 +238,13 @@ function handleKey(screen: Screen, session: Session, event: KeyboardEvent): void
 /** Draws everything from the state of the session. */
 function render(screen: Screen, state: State): void {
   const { session } = state
-  const { game, selected, noting, newBest } = session.state
+  const { game, selected, noting, newBest, hint } = session.state
   screen.selection.showBestTimes(session.bestTimes())
   if (!game) return
 
   screen.heading.textContent = `${NAMES[game.difficulty]} Sudoku`
   const marked = session.markedCells()
-  screen.board.render(game, selected, marked)
+  screen.board.render(game, selected, marked, hint?.next?.steps[hint.step])
   for (const button of [...screen.digits, screen.erase, screen.notes]) {
     button.disabled = game.solved
   }
@@ -253,7 +263,7 @@ function render(screen: Screen, state: State): void {
   // A closed hint gives the focus back to the board, so that the keys work. After a new game the
   // page is still hidden, so nothing takes the focus. This comes before the result screen opens,
   // which returns the focus to where it was.
-  if (screen.hintPanel.render(session.state.hint)) screen.board.cells[selected ?? 0]?.focus()
+  if (screen.hintPanel.render(hint)) screen.board.cells[selected ?? 0]?.focus()
   screen.result.render(session.state.result)
   startOrStopTicking(screen, state)
 }

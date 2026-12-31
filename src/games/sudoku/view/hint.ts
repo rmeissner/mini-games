@@ -9,6 +9,9 @@ export interface HintPanel {
   showMistakes: HTMLButtonElement
   undoMistakes: HTMLButtonElement
   closeButton: HTMLButtonElement
+  /** The buttons that lead to the previous and the next step. */
+  back: HTMLButtonElement
+  forward: HTMLButtonElement
   /**
    * Opens the panel for new advice, and closes it without one. Returns whether it has closed just
    * now.
@@ -18,11 +21,13 @@ export interface HintPanel {
 
 export function createHintPanel(panel: HTMLElement): HintPanel {
   const title = find(panel, 'h2')
-  const list = find(panel, 'ol')
+  const text = find(panel, 'p')
   const showMistakes = find<HTMLButtonElement>(panel, '[data-show-mistakes]')
   // It takes the place of "Show mistakes".
   const undoMistakes = find<HTMLButtonElement>(panel, '[data-reset]')
   const closeButton = find<HTMLButtonElement>(panel, '[data-close-hint]')
+  const back = find<HTMLButtonElement>(panel, '[data-back-step]')
+  const forward = find<HTMLButtonElement>(panel, '[data-next-step]')
 
   /** The advice that the panel shows. */
   let shown: Advice | undefined
@@ -37,25 +42,26 @@ export function createHintPanel(panel: HTMLElement): HintPanel {
 
   function show(advice: Advice): void {
     title.textContent = titleOf(advice)
-    list.replaceChildren(
-      ...(advice.next?.deductions ?? []).map((deduction) => {
-        const item = document.createElement('li')
-        item.textContent = deduction
-        return item
-      }),
-    )
+    const steps = advice.next?.steps ?? []
+    text.textContent = steps[advice.step]?.text ?? ''
+    text.hidden = steps.length === 0
     panel.hidden = false
-    // The list may still be scrolled down from the hint before.
-    list.scrollTop = 0
+    // At the first and the last step they are only disabled, so that no other button moves under
+    // the finger.
+    back.hidden = steps.length < 2
+    forward.hidden = steps.length < 2
+    back.disabled = advice.step === 0
+    forward.disabled = advice.step === steps.length - 1
     showMistakes.hidden = !advice.offerShowMistakes
     undoMistakes.hidden = !advice.offerUndoMistakes
   }
 
-  return { showMistakes, undoMistakes, closeButton, render }
+  return { showMistakes, undoMistakes, closeButton, back, forward, render }
 }
 
-/** The next number, or why none can be given. */
-function titleOf({ next, mistakes }: Advice): string {
+/** The next number once the last step is reached, or why none can be given. */
+function titleOf({ next, step, mistakes }: Advice): string {
+  if (next && step < next.steps.length - 1) return `Step ${step + 1} of ${next.steps.length}`
   if (next) return `${positionOf(next.cell)} is ${next.digit}`
   if (mistakes === 0) return 'No hint found'
   if (mistakes === 1) return '1 number is wrong. Correct it first.'

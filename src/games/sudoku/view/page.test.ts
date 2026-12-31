@@ -2,13 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
 import type { Page } from '../../../router'
-import { PUZZLE } from '../test-utils'
+import { PUZZLE, TRIPLE_PUZZLE } from '../test-utils'
 import { setupSudoku } from './page'
 
 /** Stands in for the generator worker. By default it answers at once. */
 class FakeWorker extends EventTarget {
   static latest: FakeWorker
   static answersAtOnce = true
+  static puzzle = PUZZLE
   difficulty = ''
   terminate = vi.fn()
 
@@ -19,7 +20,7 @@ class FakeWorker extends EventTarget {
   }
 
   answer(): void {
-    this.dispatchEvent(new MessageEvent('message', { data: PUZZLE }))
+    this.dispatchEvent(new MessageEvent('message', { data: FakeWorker.puzzle }))
   }
 }
 
@@ -83,10 +84,12 @@ function actions(): (string | null)[] {
   )
 }
 
-/** The title and the deductions of the hint, or null while it is closed. */
+/** The title and the step of the hint, or null while it is closed. */
 function hintText(): (string | null)[] | null {
   if (find('.hint').hidden) return null
-  return [...document.querySelectorAll('.hint h2, .hint li')].map((line) => line.textContent)
+  return [...document.querySelectorAll('.hint h2, .hint p:not([hidden])')].map(
+    (line) => line.textContent,
+  )
 }
 
 /** The labels of the buttons that the hint offers. */
@@ -154,6 +157,7 @@ describe('sudoku view', () => {
     vi.stubGlobal('confirm', confirm)
     vi.stubGlobal('Worker', FakeWorker)
     FakeWorker.answersAtOnce = true
+    FakeWorker.puzzle = PUZZLE
     const hasGame = openApp()
     expect(hasGame()).toBe(false)
     expect(continueLabel()).toBeNull()
@@ -317,11 +321,12 @@ describe('sudoku view', () => {
   it('shows the next number in a hint, until it is closed or the board changes', () => {
     find('[data-hint]').click()
 
-    const [title, ...deductions] = hintText() ?? []
+    const [title, step] = hintText() ?? []
     const [, row, column, digit] = title?.match(/^Row (\d), column (\d) is (\d)$/) ?? []
     const index = (Number(row) - 1) * 9 + Number(column) - 1
     expect(PUZZLE.solution[index]).toBe(Number(digit))
-    expect(deductions.length).toBeGreaterThan(0)
+    expect(step).toMatch(/single: only/)
+    expect(cellsWith('hint-pattern')).toEqual([index])
     expect(hintActions()).toEqual(['Close'])
     expect(cell(index).ariaCurrent).toBe('true')
     expect(cell(index).textContent).toBe('')
@@ -329,12 +334,47 @@ describe('sudoku view', () => {
 
     find('[data-close-hint]').click()
     expect(hintText()).toBeNull()
+    expect(cellsWith('hint-pattern')).toEqual([])
     expect(document.activeElement).toBe(cell(index))
 
     find('[data-hint]').click()
     press(String(digit))
     expect(cell(index).textContent).toBe(digit)
     expect(hintText()).toBeNull()
+  })
+
+  it('leads through the steps of a hint, and gives the number at the last one', () => {
+    FakeWorker.puzzle = TRIPLE_PUZZLE
+    find('[data-difficulty="expert"]').click()
+    find('[data-notes]').click()
+    cell(27).click()
+    for (const digit of [1, 2, 7]) tap(digit)
+    cell(1).click()
+
+    find('[data-hint]').click()
+    expect(hintText()).toEqual(['Step 1 of 2', 'Naked triple: 1, 2 and 8 in the middle left box'])
+    expect(cellsWith('hint-pattern')).toEqual([36, 45, 46])
+    expect(cellsWith('hint-affected')).toEqual([27, 28, 29, 37, 38])
+    expect(cell(27).querySelectorAll('.crossed-off')).toHaveLength(2)
+    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 1, 2, 7, cross off 1, 2')
+    expect(cell(1).ariaCurrent).toBe('true')
+    expect(find('[data-back-step]').disabled).toBe(true)
+
+    find('[data-next-step]').focus()
+    find('[data-next-step]').click()
+    expect(hintText()).toEqual(['Row 4, column 1 is 7', 'Naked single: only 7 fits here'])
+    expect(cellsWith('hint-pattern')).toEqual([27])
+    expect(cell(27).ariaCurrent).toBe('true')
+    expect(cell(27).querySelector('.hinted')?.textContent).toBe('7')
+    // The button that was used is disabled now.
+    expect(document.activeElement).toBe(find('[data-close-hint]'))
+
+    find('[data-back-step]').click()
+    expect(cellsWith('hint-pattern')).toEqual([36, 45, 46])
+
+    find('[data-close-hint]').click()
+    expect(cellsWith('hint-affected')).toEqual([])
+    expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 1, 2, 7')
   })
 
   it('gives no hint while a number is wrong', () => {
