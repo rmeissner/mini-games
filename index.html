@@ -50,12 +50,16 @@
           </div>
           <p></p>
           <section class="hint" aria-labelledby="hint-title" hidden>
-            <h2 id="hint-title">Hint</h2>
-            <ol id="hint-steps"></ol>
+            <div aria-live="polite">
+              <h2 id="hint-title">Hint</h2>
+              <p id="hint-step"></p>
+            </div>
             <div class="hint-actions">
+              <button type="button" data-back-step>Back</button>
+              <button type="button" data-next-step>Next</button>
               <button type="button" data-show-mistakes>Show mistakes</button>
               <button type="button" data-reset>Undo mistakes</button>
-              <button type="button" aria-describedby="hint-title hint-steps" data-close-hint>Close</button>
+              <button type="button" aria-describedby="hint-title hint-step" data-close-hint>Close</button>
             </div>
           </section>
         </div>

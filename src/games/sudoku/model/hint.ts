@@ -1,13 +1,37 @@
 // Explains the next digit that the solver finds, with only the deductions that lead to it.
 
-import { ALL_DIGITS, type Board, CELLS, COLUMNS, digitsOf, ROWS, UNITS } from './board'
+import {
+  ALL_DIGITS,
+  type Board,
+  bitOf,
+  CELLS,
+  COLUMNS,
+  digitsOf,
+  PEERS,
+  ROWS,
+  UNITS,
+} from './board'
 import { type Deduction, deductionsToNextDigit } from './solver'
 
 export interface Hint {
   cell: number
   digit: number
-  /** The deductions in words, in the order they are made. The last one gives the digit. */
-  deductions: string[]
+  /** The deductions that lead to the digit, in the order they are made. The last one gives it. */
+  steps: readonly HintStep[]
+}
+
+/** One deduction, in words and as what to mark on the board. */
+export interface HintStep {
+  text: string
+  /** The cells that the deduction is about, and the set of digits that go into them. */
+  pattern: readonly number[]
+  digits: number
+  /** The cells of the rows, columns or boxes in which the pattern was found. */
+  area: readonly number[]
+  /** The cells in which this step crosses off digits. */
+  affected: readonly number[]
+  /** For each cell of the board, the set of digits that this and all earlier steps cross off. */
+  crossedOff: readonly number[]
 }
 
 /** The next digit for a board without mistakes, or undefined if the solver finds none. */
@@ -17,7 +41,41 @@ export function hintFor(board: Board): Hint | undefined {
   const cell = last?.cells[0]
   if (!last || cell === undefined) return undefined
   const [digit = 0] = digitsOf(last.digits)
-  return { cell, digit, deductions: neededDeductions(deductions).map(describe) }
+  return { cell, digit, steps: stepsOf(board, neededDeductions(deductions)) }
+}
+
+/**
+ * Goes by what each deduction rules out, and not by what the solver crossed off with it. The solver
+ * may have crossed off a part before, with a deduction that is not shown.
+ */
+function stepsOf(board: Board, deductions: Deduction[]): HintStep[] {
+  const possible = CELLS.map((cell) => possibleIn(board, cell))
+  const crossedOff = CELLS.map(() => 0)
+  return deductions.map((deduction) => {
+    const { cells, digits, units, excluded } = deduction
+    const affected: number[] = []
+    for (const cell of excluded?.cells ?? []) {
+      const before = crossedOff[cell] ?? 0
+      const after = before | ((possible[cell] ?? 0) & (excluded?.digits ?? 0))
+      if (after !== before) affected.push(cell)
+      crossedOff[cell] = after
+    }
+    return {
+      text: describe(deduction),
+      pattern: cells,
+      digits,
+      area: units.flat(),
+      affected,
+      crossedOff: [...crossedOff],
+    }
+  })
+}
+
+/** The set of digits that are not yet in the row, column or box of an empty cell. */
+function possibleIn(board: Board, cell: number): number {
+  if (board[cell] !== 0) return 0
+  const placed = (PEERS[cell] ?? []).filter((peer) => board[peer] !== 0)
+  return placed.reduce((digits, peer) => digits & ~bitOf(board[peer] ?? 0), ALL_DIGITS)
 }
 
 /**

@@ -36,6 +36,8 @@ export interface SessionState {
 export interface Advice {
   /** The next number. Not given while there are mistakes, or if the solver finds none. */
   readonly next?: Hint
+  /** The step of `next` that is shown, counted from 0. */
+  readonly step: number
   readonly mistakes: number
   readonly offerShowMistakes: boolean
   readonly offerUndoMistakes: boolean
@@ -71,8 +73,10 @@ export interface Session {
   erase(): void
   toggleNoting(): void
   undo(): void
-  /** Opens the hint, and selects the cell of the next number, if one can be given. */
+  /** Opens the hint. If a number can be given, it begins with the first step that leads there. */
   showHint(): void
+  /** Shows another step of the open hint. The last one gives the number and selects its cell. */
+  showStep(step: number): void
   closeHint(): void
   /** Marks all wrong numbers until the next change. */
   showMistakes(): void
@@ -181,16 +185,25 @@ export function createSession({ now, onChange }: SessionOptions = {}): Session {
     const allMarked = markedCells().length === mistakes
     if (next) {
       rules.markHelped(game)
-      state.selected = next.cell
       save()
     }
     state.hint = {
       next,
+      step: 0,
       mistakes,
       offerShowMistakes: mistakes > 0 && !allMarked,
       // A game saved before there was undo may have nothing to take back.
       offerUndoMistakes: mistakes > 0 && allMarked && game.history.length > 0,
     }
+    showStep(0)
+  }
+
+  function showStep(step: number): void {
+    const next = state.hint?.next
+    if (!state.hint || !next?.steps[step]) return
+    state.hint = { ...state.hint, step }
+    // Selecting the cell any earlier would give it away.
+    if (step === next.steps.length - 1) state.selected = next.cell
   }
 
   function closeHint(): void {
@@ -296,6 +309,7 @@ export function createSession({ now, onChange }: SessionOptions = {}): Session {
     toggleNoting: reporting(toggleNoting),
     undo: reporting(undo),
     showHint: reporting(showHint),
+    showStep: reporting(showStep),
     closeHint: reporting(closeHint),
     showMistakes: reporting(showMistakes),
     undoMistakes: reporting(undoMistakes),

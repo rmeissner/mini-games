@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { PUZZLE, parseBoard } from '../test-utils'
-import { hintFor } from './hint'
+import { PUZZLE, parseBoard, TRIPLE_PUZZLE } from '../test-utils'
+import { bitOf, digitsOf } from './board'
+import { type Hint, hintFor } from './hint'
+
+/** The steps in words. */
+function textsOf(hint: Hint | undefined): string[] | undefined {
+  return hint?.steps.map(({ text }) => text)
+}
 
 describe('hint', () => {
   it('gives the only place for a number', () => {
@@ -13,10 +19,13 @@ describe('hint', () => {
 
     expect(hintFor(board)).toBeUndefined()
     board[2] = 5
-    expect(hintFor(board)).toEqual({
-      cell: 0,
-      digit: 1,
-      deductions: ['Hidden single: only place for 1 in row 1'],
+    const hint = hintFor(board)
+    expect(hint).toMatchObject({ cell: 0, digit: 1 })
+    expect(textsOf(hint)).toEqual(['Hidden single: only place for 1 in row 1'])
+    expect(hint?.steps[0]).toMatchObject({
+      pattern: [0],
+      area: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+      affected: [],
     })
   })
 
@@ -28,16 +37,46 @@ describe('hint', () => {
       ....1.8.2 8.2...3.. 7.....4..
     `)
 
-    expect(hintFor(board)).toEqual({
-      cell: 0,
-      digit: 4,
-      deductions: [
-        'Naked quad: 3, 6, 7 and 8 in column 5',
-        'Locked candidates: 7 of column 5 is in the top middle box',
-        'Naked pair: 1 and 6 in row 1',
-        'Naked single: only 4 fits here',
-      ],
+    const hint = hintFor(board)
+    expect(hint).toMatchObject({ cell: 0, digit: 4 })
+    expect(textsOf(hint)).toEqual([
+      'Naked quad: 3, 6, 7 and 8 in column 5',
+      'Locked candidates: 7 of column 5 is in the top middle box',
+      'Naked pair: 1 and 6 in row 1',
+      'Naked single: only 4 fits here',
+    ])
+  })
+
+  it('tells which cells a step is about, and what it crosses off', () => {
+    const [triple, single] = hintFor(TRIPLE_PUZZLE.clues)?.steps ?? []
+
+    expect(triple).toMatchObject({
+      pattern: [36, 45, 46],
+      area: [27, 28, 29, 36, 37, 38, 45, 46, 47],
+      affected: [27, 28, 29, 37, 38],
     })
+    expect(digitsOf(triple?.digits ?? 0)).toEqual([1, 2, 8])
+    expect(digitsOf(triple?.crossedOff[27] ?? 0)).toEqual([1, 2])
+    // The solver rules out the 8 here before, but the hint does not show that deduction.
+    expect(digitsOf(triple?.crossedOff[38] ?? 0)).toEqual([1, 8])
+    // What was crossed off before still is.
+    expect(single).toMatchObject({ pattern: [27], affected: [] })
+    expect(single?.crossedOff).toEqual(triple?.crossedOff)
+  })
+
+  it('never crosses off a number of the solution', () => {
+    const values = [...TRIPLE_PUZZLE.clues]
+    while (values.includes(0)) {
+      const hint = hintFor(values)
+      if (!hint) throw new Error('No hint found')
+      for (const { crossedOff } of hint.steps) {
+        const wrong = crossedOff.filter(
+          (digits, cell) => digits & bitOf(TRIPLE_PUZZLE.solution[cell] ?? 0),
+        )
+        expect(wrong).toEqual([])
+      }
+      values[hint.cell] = hint.digit
+    }
   })
 
   it('leads from the clues to the solution', () => {
