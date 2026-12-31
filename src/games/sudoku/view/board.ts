@@ -87,15 +87,14 @@ function renderCell(
   button.classList.toggle('wrong', wrong)
   button.classList.toggle('conflict', conflict)
   const inPattern = step?.pattern.includes(cell) === true
-  const affected = step?.affected.includes(cell) === true
   button.classList.toggle('hint-area', step?.area.includes(cell) === true)
-  button.classList.toggle('hint-affected', affected)
+  button.classList.toggle('hint-affected', step?.affected.includes(cell) === true)
   button.classList.toggle('hint-pattern', inPattern)
   // A clue is never wrong, but like an entered number it can be in conflict.
   const kind = `${clue ? ', clue' : ''}${wrong ? ', wrong' : ''}${conflict ? ', conflict' : ''}`
   const noted = notes ? `, notes ${digitsOf(notes).join(', ')}` : ''
   const crossedOff = digitsOf(step?.crossedOff[cell] ?? 0).join(', ')
-  const hinted = `${inPattern ? ', part of the hint' : ''}${affected ? `, cross off ${crossedOff}` : ''}`
+  const hinted = `${inPattern ? ', part of the hint' : ''}${crossedOff ? `, cross off ${crossedOff}` : ''}`
   button.ariaLabel = `${positionOf(cell)}: ${value || 'empty'}${kind}${noted}${hinted}`
 }
 

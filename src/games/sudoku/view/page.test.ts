@@ -366,6 +366,10 @@ describe('sudoku view', () => {
     expect(cellsWith('hint-pattern')).toEqual([27])
     expect(cell(27).ariaCurrent).toBe('true')
     expect(cell(27).querySelector('.hinted')?.textContent).toBe('7')
+    // What the first step crossed off still is.
+    expect(cell(27).ariaLabel).toBe(
+      'Row 4, column 1: empty, notes 1, 2, 7, part of the hint, cross off 1, 2',
+    )
     // The button that was used is disabled now.
     expect(document.activeElement).toBe(find('[data-close-hint]'))
 
