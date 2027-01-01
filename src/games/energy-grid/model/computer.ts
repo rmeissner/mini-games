@@ -13,7 +13,7 @@ const NEARLY_EMPTY = 3
 const SPARE_ENERGY = 1
 /** How much of a node of others a discharge has to fill, as the stream after it fills the rest. */
 const FILLED_BY_DISCHARGE = 0.5
-/** Nodes save energy until this level. In simulated games, going on did not win more of them. */
+/** Nodes save energy until this level. A player who goes on to the next one has an advantage. */
 const SAVE_UNTIL_LEVEL = 2
 
 /**
@@ -36,9 +36,8 @@ export function moveComputer(game: Game, player: Player): void {
     }
     if (discharged) return
     if (saving) game.upgrade(player, index, chooseType(game, player, index))
-    const next = target ?? towardsFront(game, index, steps)
-    if (next === null || isInDanger(game, player, index)) game.setRoute(player, index, [])
-    else sendUnlessBlocked(game, player, index, next)
+    if (isInDanger(game, player, index)) game.setRoute(player, index, [])
+    else sendUnlessBlocked(game, player, index, routeOf(game, index, targets, steps))
   })
 }
 
@@ -66,9 +65,20 @@ function chooseType(game: ReadonlyGame, player: Player, index: number): NodeType
   return game.nodes[index]?.type.choices.find((type) => type.kind === kind)
 }
 
-/** Sends to a node, or stops if a shield would only be charged by it. */
-function sendUnlessBlocked(game: Game, player: Player, from: number, to: number): void {
-  game.setRoute(player, from, isBlocked(game, player, from, to) ? [] : [to])
+/**
+ * Sends along a route. If a shield at its end would only be charged by that, sends to the next own
+ * node instead, which collects the energy, or stops if the shield is next to it.
+ */
+function sendUnlessBlocked(
+  game: Game,
+  player: Player,
+  from: number,
+  route: readonly number[],
+): void {
+  const end = route.at(-1)
+  const isCharging = end !== undefined && isBlocked(game, player, from, end)
+  const nextOwn = route.length > 1 ? route.slice(0, 1) : []
+  game.setRoute(player, from, isCharging ? nextOwn : route)
 }
 
 /** Whether ordinary balls from one node to another would become energy of someone else. */
@@ -99,7 +109,7 @@ function dischargeToTake(game: Game, player: Player, from: number, to: number): 
   if (node.energy <= needed + SPARE_ENERGY) return false
   game.discharge(player, from, [to])
   // Only now, as a discharge clears the route.
-  sendUnlessBlocked(game, player, from, to)
+  sendUnlessBlocked(game, player, from, [to])
   return true
 }
 
@@ -207,7 +217,10 @@ function isFree(game: ReadonlyGame, player: Player, index: number): boolean {
   return (node.charger ?? player) === player && attackOn(game, player, index).length === 0
 }
 
-/** What a node gets: the energy that it produces, and what its player sends to it. */
+/**
+ * What a node gets: the energy that it produces, and what its player sends to it or over it. In
+ * simulated games, leaving out the balls that only pass did not win more of them.
+ */
 function incomeOf(game: ReadonlyGame, player: Player, index: number): number {
   const incoming = game.balls.filter((ball) => ball.to === index && ball.player === player)
   return energyOf(incoming) + (game.nodes[index]?.production ?? 0)
@@ -244,4 +257,21 @@ function towardsFront(
   const own = steps.get(from)
   if (own === undefined) return null
   return neighbors(game, from).find((next) => steps.get(next) === own - 1) ?? null
+}
+
+/**
+ * A node at the front sends to its target. One behind it sends over the nodes towards the front and
+ * on to the target there, so that the front does not limit how much arrives. Empty if there is no
+ * way.
+ */
+function routeOf(
+  game: ReadonlyGame,
+  from: number,
+  targets: ReadonlyMap<number, number>,
+  steps: ReadonlyMap<number, number>,
+): number[] {
+  const target = targets.get(from)
+  if (target !== undefined) return [target]
+  const next = towardsFront(game, from, steps)
+  return next === null ? [] : [next, ...routeOf(game, next, targets, steps)]
 }
