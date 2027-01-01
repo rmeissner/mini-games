@@ -37,6 +37,7 @@ describe('session', () => {
     session.erase()
     session.toggleNoting()
     session.undo()
+    session.check()
     session.showHint()
     session.showMistakes()
     session.undoMistakes()
@@ -230,21 +231,24 @@ describe('session', () => {
     expect(session.state.hint?.next).toBeDefined()
     expect(session.state.selected).toBe(session.state.hint?.next?.cell)
     expect(session.state.game?.timed).toBe(false)
+    expect(loadGame()).toEqual(session.state.game)
   })
 
   it('offers to show mistakes, then to undo them, instead of a hint', () => {
     const session = playing()
     session.enter(1)
 
+    session.check()
     session.showHint()
 
     expect(session.state.hint).toEqual({
+      isCheck: false,
       step: 0,
       mistakes: 1,
       offerShowMistakes: true,
       offerUndoMistakes: false,
     })
-    // Asking alone is no help yet.
+    // The check has told this already, so it is no help.
     expect(session.state.game?.timed).toBe(true)
 
     // The open hint follows.
@@ -253,6 +257,50 @@ describe('session', () => {
       offerShowMistakes: false,
       offerUndoMistakes: true,
     })
+  })
+
+  it('still counts for the best time after the free checks, whatever they find', () => {
+    const session = playing()
+    session.check()
+    expect(session.state.hint).toMatchObject({ isCheck: true, mistakes: 0 })
+    session.enter(1)
+    session.check()
+    expect(session.state.hint).toMatchObject({ isCheck: true, mistakes: 1 })
+    session.enter(4)
+    session.check()
+    expect(session.state.game?.checksLeft).toBe(0)
+
+    session.erase()
+    session.check()
+    expect(session.state.hint).toBeUndefined()
+
+    fill(session)
+    expect(session.state.newBest).toBe(true)
+  })
+
+  it('gives no help that the player does not agree to', () => {
+    const confirmHelp = vi.fn(() => false)
+    const session = createSession({ confirmHelp })
+    session.start(PUZZLE)
+    session.select(2)
+    session.enter(1)
+
+    // Not even that there is a mistake, as that is what a check is for.
+    session.showHint()
+    expect(session.state.hint).toBeUndefined()
+    session.check()
+    session.showMistakes()
+
+    expect(session.markedCells()).toEqual([])
+    expect(session.state.game?.timed).toBe(true)
+    expect(confirmHelp).toHaveBeenCalledTimes(2)
+
+    confirmHelp.mockReturnValue(true)
+    session.showMistakes()
+    session.undoMistakes()
+    session.showHint()
+    expect(session.state.hint?.next).toBeDefined()
+    expect(confirmHelp).toHaveBeenCalledTimes(3)
   })
 
   it('runs the time only for an unsolved game in front of the player', () => {
@@ -286,7 +334,7 @@ describe('session', () => {
       () => session.enter(1),
       () => session.showMistakes(),
       () => session.undoMistakes(),
-      () => session.showHint(),
+      () => session.check(),
       () => session.erase(),
       () => session.undo(),
     ]

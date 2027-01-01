@@ -2,12 +2,12 @@
 // hold anything, so none of these functions throws: without it, nothing is there after a restart.
 
 import { ALL_DIGITS, type Board, CELLS } from './board'
-import type { Change, Game } from './game'
+import { type Change, FREE_CHECKS, type Game } from './game'
 import { type Difficulty, isDifficulty } from './puzzle'
 
 const KEY = 'sudoku-game'
 /** To be increased when the saved data changes in a way that older data no longer fits. */
-const VERSION = 3
+const VERSION = 4
 
 /** Apart from the game, so that best times are kept when the format of the game changes. */
 const BEST_KEY = 'sudoku-best-times'
@@ -79,9 +79,13 @@ function parseGame(data: unknown): Game | undefined {
     saved = { ...saved, version: 2, notes: CELLS.map(() => 0), history: [] }
   }
   // Version 2 had no timer. The time played before is unknown, so it cannot become a best time.
-  if (saved.version === 2) saved = { ...saved, version: VERSION, time: 0, timed: false }
+  if (saved.version === 2) saved = { ...saved, version: 3, time: 0, timed: false }
+  // Version 3 had no free checks.
+  if (saved.version === 3) {
+    saved = { ...saved, version: VERSION, checksLeft: FREE_CHECKS, checked: false }
+  }
   const { version, difficulty, clues, solution, values, notes, wrong, history } = saved
-  const { time, timed } = saved
+  const { time, timed, checksLeft, checked } = saved
   if (version !== VERSION || !isDifficulty(difficulty)) return undefined
   if (!isBoard(clues, 0) || !isBoard(solution, 1) || !isBoard(values, 0)) return undefined
   // A clue is the right number of its cell, and the player cannot change it.
@@ -103,6 +107,7 @@ function parseGame(data: unknown): Game | undefined {
     return undefined
   }
   if (!isTime(time) || typeof timed !== 'boolean') return undefined
+  if (!isChecksLeft(checksLeft) || typeof checked !== 'boolean') return undefined
   return {
     difficulty,
     clues,
@@ -114,7 +119,13 @@ function parseGame(data: unknown): Game | undefined {
     history,
     time,
     timed,
+    checksLeft,
+    checked,
   }
+}
+
+function isChecksLeft(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= FREE_CHECKS
 }
 
 /** Whether the value is a set of digits: a bitmask from none to all of them. */

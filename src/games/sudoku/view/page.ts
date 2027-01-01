@@ -5,7 +5,7 @@ import './sudoku.css'
 import { createButton, find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIGITS } from '../model/board'
-import type { Game } from '../model/game'
+import { canCheck, type Game } from '../model/game'
 import { formatTime } from '../model/timer'
 import { createSession, type Session } from '../session'
 import { type BoardView, createBoard, neighbour } from './board'
@@ -30,6 +30,7 @@ interface Screen {
   erase: HTMLButtonElement
   notes: HTMLButtonElement
   undo: HTMLButtonElement
+  /** Uses a free check, or else gives a hint. */
   hint: HTMLButtonElement
   hintPanel: HintPanel
   status: HTMLElement
@@ -47,7 +48,10 @@ interface State {
 /** Sets up the Sudoku pages and returns them for the router. */
 export function setupSudoku(): Page[] {
   const screen = createScreen()
-  const session = createSession({ onChange: () => render(screen, state) })
+  const session = createSession({
+    confirmHelp: () => confirm('Get help? This game will no longer count for the best time.'),
+    onChange: () => render(screen, state),
+  })
   const state: State = { session }
 
   // The route and the visibility of the app decide whether the time runs. A page can come back
@@ -81,7 +85,9 @@ export function setupSudoku(): Page[] {
   screen.notes.addEventListener('click', () => session.toggleNoting())
   screen.undo.addEventListener('click', () => undoLast(screen, session))
   screen.hint.addEventListener('click', () => {
-    session.showHint()
+    const { game } = session.state
+    if (game && canCheck(game)) session.check()
+    else session.showHint()
     screen.hintPanel.closeButton.focus()
   })
   screen.hintPanel.showMistakes.addEventListener('click', () => {
@@ -252,6 +258,7 @@ function render(screen: Screen, state: State): void {
   screen.undo.disabled = game.history.length === 0
   // They share their place.
   screen.hint.hidden = game.solved
+  screen.hint.textContent = canCheck(game) ? `Check (${game.checksLeft})` : 'Hint'
   screen.newGame.hidden = !game.solved
   screen.selection.showContinue(game)
 

@@ -32,10 +32,12 @@ export interface SessionState {
   readonly running: boolean
 }
 
-/** What there is to say when the player asks for a hint. */
+/** What there is to say when the player asks for a hint or uses a free check. */
 export interface Advice {
-  /** The next number. Not given while there are mistakes, or if the solver finds none. */
+  /** The next number. Not given by a check, while there are mistakes, or if none is found. */
   readonly next?: Hint
+  /** Whether this is the outcome of a free check. */
+  readonly isCheck: boolean
   /** The step of `next` that is shown, counted from 0. */
   readonly step: number
   readonly mistakes: number
@@ -73,12 +75,17 @@ export interface Session {
   erase(): void
   toggleNoting(): void
   undo(): void
-  /** Opens the hint. If a number can be given, it begins with the first step that leads there. */
+  /** Uses a free check, if one can be used now, and tells how many numbers are wrong. */
+  check(): void
+  /**
+   * Opens the hint, if the player agrees to get help. If a number can be given, it begins with the
+   * first step that leads there.
+   */
   showHint(): void
   /** Shows another step of the open hint. The last one gives the number and selects its cell. */
   showStep(step: number): void
   closeHint(): void
-  /** Marks all wrong numbers until the next change. */
+  /** Marks all wrong numbers until the next change, if the player agrees to get help. */
   showMistakes(): void
   undoMistakes(): void
   /** Opens the result screen again, if the board is full and has mistakes. */
@@ -99,12 +106,17 @@ export interface Session {
 export interface SessionOptions {
   /** The clock of the time played, in milliseconds. */
   now?: () => number
+  /**
+   * Asks the player before help ends the chance of a best time, so at most until they agree once
+   * in a game. Returns whether they agree. Without it, help is given at once.
+   */
+  confirmHelp?: () => boolean
   /** Called after each action, as the state may have changed. */
   onChange?: () => void
 }
 
 /** Continues the saved game, if there is one. */
-export function createSession({ now, onChange }: SessionOptions = {}): Session {
+export function createSession({ now, confirmHelp, onChange }: SessionOptions = {}): Session {
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game: loadGame(),
     noting: false,
@@ -176,19 +188,42 @@ export function createSession({ now, onChange }: SessionOptions = {}): Session {
     state.hint = undefined
   }
 
+  function check(): void {
+    const { game } = state
+    if (!game || !rules.canCheck(game)) return
+    rules.useCheck(game)
+    save()
+    openHint(game, { isCheck: true })
+  }
+
   function showHint(): void {
     const { game } = state
     if (!game) return
     const mistakes = rules.mistakesOf(game).length
+    // That there are mistakes is no news after a check. Without one, the question always comes, as
+    // it would otherwise tell that there are none.
+    const isKnown = game.checked && mistakes > 0
+    if (!isKnown && !mayHelp(game)) return
     // With a wrong number on the board, the solver would come to wrong conclusions.
     const next = mistakes === 0 ? hintFor(game.values) : undefined
+    openHint(game, { next, isCheck: false })
+  }
+
+  /** Whether the player gets help, which the game then remembers. */
+  function mayHelp(game: rules.Game): boolean {
+    if (!game.timed) return true
+    if (confirmHelp && !confirmHelp()) return false
+    rules.markHelped(game)
+    save()
+    return true
+  }
+
+  function openHint(game: rules.Game, { next, isCheck }: Pick<Advice, 'next' | 'isCheck'>): void {
+    const mistakes = rules.mistakesOf(game).length
     const allMarked = markedCells().length === mistakes
-    if (next) {
-      rules.markHelped(game)
-      save()
-    }
     state.hint = {
       next,
+      isCheck,
       step: 0,
       mistakes,
       offerShowMistakes: mistakes > 0 && !allMarked,
@@ -211,13 +246,11 @@ export function createSession({ now, onChange }: SessionOptions = {}): Session {
   }
 
   function showMistakes(): void {
-    if (!state.game) return
+    const { game, hint } = state
+    if (!game || !mayHelp(game)) return
     state.mistakesShown = true
-    // This is help, like a hint.
-    rules.markHelped(state.game)
-    save()
     // An open hint now offers to undo them.
-    if (state.hint) showHint()
+    if (hint) openHint(game, hint)
   }
 
   function undoMistakes(): void {
@@ -308,6 +341,7 @@ export function createSession({ now, onChange }: SessionOptions = {}): Session {
     erase: reporting(erase),
     toggleNoting: reporting(toggleNoting),
     undo: reporting(undo),
+    check: reporting(check),
     showHint: reporting(showHint),
     showStep: reporting(showStep),
     closeHint: reporting(closeHint),
