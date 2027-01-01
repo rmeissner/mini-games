@@ -6,8 +6,12 @@ export type Player = number
 export const YOU: Player = 0
 export const COMPUTER: Player = 1
 
+/** What a node is, e.g. to show its sign and name. Nodes without a choice stay basic. */
+export type NodeKind = 'basic' | 'defense' | 'cannon'
+
 /** What can differ between kinds of nodes. */
 export interface NodeType {
+  readonly kind: NodeKind
   /** The most energy the node holds at level 1. */
   readonly capacity: number
   /** The energy per second that the node produces while it is owned, at level 1. */
@@ -23,6 +27,10 @@ export interface NodeType {
   readonly boost: number
   /** The share of the damage that is left which each further level takes off. */
   readonly armor: number
+  /** How many times as fast as an ordinary ball a discharge flies. */
+  readonly dischargeSpeed: number
+  /** What it can become with the first upgrade. Empty if it stays as it is. */
+  readonly choices: readonly NodeType[]
 }
 
 /** A node as it is at the start of a level. */
@@ -46,12 +54,38 @@ export interface Level {
   readonly paths: readonly Path[]
 }
 
+/**
+ * The types that a node of the base type can become, the default first. They keep its values, as
+ * outer and center nodes differ, and cannot change again.
+ */
+export function choicesOf(base: NodeType): readonly NodeType[] {
+  const chosen: NodeType = { ...base, choices: [] }
+  return [
+    { ...chosen, kind: 'defense' },
+    { ...chosen, kind: 'cannon', armor: 0, dischargeSpeed: 3 },
+  ]
+}
+
 /** What all types of Level 1 have in common. */
-const COMMON = { sending: 2, kept: 0.5, maxLevel: 5, upgradeCost: 1, boost: 1, armor: 0.2 }
+const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
+  kind: 'basic',
+  sending: 2,
+  kept: 0.5,
+  maxLevel: 5,
+  upgradeCost: 1,
+  boost: 1,
+  armor: 0.2,
+  dischargeSpeed: 1,
+  choices: [],
+}
+
+function withChoices(base: NodeType): NodeType {
+  return { ...base, choices: choicesOf(base) }
+}
 
 const MAIN: NodeType = { ...COMMON, capacity: 30, production: 2, upgradeCost: 0.5 }
-const OUTER: NodeType = { ...COMMON, capacity: 10, production: 1 }
-const CENTER: NodeType = { ...COMMON, capacity: 20, production: 2 }
+const OUTER = withChoices({ ...COMMON, capacity: 10, production: 1 })
+const CENTER = withChoices({ ...COMMON, capacity: 20, production: 2 })
 
 function mainNode(column: number, row: number, owner: Player): LevelNode {
   return { column, row, main: true, type: MAIN, owner, energy: 15 }

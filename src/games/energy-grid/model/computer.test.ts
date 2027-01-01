@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { moveComputer } from './computer'
 import { Game } from './game'
-import { COMPUTER, LEVEL_1, type LevelNode, type Path, type Player, YOU } from './level'
+import {
+  COMPUTER,
+  LEVEL_1,
+  type LevelNode,
+  type NodeType,
+  type Path,
+  type Player,
+  YOU,
+} from './level'
 import type { EnergyNode } from './node'
 
 function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode {
-  const type = {
+  const type: NodeType = {
     capacity,
     production: 0,
     sending: 2,
@@ -15,6 +23,9 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode
     boost: 0.2,
     armor: 0.1,
     upgradeCost: 1,
+    kind: 'basic',
+    dischargeSpeed: 1,
+    choices: [],
   }
   return { column: 0, row: 0, main: false, type, owner, energy }
 }

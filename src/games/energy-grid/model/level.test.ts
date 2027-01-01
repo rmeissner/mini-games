@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPUTER, LEVEL_1, type LevelNode, type Path, YOU } from './level'
+import { COMPUTER, choicesOf, LEVEL_1, type LevelNode, type Path, YOU } from './level'
 
 const { nodes, paths } = LEVEL_1
 
@@ -56,6 +56,22 @@ describe('level 1', () => {
     expect(owned.map((node) => [node.owner, node.main])).toEqual([
       [COMPUTER, true],
       [YOU, true],
+    ])
+  })
+
+  it('lets all but the main nodes choose a type with their own values', () => {
+    for (const { main, type } of nodes) {
+      expect(type.kind).toBe('basic')
+      expect(type.choices).toEqual(main ? [] : choicesOf(type))
+    }
+  })
+
+  it('offers a defense node first, and a cannon without armor', () => {
+    const base = (nodes[1] as LevelNode).type
+
+    expect(choicesOf(base)).toEqual([
+      { ...base, kind: 'defense', choices: [] },
+      { ...base, kind: 'cannon', armor: 0, dischargeSpeed: 3, choices: [] },
     ])
   })
 })

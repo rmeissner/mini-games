@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../model/game'
-import { COMPUTER, type Level, YOU } from '../model/level'
+import { COMPUTER, type Level, type NodeType, YOU } from '../model/level'
 import type { SessionState } from '../session'
 import { createEffects, type Effects } from './effects'
 
@@ -8,7 +8,7 @@ import { createEffects, type Effects } from './effects'
  * Your node 0 can send to node 1 of the computer, which is easy to take. The computer has its main
  * node 2 elsewhere, so the game goes on.
  */
-const type = {
+const type: NodeType = {
   capacity: 10,
   production: 0,
   sending: 2,
@@ -17,6 +17,9 @@ const type = {
   boost: 0.2,
   armor: 0.1,
   upgradeCost: 1,
+  kind: 'basic',
+  dischargeSpeed: 1,
+  choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }
 const LEVEL: Level = {
