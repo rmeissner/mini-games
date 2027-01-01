@@ -1,7 +1,7 @@
 // What a node holds, and what happens when it produces, sends or receives energy. A node does not
 // know where energy comes from.
 
-import { Ball } from './ball'
+import { BALL_SPEED, Ball } from './ball'
 import type { LevelNode, NodeType, Player } from './level'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
@@ -11,6 +11,7 @@ const SEND_STEPS = 30
 
 /** All that changes during a game. Plain data, so it is easy to store. */
 interface NodeState {
+  type: NodeType
   owner: Player | null
   energy: number
   charger: Player | null
@@ -27,7 +28,8 @@ export class EnergyNode implements LevelNode {
   readonly column: number
   readonly row: number
   readonly main: boolean
-  readonly type: NodeType
+  /** The type at the start, which it gets back when it is lost. */
+  private readonly basicType: NodeType
   private readonly state: NodeState
 
   constructor(start: LevelNode, index: number) {
@@ -35,8 +37,9 @@ export class EnergyNode implements LevelNode {
     this.column = start.column
     this.row = start.row
     this.main = start.main
-    this.type = start.type
+    this.basicType = start.type
     this.state = {
+      type: start.type,
       owner: start.owner,
       energy: start.energy,
       charger: null,
@@ -44,6 +47,10 @@ export class EnergyNode implements LevelNode {
       flow: null,
       wait: 0,
     }
+  }
+
+  get type(): NodeType {
+    return this.state.type
   }
 
   get level(): number {
@@ -132,25 +139,32 @@ export class EnergyNode implements LevelNode {
   discharge(to: number): Ball | null {
     const { state } = this
     if (state.owner === null || !this.canDischarge) return null
-    const ball = new Ball({ player: state.owner, from: this.index, to, energy: state.energy })
+    const speed = BALL_SPEED * this.type.dischargeSpeed
+    const { owner, energy } = state
+    const ball = new Ball({ player: owner, from: this.index, to, energy, speed })
     state.energy = 0
     state.flow = null
     return ball
   }
 
-  /** Uses up energy to raise the level, if it can be upgraded. The flow stays. */
-  upgrade(): void {
-    if (!this.canUpgrade) return
+  /**
+   * Uses up energy to raise the level, if it can be upgraded. The flow stays. If its type has
+   * choices, it becomes the chosen one, or else the first. Any other choice is not allowed.
+   */
+  upgrade(choice?: NodeType): void {
+    const { choices } = this.type
+    if (!this.canUpgrade || (choice && !choices.includes(choice))) return
     this.state.energy = this.capacity * (1 - this.type.upgradeCost)
     this.state.level += 1
+    this.state.type = choice ?? choices[0] ?? this.type
   }
 
   /**
    * Energy of a player arrives at the node. It adds to energy of the same player, and cancels out
    * energy of others first, where an upgraded node loses less than arrives. An owned node becomes
    * neutral only if the attack is more than it can take, and then stops sending and is back at
-   * level 1. A neutral node that gets full belongs to the player who filled it, but keeps only a
-   * share of its energy, so that it cannot capture the next one right away.
+   * level 1 and its first type. A neutral node that gets full belongs to the player who filled it,
+   * but keeps only a share of its energy, so that it cannot capture the next one right away.
    */
   receive(player: Player, amount: number): void {
     const { state } = this
@@ -163,6 +177,8 @@ export class EnergyNode implements LevelNode {
     state.owner = null
     state.flow = null
     state.level = 1
+    // Before it is filled, as the capacity is that of its type.
+    state.type = this.basicType
     state.charger = player
     this.fill(rest)
     if (state.energy === this.capacity) {

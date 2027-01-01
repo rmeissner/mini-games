@@ -19,6 +19,9 @@ const PRODUCING: NodeType = {
   boost: 0.2,
   armor: 0.1,
   upgradeCost: 1,
+  kind: 'basic',
+  dischargeSpeed: 1,
+  choices: [],
 }
 const IDLE: NodeType = { ...PRODUCING, production: 0 }
 

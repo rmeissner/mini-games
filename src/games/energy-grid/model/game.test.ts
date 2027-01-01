@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Game } from './game'
 import {
   COMPUTER,
+  choicesOf,
   LEVEL_1,
   type LevelNode,
   type NodeType,
@@ -9,6 +10,7 @@ import {
   type Player,
   YOU,
 } from './level'
+import type { EnergyNode } from './node'
 
 const TYPE: NodeType = {
   capacity: 10,
@@ -19,6 +21,9 @@ const TYPE: NodeType = {
   boost: 0.2,
   armor: 0.1,
   upgradeCost: 1,
+  kind: 'basic',
+  dischargeSpeed: 1,
+  choices: [],
 }
 
 function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
@@ -246,6 +251,22 @@ describe('game', () => {
     expect(upgrading.nodes[0]).toMatchObject({ level: 1, energy: 10 })
     upgrading.upgrade(YOU, 0)
     expect(upgrading.nodes[0]).toMatchObject({ level: 2, energy: 0 })
+  })
+
+  it('upgrades to the chosen type, whose discharge may fly faster', () => {
+    const type = { ...TYPE, choices: choicesOf(TYPE) }
+    const upgrading = game(node(YOU, 10, { type }))
+
+    upgrading.upgrade(YOU, 0, type.choices[1])
+    expect(upgrading.nodes[0]?.type.kind).toBe('cannon')
+
+    // Fills it again, as the upgrade has used up its energy.
+    const cannon = upgrading.nodes[0] as EnergyNode
+    cannon.receive(YOU, 20)
+    upgrading.discharge(YOU, 0, 1)
+    // A third of the 5 seconds that a stream takes.
+    upgrading.advance(1.7)
+    expect(upgrading.nodes[1]).toMatchObject({ owner: YOU })
   })
 
   it('does not upgrade once it is over', () => {

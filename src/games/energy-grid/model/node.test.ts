@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Ball } from './ball'
-import type { NodeType, Player } from './level'
+import { BALL_SPEED, Ball } from './ball'
+import { choicesOf, type NodeType, type Player } from './level'
 import { EnergyNode } from './node'
 
 function node(
@@ -9,7 +9,7 @@ function node(
   changes: Partial<NodeType> = {},
 ): EnergyNode {
   const place = { column: 0, row: 0, main: false }
-  const type = {
+  const type: NodeType = {
     capacity: 10,
     production: 0.5,
     sending: 2,
@@ -18,9 +18,21 @@ function node(
     boost: 0.2,
     armor: 0.1,
     upgradeCost: 1,
+    kind: 'basic',
+    dischargeSpeed: 1,
+    choices: [],
     ...changes,
   }
   return new EnergyNode({ ...place, type, owner, energy }, 3)
+}
+
+const BASIC = node().type
+const CHOICES = choicesOf(BASIC)
+const [DEFENSE, CANNON] = CHOICES as [NodeType, NodeType]
+
+/** A full node of player 0 that can become a defense node or a cannon. */
+function choosingNode(choices = CHOICES): EnergyNode {
+  return node(0, 10, { choices })
 }
 
 /** A neutral node that holds energy of a player. */
@@ -252,5 +264,62 @@ describe('node', () => {
     attacked.receive(1, 60)
 
     expect(attacked).toMatchObject({ owner: 1, level: 1, energy: 5 })
+  })
+
+  it('becomes the chosen type, or the first choice, and keeps it', () => {
+    const chosen = choosingNode()
+    const unchosen = choosingNode()
+
+    chosen.upgrade(CANNON)
+    unchosen.upgrade()
+    expect(chosen.type).toBe(CANNON)
+    expect(unchosen.type).toBe(DEFENSE)
+
+    chosen.receive(0, 20)
+    chosen.upgrade()
+    expect(chosen).toMatchObject({ level: 3, type: CANNON })
+  })
+
+  it.each([
+    ['a type that is not one of its choices', choosingNode(), { ...CANNON }],
+    ['a choice if its type has none', node(0, 10), CANNON],
+  ])('does not upgrade to %s', (_, other, choice) => {
+    const before = structuredClone(other)
+
+    other.upgrade(choice)
+
+    expect(other).toEqual(before)
+  })
+
+  it('does not take another choice at a later upgrade', () => {
+    const upgraded = choosingNode()
+    upgraded.upgrade(CANNON)
+    upgraded.receive(0, 20)
+
+    upgraded.upgrade(DEFENSE)
+
+    expect(upgraded).toMatchObject({ level: 2, energy: 20, type: CANNON })
+  })
+
+  it('is back at its first type before it is filled, when it is captured', () => {
+    // A choice that holds more, to tell which capacity counts.
+    const big: NodeType = { ...DEFENSE, capacity: 20 }
+    const attacked = choosingNode([big])
+    const first = attacked.type
+    attacked.upgrade(big)
+
+    attacked.receive(1, 60)
+
+    expect(attacked).toMatchObject({ owner: 1, level: 1, type: first, energy: 5 })
+  })
+
+  it('discharges a cannon ball that is 3 times as fast, and sends ordinary ones', () => {
+    const cannon = choosingNode()
+    cannon.upgrade(CANNON)
+    cannon.receive(0, 20)
+    cannon.sendTo(1)
+
+    expect(cannon.nextBall()?.speed).toBe(BALL_SPEED)
+    expect(cannon.discharge(1)?.speed).toBe(BALL_SPEED * 3)
   })
 })

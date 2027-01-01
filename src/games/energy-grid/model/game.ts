@@ -1,7 +1,7 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
 import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
-import { type Level, type Path, type Player, YOU } from './level'
+import { type Level, type NodeType, type Path, type Player, YOU } from './level'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
@@ -74,11 +74,11 @@ export class Game {
   }
 
   /**
-   * Uses up energy of a full node of the player to raise its level. A move that is not allowed
-   * is ignored.
+   * Uses up energy of a full node of the player to raise its level. The choice is what it becomes,
+   * see `EnergyNode.upgrade`. A move that is not allowed is ignored.
    */
-  upgrade(player: Player, index: number): void {
-    this.usableNode(player, index)?.upgrade()
+  upgrade(player: Player, index: number, choice?: NodeType): void {
+    this.usableNode(player, index)?.upgrade(choice)
   }
 
   /** Moves the game forward by the given time, and returns where balls met in that time. */
