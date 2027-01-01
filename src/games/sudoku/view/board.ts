@@ -28,6 +28,8 @@ export interface BoardView {
 export function createBoard(element: HTMLElement): BoardView {
   const cells = CELLS.map(() => createButton('cell'))
   element.replaceChildren(...cells)
+  /** What each cell shows. Most actions change few cells, and notes are slow to draw again. */
+  const shown: string[] = []
 
   function render(
     game: Game,
@@ -37,7 +39,11 @@ export function createBoard(element: HTMLElement): BoardView {
   ): void {
     const conflicts = new Set(conflictsOf(game.values))
     cells.forEach((button, cell) => {
-      renderCell(button, game, cell, marked.includes(cell), conflicts.has(cell), step)
+      const content = contentOf(game, cell, step)
+      const key = JSON.stringify(content)
+      if (shown[cell] !== key) drawContent(button, content)
+      shown[cell] = key
+      renderCell(button, game, cell, content, marked.includes(cell), conflicts.has(cell), step)
       button.ariaCurrent = cell === selected ? 'true' : null
       // Only one cell is reached with the Tab key, the arrow keys move from there.
       button.tabIndex = cell === (selected ?? 0) ? 0 : -1
@@ -66,28 +72,46 @@ export function neighbour(cell: number | undefined, key: string): number | undef
   return row * 9 + column
 }
 
-/** Shows the content of one cell, and describes it for screen readers. */
+/** What is written in a cell: a number, or else a set of small digits. */
+interface Content {
+  value: number
+  digits: number
+  /** The small digits that the step of a hint is about, and those that it crosses off. */
+  hinted: number
+  crossedOff: number
+}
+
+function contentOf(game: Game, cell: number, step: HintStep | undefined): Content {
+  const value = game.values[cell] ?? 0
+  // While a hint is open, it hides the notes and shows what is possible instead. So its steps can be
+  // followed whatever the player has noted. Both show only while the cell is empty.
+  const digits = value === 0 ? ((step ? step.possible : game.notes)[cell] ?? 0) : 0
+  const crossedOff = step?.crossedOff[cell] ?? 0
+  const hinted = step?.pattern.includes(cell) ? step.digits & ~crossedOff : 0
+  return { value, digits, hinted, crossedOff }
+}
+
+function drawContent(button: HTMLButtonElement, content: Content): void {
+  if (content.digits) button.replaceChildren(createNotes(content))
+  else button.textContent = content.value === 0 ? '' : String(content.value)
+}
+
+/** Shows the state of one cell, and describes it for screen readers. */
 function renderCell(
   button: HTMLButtonElement,
   game: Game,
   cell: number,
+  content: Content,
   wrong: boolean,
   conflict: boolean,
   step: HintStep | undefined,
 ): void {
-  const value = game.values[cell] ?? 0
+  const { value, digits } = content
   const clue = isClue(game, cell)
-
-  // While a hint is open, it hides the notes and shows what is possible instead. So its steps can be
-  // followed whatever the player has noted. Both show only while the cell is empty.
-  const digits = value === 0 ? ((step ? step.possible : game.notes)[cell] ?? 0) : 0
-
-  if (digits) button.replaceChildren(createNotes(digits, cell, step))
-  else button.textContent = value === 0 ? '' : String(value)
   button.classList.toggle('clue', clue)
   button.classList.toggle('wrong', wrong)
   button.classList.toggle('conflict', conflict)
-  const crossedOff = digitsOf(step?.crossedOff[cell] ?? 0).join(', ')
+  const crossedOff = digitsOf(content.crossedOff).join(', ')
   const inPattern = step?.pattern.includes(cell) === true
   button.classList.toggle('hint-area', step?.area.includes(cell) === true)
   button.classList.toggle('hint-affected', crossedOff !== '')
@@ -103,9 +127,7 @@ function renderCell(
  * A 3x3 grid in which every noted or possible digit has its own fixed place. The digits that the
  * step of a hint is about stand out, and those that it crosses off are red and struck through.
  */
-function createNotes(digits: number, cell: number, step: HintStep | undefined): HTMLElement {
-  const crossedOff = step?.crossedOff[cell] ?? 0
-  const hinted = step?.pattern.includes(cell) ? step.digits & ~crossedOff : 0
+function createNotes({ digits, hinted, crossedOff }: Content): HTMLElement {
   const grid = document.createElement('span')
   grid.className = 'notes'
   for (const digit of DIGITS) {

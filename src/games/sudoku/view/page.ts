@@ -2,10 +2,10 @@
 
 import '../theme.css'
 import './sudoku.css'
-import { createButton, find } from '../../../dom'
+import { createButton, find, onLongPress } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIGITS } from '../model/board'
-import { canCheck, type Game } from '../model/game'
+import { canCheck, canClear, type Game } from '../model/game'
 import { formatTime } from '../model/timer'
 import { createSession, type Session } from '../session'
 import { type BoardView, createBoard, neighbour } from './board'
@@ -82,6 +82,9 @@ export function setupSudoku(): Page[] {
     button.addEventListener('click', () => session.enter(index + 1))
   })
   screen.erase.addEventListener('click', () => session.erase())
+  onLongPress(screen.erase, () => {
+    if (mayClear(session.state.game)) session.clear()
+  })
   screen.notes.addEventListener('click', () => session.toggleNoting())
   screen.undo.addEventListener('click', () => undoLast(screen, session))
   screen.hint.addEventListener('click', () => {
@@ -172,10 +175,17 @@ function createScreen(): Screen {
 /** Asks before an unsolved game is replaced, unless it holds no entries that would be lost. */
 function mayReplace(game: Game | undefined): boolean {
   if (!game || game.solved) return true
-  const untouched = game.values.every(
-    (value, cell) => value === game.clues[cell] && game.notes[cell] === 0,
-  )
+  // Notes are there from the start, so only a change tells that the player made some. A game saved
+  // before there was undo can have entries without one.
+  const untouched =
+    game.history.length === 0 && game.values.every((value, cell) => value === game.clues[cell])
   return untouched || confirm('Start a new game? The one in progress will be lost.')
+}
+
+/** Asks before all entries are removed, if there are any. */
+function mayClear(game: Game | undefined): boolean {
+  if (!game || !canClear(game)) return false
+  return confirm('Remove all your numbers and notes? This cannot be undone.')
 }
 
 /** The shown time is brought up to date regularly while the time runs. */

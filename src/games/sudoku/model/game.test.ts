@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { PUZZLE } from '../test-utils'
-import { conflictsOf } from './board'
+import { ALL_DIGITS, conflictsOf } from './board'
 import {
   canCheck,
+  canClear,
+  clear,
   createGame,
   erase,
   type Game,
@@ -28,6 +30,8 @@ describe('game', () => {
     const game = createGame(PUZZLE)
 
     expect(game.values).toEqual(PUZZLE.clues)
+    // All numbers are noted in the empty cells.
+    expect(game.notes.slice(0, 4)).toEqual([0, 0, ALL_DIGITS, ALL_DIGITS])
     expect(JSON.parse(JSON.stringify(game))).toEqual(game)
   })
 
@@ -145,6 +149,7 @@ describe('game', () => {
 
   it('notes numbers on empty cells only, and keeps them under an entered number', () => {
     const game = createGame(PUZZLE)
+    clear(game)
 
     toggleNote(game, 0, 1)
     toggleNote(game, 2, 4)
@@ -190,6 +195,7 @@ describe('game', () => {
 
   it('keeps no change for an action that changes nothing', () => {
     const game = createGame(PUZZLE)
+    clear(game)
 
     setCell(game, 0, 9)
     erase(game, 0)
@@ -237,6 +243,28 @@ describe('game', () => {
     expect(canCheck(game)).toBe(false)
     erase(game, 2)
     expect(canCheck(game)).toBe(true)
+  })
+
+  it('removes all numbers and notes but the clues, for good', () => {
+    const game = filledGame({ 2: 9 })
+    expect(canClear(game)).toBe(true)
+
+    clear(game)
+
+    expect(canClear(game)).toBe(false)
+    expect(game.values).toEqual(PUZZLE.clues)
+    expect(game.notes.every((notes) => notes === 0)).toBe(true)
+    expect([game.wrong, game.history, game.checked]).toEqual([[], [], false])
+    expect(canClear(filledGame())).toBe(false)
+  })
+
+  it('brings back no free check by removing only notes', () => {
+    const game = createGame(PUZZLE)
+    useCheck(game)
+
+    clear(game)
+
+    expect(canCheck(game)).toBe(false)
   })
 
   it('can set no best time once helped, not even after undoing', () => {

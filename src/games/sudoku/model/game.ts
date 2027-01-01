@@ -1,7 +1,7 @@
 // The state of a game and all functions that change it. The state is plain data, so it can be saved
 // as JSON and used right after loading. It is read-only for all other files, lists included.
 
-import { type Board, bitOf, CELLS } from './board'
+import { ALL_DIGITS, type Board, bitOf, CELLS } from './board'
 import type { Puzzle } from './puzzle'
 
 /** How often the player can check a game for mistakes that still counts for the best time. */
@@ -39,8 +39,9 @@ type WritableGame = { -readonly [Field in keyof Game]: Game[Field] }
 /** A change that can be undone: what its cell held before. Every change affects only one cell. */
 export type Change = readonly [cell: number, value: number, notes: number, marked: boolean]
 
+/** A new game. All numbers are noted in the empty cells, so that the player can cross them off. */
 export function createGame(puzzle: Puzzle): Game {
-  const notes = CELLS.map(() => 0)
+  const notes = puzzle.clues.map((clue) => (clue === 0 ? ALL_DIGITS : 0))
   const values = puzzle.clues
   return {
     ...puzzle,
@@ -103,6 +104,26 @@ export function toggleNote(game: Game, cell: number, digit: number): void {
 /** Clears the number of a cell, which shows its notes again, or else clears the notes. */
 export function erase(game: Game, cell: number): void {
   changeCell(game, cell, 0, game.values[cell] === 0 ? 0 : (game.notes[cell] ?? 0))
+}
+
+/** Whether there is anything to remove for `clear`. */
+export function canClear(game: Game): boolean {
+  return !game.solved && CELLS.some((cell) => !isClue(game, cell) && !isEmpty(game, cell))
+}
+
+/** Removes all entered numbers and all notes. This cannot be undone. */
+export function clear(game: WritableGame): void {
+  if (!canClear(game)) return
+  if (game.values.some((value, cell) => value !== game.clues[cell])) game.checked = false
+  game.values = game.clues
+  game.notes = CELLS.map(() => 0)
+  game.wrong = []
+  game.history = []
+}
+
+/** Whether the cell has neither a number nor notes. */
+function isEmpty(game: Game, cell: number): boolean {
+  return game.values[cell] === 0 && game.notes[cell] === 0
 }
 
 /** Takes back the latest change, including the removal of a mark. */

@@ -52,7 +52,7 @@ describe('storage', () => {
     const { notes, history, time, timed, checksLeft, checked, ...old } = playedGame()
     localStorage.setItem('sudoku-game', JSON.stringify({ version: 1, ...old }))
 
-    const added = { notes: createGame(PUZZLE).notes, history: [], time: 0, timed: false }
+    const added = { notes: PUZZLE.clues.map(() => 0), history: [], time: 0, timed: false }
     expect(loadGame()).toEqual({ ...old, ...added, checksLeft: 3, checked: false })
   })
 

@@ -73,6 +73,8 @@ export interface Session {
    */
   enter(digit: number): void
   erase(): void
+  /** Removes all entered numbers and all notes, for good. */
+  clear(): void
   toggleNoting(): void
   undo(): void
   /** Uses a free check, if one can be used now, and tells how many numbers are wrong. */
@@ -167,6 +169,13 @@ export function createSession({ now, confirmHelp, onChange }: SessionOptions = {
     const { game, selected } = state
     if (!game || selected === undefined) return
     rules.erase(game, selected)
+    boardChanged()
+    save()
+  }
+
+  function clear(): void {
+    if (!state.game) return
+    rules.clear(state.game)
     boardChanged()
     save()
   }
@@ -339,6 +348,7 @@ export function createSession({ now, confirmHelp, onChange }: SessionOptions = {
     select: reporting(select),
     enter: reporting(enter),
     erase: reporting(erase),
+    clear: reporting(clear),
     toggleNoting: reporting(toggleNoting),
     undo: reporting(undo),
     check: reporting(check),

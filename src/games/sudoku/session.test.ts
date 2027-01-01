@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { digitsOf } from './model/board'
 import { loadGame, saveBestTime } from './model/storage'
 import { createSession, type Session } from './session'
 import { PUZZLE, TRIPLE_PUZZLE } from './test-utils'
@@ -35,6 +36,7 @@ describe('session', () => {
     session.select(2)
     session.enter(4)
     session.erase()
+    session.clear()
     session.toggleNoting()
     session.undo()
     session.check()
@@ -72,7 +74,8 @@ describe('session', () => {
     session.enter(4)
 
     expect(session.state.game?.values[2]).toBe(0)
-    expect(session.state.game?.notes[2]).not.toBe(0)
+    // All numbers were noted before.
+    expect(digitsOf(session.state.game?.notes[2] ?? 0)).toEqual([1, 2, 3, 5, 6, 7, 8, 9])
   })
 
   it('starts a new game with no selection and no notes mode', () => {
@@ -190,6 +193,7 @@ describe('session', () => {
   it.each<[string, (session: Session) => void]>([
     ['a number', (session) => session.enter(2)],
     ['erasing', (session) => session.erase()],
+    ['removing everything', (session) => session.clear()],
     ['undoing', (session) => session.undo()],
     ['undoing the mistakes', (session) => session.undoMistakes()],
     ['a new game', (session) => session.start(PUZZLE)],
@@ -337,6 +341,7 @@ describe('session', () => {
       () => session.check(),
       () => session.erase(),
       () => session.undo(),
+      () => session.clear(),
     ]
     for (const change of changes) {
       clock += 1000.5

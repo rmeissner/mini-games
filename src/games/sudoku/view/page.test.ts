@@ -5,6 +5,9 @@ import type { Page } from '../../../router'
 import { PUZZLE, TRIPLE_PUZZLE } from '../test-utils'
 import { setupSudoku } from './page'
 
+/** What an empty cell shows at the start. */
+const ALL_NOTES = '123456789'
+
 /** Stands in for the generator worker. By default it answers at once. */
 class FakeWorker extends EventTarget {
   static latest: FakeWorker
@@ -187,7 +190,7 @@ describe('sudoku view', () => {
     expect(document.querySelectorAll('.cell')).toHaveLength(81)
     expect(find('.game h1').textContent).toBe('Easy Sudoku')
     expect(cell(0).ariaLabel).toBe('Row 1, column 1: 5, clue')
-    expect(cell(11).ariaLabel).toBe('Row 2, column 3: empty')
+    expect(cell(11).ariaLabel).toBe('Row 2, column 3: empty, notes 1, 2, 3, 4, 5, 6, 7, 8, 9')
   })
 
   it('enters a number into the selected cell and clears it with the same number or Erase', () => {
@@ -197,9 +200,11 @@ describe('sudoku view', () => {
     expect(cell(2).ariaCurrent).toBe('true')
 
     tap(4)
-    expect(cell(2).textContent).toBe('')
+    expect(cell(2).textContent).toBe(ALL_NOTES)
 
     tap(1)
+    find('[data-erase]').click()
+    expect(cell(2).textContent).toBe(ALL_NOTES)
     find('[data-erase]').click()
     expect(cell(2).textContent).toBe('')
   })
@@ -311,7 +316,11 @@ describe('sudoku view', () => {
     find('.result [data-undo-mistakes]').click()
 
     expect(dialog().open).toBe(false)
-    expect([cell(2).textContent, cell(3).textContent, cell(5).textContent]).toEqual(['4', '', ''])
+    expect([cell(2).textContent, cell(3).textContent, cell(5).textContent]).toEqual([
+      '4',
+      ALL_NOTES,
+      ALL_NOTES,
+    ])
     expect(cellsWith('wrong')).toEqual([])
     expect(status()).toBe('')
     expect(document.activeElement).toBe(cell(0))
@@ -346,7 +355,7 @@ describe('sudoku view', () => {
     find('[data-close-hint]').click()
     expect(hintText()).toBeNull()
     expect(cellsWith('hint-pattern')).toEqual([])
-    expect(cell(index).textContent).toBe('')
+    expect(cell(index).textContent).toBe(ALL_NOTES)
     expect(document.activeElement).toBe(cell(index))
 
     openHint()
@@ -360,6 +369,7 @@ describe('sudoku view', () => {
     find('[data-difficulty="expert"]').click()
     find('[data-notes]').click()
     cell(27).click()
+    find('[data-erase]').click()
     tap(3)
     cell(1).click()
 
@@ -492,7 +502,7 @@ describe('sudoku view', () => {
 
     find('[data-reset]').click()
 
-    expect([2, 3, 5].map((index) => cell(index).textContent)).toEqual(['4', '', ''])
+    expect([2, 3, 5].map((index) => cell(index).textContent)).toEqual(['4', ALL_NOTES, ALL_NOTES])
     expect(cellsWith('wrong')).toEqual([])
     expect(hintText()).toBeNull()
   })
@@ -525,13 +535,14 @@ describe('sudoku view', () => {
     for (const key of ['Backspace', 'Delete', '0']) {
       press('7')
       press(key)
-      expect(cell(11).textContent).toBe('')
+      expect(cell(11).textContent).toBe(ALL_NOTES)
     }
   })
 
   it('notes numbers while Notes is on', () => {
     const notes = find('[data-notes]')
     cell(2).click()
+    find('[data-erase]').click()
     expect(notes.ariaPressed).toBe('false')
     notes.click()
     expect(notes.ariaPressed).toBe('true')
@@ -552,6 +563,7 @@ describe('sudoku view', () => {
 
   it('switches Notes with the N key and undoes with Ctrl or Cmd and Z', () => {
     cell(2).focus()
+    press('0')
     press('n')
     press('7')
     expect(cell(2).ariaLabel).toBe('Row 1, column 3: empty, notes 7')
@@ -575,13 +587,13 @@ describe('sudoku view', () => {
     undoButton().focus()
     undoButton().click()
 
-    expect(cell(2).textContent).toBe('')
+    expect(cell(2).textContent).toBe(ALL_NOTES)
     expect(undoButton().disabled).toBe(true)
     // The focus stays on the page, so that the keys keep working.
     expect(document.activeElement).toBe(find('[data-notes]'))
   })
 
-  it('asks before replacing a game that only has notes', () => {
+  it('asks before replacing a game with changed notes only', () => {
     find('[data-notes]').click()
     cell(2).click()
     tap(4)
@@ -589,7 +601,34 @@ describe('sudoku view', () => {
     find('[data-difficulty="easy"]').click()
 
     expect(confirm).toHaveBeenCalledOnce()
+    expect(cell(2).textContent).toBe('12356789')
+  })
+
+  it('removes all numbers and notes when Erase is held, after asking', () => {
+    vi.useFakeTimers()
+    const erase = find('[data-erase]')
+    function hold(): void {
+      erase.dispatchEvent(new PointerEvent('pointerdown'))
+      vi.advanceTimersByTime(500)
+      erase.dispatchEvent(new PointerEvent('pointerup'))
+      erase.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+    }
+    cell(2).click()
+    tap(4)
+
+    confirm.mockReturnValue(false)
+    hold()
     expect(cell(2).textContent).toBe('4')
+
+    confirm.mockReturnValue(true)
+    hold()
+    expect([2, 3, 0].map((index) => cell(index).textContent)).toEqual(['', '', '5'])
+    expect(undoButton().disabled).toBe(true)
+
+    // Nothing is left to ask about.
+    hold()
+    expect(confirm).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
   })
 
   it('restores the game and its marks when the app is opened again', () => {
@@ -617,9 +656,9 @@ describe('sudoku view', () => {
 
     confirm.mockReturnValue(true)
     find('[data-difficulty="easy"]').click()
-    expect(cell(2).textContent).toBe('')
+    expect(cell(2).textContent).toBe(ALL_NOTES)
     openApp()
-    expect(cell(2).textContent).toBe('')
+    expect(cell(2).textContent).toBe(ALL_NOTES)
   })
 
   it('removes a solved game, but keeps showing it', () => {
