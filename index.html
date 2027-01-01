@@ -79,7 +79,10 @@
           <span role="timer"></span>
         </header>
         <canvas></canvas>
-        <button type="button" data-pause>Pause</button>
+        <div class="buttons">
+          <button type="button" data-discharge aria-pressed="false" disabled>Discharge</button>
+          <button type="button" data-pause>Pause</button>
+        </div>
         <dialog class="result-dialog" aria-labelledby="energy-grid-result" aria-describedby="energy-grid-time">
           <h2 id="energy-grid-result">Result</h2>
           <p id="energy-grid-time"></p>

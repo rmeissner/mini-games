@@ -103,14 +103,23 @@ function setDashes({ context, unit }: Pen, length: number): void {
   context.lineDashOffset = period / 3
 }
 
-/** A strong ring around the selected node, and a thin one around those that it can send to. */
-export function drawSelection(pen: Pen, selected: number): void {
+/**
+ * A strong ring around the selected node, and a thin one around those that it can send to. While
+ * discharging, these get a strong broken ring instead, like a target.
+ */
+export function drawSelection(pen: Pen, selected: number, discharging: boolean): void {
   const { context, colors, game, unit } = pen
   context.strokeStyle = colors.selection
   game.nodes.forEach((node, index) => {
     if (index !== selected && !game.hasPath(selected, index)) return
-    context.lineWidth = unit * (index === selected ? 0.07 : 0.025)
-    traceShape(pen, node.main, centerOf(pen, index), radiusOf(node, unit) + unit * 0.09)
+    const isTarget = discharging && index !== selected
+    const radius = radiusOf(node, unit) + unit * 0.09
+    context.lineWidth = unit * (index === selected || isTarget ? 0.07 : 0.025)
+    // A hexagon has sides as long as its radius.
+    const length = node.main ? 6 * radius : 2 * Math.PI * radius
+    context.setLineDash(isTarget ? [length / 12, length / 12] : [])
+    traceShape(pen, node.main, centerOf(pen, index), radius)
     context.stroke()
   })
+  context.setLineDash([])
 }

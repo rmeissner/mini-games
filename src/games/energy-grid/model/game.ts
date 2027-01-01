@@ -64,6 +64,17 @@ export class Game {
     this.usableNode(player, from)?.sendTo(to)
   }
 
+  /**
+   * Lets a node of the player send all its energy as one ball to another node. It then sends
+   * nothing until a new flow is set, so that it can collect again. A move that is not allowed is
+   * ignored.
+   */
+  discharge(player: Player, from: number, to: number): void {
+    if (!this.hasPath(from, to)) return
+    const ball = this.usableNode(player, from)?.discharge(to)
+    if (ball) this.state.balls = [...this.state.balls, ball]
+  }
+
   /** Moves the game forward by the given time, and returns where balls met in that time. */
   advance(seconds: number): readonly Meeting[] {
     const { state } = this
@@ -111,7 +122,7 @@ export class Game {
 }
 
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
-export type ReadonlyGame = Omit<Game, 'setFlow' | 'advance'>
+export type ReadonlyGame = Omit<Game, 'setFlow' | 'discharge' | 'advance'>
 
 /**
  * Balls that arrive at a node together first cancel each other out, so that their order does not

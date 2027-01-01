@@ -27,6 +27,13 @@ function won(): Session {
   return session
 }
 
+/** A session in which your main node is about to be discharged. */
+function discharging(): Session {
+  const session = tapped(YOUR_MAIN)
+  session.toggleDischarge()
+  return session
+}
+
 /** A session in which these nodes were tapped one after the other. */
 function tapped(...nodes: (number | null)[]): Session {
   const session = createSession()
@@ -78,9 +85,11 @@ describe('energy grid session', () => {
     }
     const session = createSession({ level })
     session.tap(0)
+    session.toggleDischarge()
     session.tap(1)
 
     expect(session.state.selected).toBe(1)
+    expect(session.state.discharging).toBe(false)
   })
 
   it.each([
@@ -106,19 +115,88 @@ describe('energy grid session', () => {
     const level: Level = {
       nodes: [
         { ...node, main: true, owner: YOU, energy: 5 },
-        { ...node, main: false, owner: YOU, energy: 0 },
+        { ...node, main: false, owner: YOU, energy: 1 },
         { ...node, main: true, owner: COMPUTER, energy: 5 },
       ],
       paths: [[1, 2]],
     }
     const session = createSession({ level })
     session.tap(1)
+    session.toggleDischarge()
     // Lets the computer make a move.
     const game = session.state.game as Game
     game.setFlow(COMPUTER, 2, 1)
     session.advance(6)
 
     expect(session.state.selected).toBeUndefined()
+    expect(session.state.discharging).toBe(false)
+  })
+
+  it('turns discharging on and off again, and keeps the selection', () => {
+    const session = discharging()
+    expect(session.state.discharging).toBe(true)
+
+    session.toggleDischarge()
+    expect(session.state.discharging).toBe(false)
+    expect(session.state.selected).toBe(YOUR_MAIN)
+  })
+
+  it.each([
+    ['no node is selected', []],
+    ['the selected node has no energy', [YOUR_MAIN, LEFT]],
+  ])('cannot turn discharging on while %s', (_, nodes) => {
+    const session = tapped(...nodes)
+    // Long enough to send all energy away.
+    session.advance(16)
+    if (nodes.length > 0) session.tap(YOUR_MAIN)
+    session.toggleDischarge()
+
+    expect(session.state.discharging).toBe(false)
+  })
+
+  it('discharges into a connected node that is tapped next, only once', () => {
+    const session = discharging()
+    session.tap(LEFT)
+
+    expect(session.state.game.balls).toMatchObject([{ energy: 15, to: LEFT }])
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
+    expect(session.state.selected).toBeUndefined()
+    expect(session.state.discharging).toBe(false)
+  })
+
+  it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
+    const session = tapped(YOUR_MAIN, LEFT, YOUR_MAIN)
+    session.toggleDischarge()
+    session.advance(16)
+    const balls = session.state.game.balls.length
+    session.tap(LEFT)
+
+    expect(session.state.game.balls).toHaveLength(balls)
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
+    expect(session.state.selected).toBeUndefined()
+    expect(session.state.discharging).toBe(false)
+  })
+
+  it.each([
+    ['the selected node again', YOUR_MAIN],
+    ['an empty place', null],
+    ['a node that is not connected', FAR],
+  ])('ends discharging with a tap on %s', (_, node) => {
+    const session = discharging()
+    session.tap(node)
+
+    expect(session.state.discharging).toBe(false)
+    expect(session.state.game.balls).toEqual([])
+  })
+
+  it('ends discharging with a pause and with a new game', () => {
+    const paused = discharging()
+    paused.pause()
+    const restarted = discharging()
+    restarted.start()
+
+    expect(paused.state.discharging).toBe(false)
+    expect(restarted.state.discharging).toBe(false)
   })
 
   it('starts over with a new game', () => {

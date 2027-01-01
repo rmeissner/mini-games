@@ -5,6 +5,9 @@ import type { Spark } from './effects'
 import type { Point } from './layout'
 import { colorsOf, type Pen, pointTowards, radiusAt } from './pen'
 
+/** A ball with at least this radius shows its energy. */
+const NUMBER_RADIUS = 7
+
 /** The place on a path. It counts from edge to edge, so that a ball is seen for its whole way. */
 function pointOn(pen: Pen, { from, to, progress }: Meeting): Point {
   const start = pointTowards(pen, from, to, radiusAt(pen, from))
@@ -18,13 +21,32 @@ function pointOn(pen: Pen, { from, to, progress }: Meeting): Point {
 export function drawBall(pen: Pen, ball: ReadonlyBall): void {
   const { context, unit, glow } = pen
   const center = pointOn(pen, ball)
-  const radius = Math.max(2.5, unit * 0.032)
+  const radius = ballRadius(pen, ball.energy)
   const color = colorsOf(pen, ball.player).outline
-  glow(context, color, center, radius, radius * 3)
+  // A narrower glow for big balls, so that they do not look bigger than a node.
+  glow(context, color, center, radius, Math.min(radius * 3, unit * 0.14))
   context.fillStyle = color
   context.beginPath()
   context.arc(center.x, center.y, radius, 0, 2 * Math.PI)
   context.fill()
+  if (radius >= NUMBER_RADIUS) drawBallNumber(pen, ball.energy, center, radius)
+}
+
+/** The area of a ball grows with its energy, up to a size well below that of a node. */
+function ballRadius({ unit }: Pen, energy: number): number {
+  const ordinary = Math.max(2.5, unit * 0.032)
+  const radius = Math.min(unit * 0.2, ordinary * Math.sqrt(energy))
+  // Rounded up to half pixels, so that glow.ts has only a few sizes to draw and keep.
+  return Math.ceil(radius * 2) / 2
+}
+
+function drawBallNumber(pen: Pen, energy: number, center: Point, radius: number): void {
+  const { context, colors } = pen
+  context.fillStyle = colors.background
+  context.font = `700 ${Math.max(10, radius)}px system-ui, sans-serif`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(String(Math.floor(energy)), center.x, center.y)
 }
 
 /** Short rays that fly apart where balls cancelled each other out. */

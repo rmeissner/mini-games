@@ -29,14 +29,15 @@ export function drawBoard(
     return
   }
 
-  const { game, selected } = state
+  const { game, selected, discharging } = state
   const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
   drawPaths(pen, selected)
   game.nodes.forEach((node, index) => {
     if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
   })
   // Below the nodes, so that no ball covers a number.
-  for (const ball of game.balls) drawBall(pen, ball)
+  // The stronger ones on top, so that no small ball covers the number of a big one.
+  for (const ball of game.balls.toSorted((a, b) => a.energy - b.energy)) drawBall(pen, ball)
   game.nodes.forEach((node, index) => {
     drawNode(pen, node, centerOf(pen, index))
   })
@@ -44,7 +45,7 @@ export function drawBoard(
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
-  if (selected !== undefined) drawSelection(pen, selected)
+  if (selected !== undefined) drawSelection(pen, selected, discharging)
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const spark of effects.sparks) drawSpark(pen, spark)
 }

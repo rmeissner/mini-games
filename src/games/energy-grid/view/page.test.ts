@@ -139,6 +139,33 @@ describe('energy grid view', () => {
     expect(numbers[6]).toBe('0')
   })
 
+  it('disables Discharge until one of your nodes is selected', () => {
+    const discharge = find<HTMLButtonElement>(document, '[data-discharge]')
+    expect(discharge.disabled).toBe(true)
+
+    tap(8)
+
+    expect(discharge.disabled).toBe(false)
+    expect(discharge.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('sends all energy as one ball when Discharge and then a neighbour are tapped', () => {
+    const discharge = find<HTMLButtonElement>(document, '[data-discharge]')
+    tap(8)
+    discharge.click()
+    expect(discharge.getAttribute('aria-pressed')).toBe('true')
+
+    tap(6)
+    wait(0.1)
+
+    // The number of the ball, then those of the nodes, of which yours is the last.
+    expect(numbers).toHaveLength(10)
+    expect(numbers[0]).toBe('15')
+    expect(numbers.at(-1)).toBe('0')
+    expect(discharge.getAttribute('aria-pressed')).toBe('false')
+    expect(discharge.disabled).toBe(true)
+  })
+
   it('shows the time that the game has run', () => {
     wait(65)
 
