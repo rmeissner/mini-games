@@ -3,7 +3,7 @@
 import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
 import { Game, type ReadonlyGame } from './model/game'
-import { COMPUTER, LEVEL_1, type Level, YOU } from './model/level'
+import { COMPUTER, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 
@@ -16,6 +16,8 @@ export interface SessionState {
   readonly selected?: number
   /** Whether the next tap on a connected node discharges the selected one. */
   readonly discharging: boolean
+  /** One of your nodes, while you choose what it becomes. No time passes meanwhile. */
+  readonly choosing?: number
   /** The seconds that the game has run, without pauses. */
   readonly time: number
   readonly paused: boolean
@@ -33,9 +35,16 @@ export interface Session {
   tap(node: number | null): void
   /** Turns discharging on, if the selected node has enough energy, or off again. */
   toggleDischarge(): void
-  /** Upgrades the selected node, if it can be. This ends the selection. */
+  /**
+   * Upgrades the selected node, if it can be. If its type has choices, this only opens the choice.
+   * Both end the selection.
+   */
   upgrade(): void
-  /** Moves the game forward by the given time, unless it is paused or over. */
+  /** Upgrades the node that is being chosen for to one of the choices of its type. */
+  choose(type: NodeType): void
+  /** Ends the choice without an upgrade. */
+  cancelChoice(): void
+  /** Moves the game forward by the given time, unless it is paused, over or waits for a choice. */
   advance(seconds: number): void
   /** Stops the time and ends the selection, until resume is called. */
   pause(): void
@@ -66,6 +75,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     game = new Game(level)
     state.game = game
     endSelection()
+    state.choosing = undefined
     state.time = 0
     state.paused = false
     state.resultOpen = false
@@ -75,7 +85,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   }
 
   function tap(node: number | null): void {
-    if (state.paused) return
+    if (state.paused || state.choosing !== undefined) return
     const { selected } = state
     if (node === null || node === selected) endSelection()
     else if (selected !== undefined && game.hasPath(selected, node)) sendEnergy(selected, node)
@@ -113,9 +123,25 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function upgrade(): void {
     const { selected } = state
-    if (selected === undefined || !selectedNode(state)?.canUpgrade) return
-    game.upgrade(YOU, selected)
+    const node = selectedNode(state)
+    // A full node can still be selected after the end, and no choice is to open then.
+    if (selected === undefined || !node?.canUpgrade || game.winner !== null) return
+    if (node.type.choices.length > 0) state.choosing = selected
+    else game.upgrade(YOU, selected)
     endSelection()
+    onChange?.()
+  }
+
+  function choose(type: NodeType): void {
+    if (state.choosing === undefined) return
+    game.upgrade(YOU, state.choosing, type)
+    state.choosing = undefined
+    onChange?.()
+  }
+
+  function cancelChoice(): void {
+    if (state.choosing === undefined) return
+    state.choosing = undefined
     onChange?.()
   }
 
@@ -124,7 +150,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   }
 
   function advance(seconds: number): void {
-    if (state.paused || game.winner !== null) return
+    if (state.paused || state.choosing !== undefined || game.winner !== null) return
     state.meetings = run(seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
@@ -170,7 +196,19 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     onChange?.()
   }
 
-  return { state, start, tap, toggleDischarge, upgrade, advance, pause, resume, closeResult }
+  return {
+    state,
+    start,
+    tap,
+    toggleDischarge,
+    upgrade,
+    choose,
+    cancelChoice,
+    advance,
+    pause,
+    resume,
+    closeResult,
+  }
 }
 
 /** The node that is selected, if any. */

@@ -5,6 +5,7 @@ import type { ReadonlyNode } from '../model/node'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, type Pen } from './pen'
+import { SIGNS } from './signs'
 
 /** A main node glows in the color of its owner. */
 export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void {
@@ -63,6 +64,36 @@ export function drawNode(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.fillText(String(Math.floor(node.energy)), center.x, center.y - lift)
   if (node.level > 1) drawLevel(pen, node.level, center, radius)
   if (node.owner === YOU && node.canUpgrade) drawUpgradeArrow(pen, center, radius)
+}
+
+/**
+ * The sign of a chosen type, in a small disc on the outline at the top right, where it covers
+ * neither the number nor the upgrade arrow.
+ */
+export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
+  const { context, colors, unit } = pen
+  const { type, owner } = node
+  // Only an owned node has a chosen type.
+  if (type.kind === 'basic' || owner === null) return
+  const radius = radiusOf(node, unit)
+  const x = center.x + radius * Math.SQRT1_2
+  const y = center.y - radius * Math.SQRT1_2
+  // Not smaller, as the sign could not be told apart anymore.
+  const size = Math.max(7.5, radius * 0.36)
+  context.save()
+  context.beginPath()
+  context.arc(x, y, size, 0, 2 * Math.PI)
+  context.fillStyle = colors.background
+  context.fill()
+  context.strokeStyle = colorsOf(pen, owner).outline
+  context.lineWidth = unit * 0.02
+  context.stroke()
+  // The sign is drawn in a box of 24 by 24.
+  context.translate(x - size * 0.7, y - size * 0.7)
+  context.scale((size * 1.4) / 24, (size * 1.4) / 24)
+  context.fillStyle = colors.text
+  context.fill(new Path2D(SIGNS[type.kind].path))
+  context.restore()
 }
 
 /** As many dots as the level, in a row below the number. Level 1 has none. */

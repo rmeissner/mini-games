@@ -3,7 +3,7 @@
 
 import type { SessionState } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
-import { drawMainGlow, drawNode, drawPulse, drawSelection } from './draw-node'
+import { drawBadge, drawMainGlow, drawNode, drawPulse, drawSelection } from './draw-node'
 import { drawArrow, drawPaths } from './draw-path'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
@@ -46,6 +46,10 @@ export function drawBoard(
     if (flow !== null) drawArrow(pen, index, flow)
   }
   if (selected !== undefined) drawSelection(pen, selected, discharging)
+  // Above the rings of the selection, as these would cross out the signs.
+  game.nodes.forEach((node, index) => {
+    drawBadge(pen, node, centerOf(pen, index))
+  })
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const spark of effects.sparks) drawSpark(pen, spark)
 }
