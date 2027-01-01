@@ -16,6 +16,7 @@
         <h1 tabindex="-1">Mini Games</h1>
         <ul class="menu">
           <li><a class="button" href="#sudoku">Sudoku</a></li>
+          <li><a class="button" href="#energy-grid">Energy Grid</a></li>
         </ul>
       </section>
       <section data-page="sudoku" hidden>
@@ -63,6 +64,20 @@
             </div>
           </section>
         </div>
+      </section>
+      <section data-page="energy-grid" hidden>
+        <a class="back" href="/" data-back>‹ Mini Games</a>
+        <h1 tabindex="-1">Energy Grid</h1>
+        <div class="menu">
+          <a class="button" href="#energy-grid/level-1">Level 1</a>
+        </div>
+      </section>
+      <section data-page="energy-grid-level" class="game" hidden>
+        <header>
+          <a class="back" href="#energy-grid" data-back>‹ Back</a>
+          <h1 tabindex="-1">Level 1</h1>
+        </header>
+        <canvas></canvas>
       </section>
       <dialog class="result" aria-labelledby="result-title" aria-describedby="result-text">
         <h2 id="result-title">Result</h2>

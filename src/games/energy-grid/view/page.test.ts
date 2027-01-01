@@ -1,0 +1,106 @@
+// @vitest-environment happy-dom
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import indexHtml from '../../../../index.html?raw'
+import type { Page } from '../../../router'
+import { setupEnergyGrid } from './page'
+
+const SIZE = { left: 10, top: 60, width: 300, height: 500 }
+
+/** The numbers that were drawn last, in the order of the nodes. */
+let numbers: string[] = []
+
+/** The frames that the app waits for, by their request. */
+const frames = new Map<number, FrameRequestCallback>()
+let requests = 0
+let now = 0
+
+/** Lets the screen show frames, 0.1 seconds apart. */
+function wait(seconds: number): void {
+  for (let frame = 0; frame < seconds * 10; frame++) {
+    now += 100
+    const due = [...frames.values()]
+    frames.clear()
+    for (const callback of due) callback(now)
+  }
+}
+
+function doNothing(): void {}
+
+/** happy-dom cannot draw, so this only notes the numbers. */
+function fakeContext(): CanvasRenderingContext2D {
+  const context = {
+    clearRect() {
+      numbers = []
+    },
+    fillText(text: string) {
+      numbers.push(text)
+    },
+  }
+  // Every other method does nothing.
+  return new Proxy(context, {
+    get: (target, name) => Reflect.get(target, name) ?? doNothing,
+  }) as unknown as CanvasRenderingContext2D
+}
+
+function visit(hash: string): void {
+  history.replaceState(null, '', hash)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
+describe('energy grid view', () => {
+  let pages: Page[] = []
+
+  beforeAll(() => {
+    const page = new DOMParser().parseFromString(indexHtml, 'text/html')
+    document.body.innerHTML = page.body.innerHTML
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeContext())
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.set(++requests, callback)
+      return requests
+    })
+    vi.stubGlobal('cancelAnimationFrame', (request: number) => frames.delete(request))
+    pages = setupEnergyGrid()
+  })
+
+  beforeEach(() => {
+    visit('#energy-grid')
+    visit('#energy-grid/level-1')
+    wait(0.1)
+  })
+
+  it('names only pages that index.html has', () => {
+    const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
+
+    expect(pages).toHaveLength(2)
+    expect(missing).toEqual([])
+  })
+
+  it('leads from the start page to Level 1', () => {
+    expect(document.querySelector('[data-page="start"] [href="#energy-grid"]')).not.toBeNull()
+    expect(
+      document.querySelector('[data-page="energy-grid"] [href="#energy-grid/level-1"]'),
+    ).not.toBeNull()
+  })
+
+  it('shows the energy of all nodes at the start', () => {
+    expect(numbers).toEqual(['15', '0', '0', '0', '0', '0', '0', '0', '15'])
+  })
+
+  it('stops the time when the level is left', () => {
+    visit('#energy-grid')
+
+    expect(frames.size).toBe(0)
+  })
+
+  it('starts a new game each time the level is opened', () => {
+    wait(3)
+    expect(numbers[8]).not.toBe('15')
+
+    visit('#energy-grid')
+    visit('#energy-grid/level-1')
+    wait(0.1)
+
+    expect(numbers[8]).toBe('15')
+  })
+})

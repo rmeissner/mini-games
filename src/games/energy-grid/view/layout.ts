@@ -1,0 +1,37 @@
+// Where the nodes are on the board.
+
+import type { LevelNode } from '../model/level'
+
+/** In CSS pixels from the top left of the board. */
+export interface Point {
+  readonly x: number
+  readonly y: number
+}
+
+export interface Layout {
+  /** The middle of each node. */
+  readonly centers: readonly Point[]
+  /** The measure of everything that is drawn: the room that each node has in both directions. */
+  readonly unit: number
+}
+
+/** How much further apart nodes may be in one direction than in the other. */
+const STRETCH = 1.4
+
+export function layoutBoard(nodes: readonly LevelNode[], width: number, height: number): Layout {
+  const columns = Math.max(...nodes.map((node) => node.column))
+  const rows = Math.max(...nodes.map((node) => node.row))
+  const unit = Math.min(width / (columns + 1), height / (rows + 1))
+  // Uses more of a wide or tall screen, so that the balls have a longer way to be seen.
+  const stepX = Math.min(width / (columns + 1), unit * STRETCH)
+  const stepY = Math.min(height / (rows + 1), unit * STRETCH)
+  const centers = nodes.map(({ column, row }) => ({
+    x: width / 2 + (column - columns / 2) * stepX,
+    y: height / 2 + (row - rows / 2) * stepY,
+  }))
+  return { centers, unit }
+}
+
+export function radiusOf(node: LevelNode, unit: number): number {
+  return unit * (node.main ? 0.38 : 0.3)
+}
