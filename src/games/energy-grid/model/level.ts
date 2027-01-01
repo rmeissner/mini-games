@@ -6,6 +6,16 @@ export type Player = number
 export const YOU: Player = 0
 export const COMPUTER: Player = 1
 
+/** What can differ between kinds of nodes. */
+export interface NodeType {
+  /** The most energy the node holds. */
+  readonly capacity: number
+  /** The energy per second that the node produces while it is owned. */
+  readonly production: number
+  /** The most energy per second that it can send. */
+  readonly sending: number
+}
+
 /** A node as it is at the start of a level. */
 export interface LevelNode {
   /** The place on the board, from the top left. A column can be between two others. */
@@ -13,10 +23,7 @@ export interface LevelNode {
   readonly row: number
   /** A player who loses their main node has lost. */
   readonly main: boolean
-  /** The most energy the node holds. */
-  readonly capacity: number
-  /** The energy per second that the node produces while it is owned. */
-  readonly production: number
+  readonly type: NodeType
   /** null for a neutral node. */
   readonly owner: Player | null
   readonly energy: number
@@ -30,16 +37,20 @@ export interface Level {
   readonly paths: readonly Path[]
 }
 
+const MAIN: NodeType = { capacity: 30, production: 1, sending: 2 }
+const OUTER: NodeType = { capacity: 10, production: 0.5, sending: 2 }
+const CENTER: NodeType = { capacity: 20, production: 1, sending: 2 }
+
 function mainNode(column: number, row: number, owner: Player): LevelNode {
-  return { column, row, main: true, capacity: 30, production: 1, owner, energy: 15 }
+  return { column, row, main: true, type: MAIN, owner, energy: 15 }
 }
 
 function outerNode(column: number, row: number): LevelNode {
-  return { column, row, main: false, capacity: 10, production: 0.5, owner: null, energy: 0 }
+  return { column, row, main: false, type: OUTER, owner: null, energy: 0 }
 }
 
 function centerNode(column: number, row: number): LevelNode {
-  return { column, row, main: false, capacity: 20, production: 1, owner: null, energy: 0 }
+  return { column, row, main: false, type: CENTER, owner: null, energy: 0 }
 }
 
 export const LEVEL_1: Level = {

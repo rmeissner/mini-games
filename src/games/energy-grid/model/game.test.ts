@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from './game'
-import { COMPUTER, LEVEL_1, type LevelNode, type Path, type Player, YOU } from './level'
+import {
+  COMPUTER,
+  LEVEL_1,
+  type LevelNode,
+  type NodeType,
+  type Path,
+  type Player,
+  YOU,
+} from './level'
+
+const TYPE: NodeType = { capacity: 10, production: 0, sending: 2 }
 
 function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
-  const start = { column: 0, row: 0, main: false, capacity: 10, production: 0 }
+  const start = { column: 0, row: 0, main: false, type: TYPE }
   return { ...start, owner, energy, ...changes }
 }
 
@@ -68,7 +78,7 @@ describe('game', () => {
   })
 
   it('passes on what an empty node produces, once it is enough for a ball', () => {
-    const sending = game(node(YOU, 0, { production: 0.5 }))
+    const sending = game(node(YOU, 0, { type: { ...TYPE, production: 0.5 } }))
     sending.setFlow(YOU, 0, 1)
 
     sending.advance(1.9)
@@ -230,7 +240,7 @@ describe('game', () => {
   })
 
   it('breaks through a stream of small balls, and arrives with the rest', () => {
-    const sending = game(node(YOU, 15, { capacity: 30 }))
+    const sending = game(node(YOU, 15, { type: { ...TYPE, capacity: 30 } }))
     sending.setFlow(COMPUTER, 2, 0)
     sending.advance(1)
 
@@ -266,7 +276,7 @@ describe('game', () => {
   })
 
   it('sends nothing after a discharge, and collects again', () => {
-    const sending = game(node(YOU, 10, { production: 2 }))
+    const sending = game(node(YOU, 10, { type: { ...TYPE, production: 2 } }))
     sending.setFlow(YOU, 0, 1)
 
     sending.discharge(YOU, 0, 2)

@@ -8,11 +8,12 @@ import { createEffects, type Effects } from './effects'
  * Your node 0 can send to node 1 of the computer, which is easy to take. The computer has its main
  * node 2 elsewhere, so the game goes on.
  */
-const node = { column: 0, row: 0, main: true, capacity: 10, production: 0 }
+const type = { capacity: 10, production: 0, sending: 2 }
+const node = { column: 0, row: 0, main: true, type }
 const LEVEL: Level = {
   nodes: [
     { ...node, owner: YOU, energy: 5 },
-    { ...node, main: false, owner: COMPUTER, energy: 0, capacity: 2 },
+    { ...node, main: false, type: { ...type, capacity: 2 }, owner: COMPUTER, energy: 0 },
     { ...node, owner: COMPUTER, energy: 0 },
   ],
   paths: [[0, 1]],

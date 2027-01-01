@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Game } from './model/game'
-import { COMPUTER, type Level, YOU } from './model/level'
+import { COMPUTER, type Level, type NodeType, YOU } from './model/level'
 import { createSession, type Session } from './session'
 
 // Nodes of Level 1.
@@ -10,11 +10,14 @@ const RIGHT = 7
 const FAR = 1
 const THEIR_MAIN = 0
 
+const PRODUCING: NodeType = { capacity: 10, production: 1, sending: 2 }
+const IDLE: NodeType = { ...PRODUCING, production: 0 }
+
 /** A level that you win by sending from your node 0 to the node 1 of the computer. */
 const EASY_LEVEL: Level = {
   nodes: [
-    { column: 0, row: 0, main: true, capacity: 10, production: 1, owner: YOU, energy: 5 },
-    { column: 0, row: 1, main: true, capacity: 10, production: 0, owner: COMPUTER, energy: 0 },
+    { column: 0, row: 0, main: true, type: PRODUCING, owner: YOU, energy: 5 },
+    { column: 0, row: 1, main: true, type: IDLE, owner: COMPUTER, energy: 0 },
   ],
   paths: [[0, 1]],
 }
@@ -79,7 +82,7 @@ describe('energy grid session', () => {
   it('selects another node of yours that is not connected', () => {
     const level: Level = {
       nodes: [YOU, YOU].map((owner) => {
-        return { column: 0, row: 0, main: true, capacity: 10, production: 1, owner, energy: 1 }
+        return { column: 0, row: 0, main: true, type: PRODUCING, owner, energy: 1 }
       }),
       paths: [],
     }
@@ -111,7 +114,7 @@ describe('energy grid session', () => {
   })
 
   it('ends the selection when the selected node is lost', () => {
-    const node = { column: 0, row: 0, capacity: 10, production: 0 }
+    const node = { column: 0, row: 0, type: IDLE }
     const level: Level = {
       nodes: [
         { ...node, main: true, owner: YOU, energy: 5 },
@@ -239,7 +242,8 @@ describe('energy grid session', () => {
   })
 
   it('offers where balls met, also if the computer moves within a frame', () => {
-    const node = { column: 0, row: 0, main: true, capacity: 30, production: 1, energy: 10 }
+    const type = { ...PRODUCING, capacity: 30 }
+    const node = { column: 0, row: 0, main: true, type, energy: 10 }
     const level: Level = {
       nodes: [
         { ...node, owner: YOU },

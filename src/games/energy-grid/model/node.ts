@@ -2,11 +2,11 @@
 // know where energy comes from.
 
 import { Ball } from './ball'
-import type { LevelNode, Player } from './level'
+import type { LevelNode, NodeType, Player } from './level'
 import { ROUNDING } from './rounding'
+import { STEP } from './step'
 
-/** A node that sends gives off a ball of this energy, at most once in this many steps. */
-const BALL_ENERGY = 1
+/** A node that sends gives off a ball at most once in this many steps. */
 const SEND_STEPS = 30
 
 /** All that changes during a game. Plain data, so it is easy to store. */
@@ -25,8 +25,7 @@ export class EnergyNode implements LevelNode {
   readonly column: number
   readonly row: number
   readonly main: boolean
-  readonly capacity: number
-  readonly production: number
+  readonly type: NodeType
   private readonly state: NodeState
 
   constructor(start: LevelNode, index: number) {
@@ -34,9 +33,16 @@ export class EnergyNode implements LevelNode {
     this.column = start.column
     this.row = start.row
     this.main = start.main
-    this.capacity = start.capacity
-    this.production = start.production
+    this.type = start.type
     this.state = { owner: start.owner, energy: start.energy, charger: null, flow: null, wait: 0 }
+  }
+
+  get capacity(): number {
+    return this.type.capacity
+  }
+
+  get production(): number {
+    return this.type.production
   }
 
   get owner(): Player | null {
@@ -59,7 +65,12 @@ export class EnergyNode implements LevelNode {
 
   /** Whether it can discharge, which needs at least the energy of an ordinary ball. */
   get canDischarge(): boolean {
-    return this.energy > BALL_ENERGY - ROUNDING
+    return this.energy > this.ballEnergy - ROUNDING
+  }
+
+  /** The energy of an ordinary ball: what it can send in the time between two balls. */
+  private get ballEnergy(): number {
+    return this.type.sending * SEND_STEPS * STEP
   }
 
   /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */
@@ -80,9 +91,10 @@ export class EnergyNode implements LevelNode {
     const { state } = this
     state.wait = Math.max(0, state.wait - 1)
     if (state.owner === null || state.flow === null || state.wait > 0) return null
-    if (!this.take(BALL_ENERGY)) return null
+    const energy = this.ballEnergy
+    if (!this.take(energy)) return null
     state.wait = SEND_STEPS
-    return new Ball({ player: state.owner, from: this.index, to: state.flow, energy: BALL_ENERGY })
+    return new Ball({ player: state.owner, from: this.index, to: state.flow, energy })
   }
 
   /**
