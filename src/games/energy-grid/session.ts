@@ -10,14 +10,25 @@ import { ROUNDING } from './model/rounding'
 /** The computer moves each time this many seconds of game time have passed. */
 const COMPUTER_EVERY = 2
 
-/** What the next tap on another node does with the selected one. */
+/** What a drag, or with 'link' the next press, does with the selected node. */
 export type Mode = 'send' | 'discharge' | 'link'
+
+export interface Drag {
+  /** One of your nodes, where the drag started. */
+  readonly from: number
+  /** The nodes that it has reached, without `from`: for now at most one next to it. */
+  readonly route: readonly number[]
+  /** What letting go does now. The view previews exactly this. */
+  readonly action: 'send' | 'discharge' | 'store' | 'none'
+}
 
 export interface SessionState {
   readonly game: ReadonlyGame
-  /** One of your nodes, while you choose where it sends to. */
+  /** One of your nodes, while you use it. */
   readonly selected?: number
-  /** 'send' unless a button has turned on something else for the next tap. */
+  /** Set while you drag from one of your nodes. */
+  readonly drag?: Drag
+  /** 'send' unless a button has turned on something else. */
   readonly mode: Mode
   /** One of your nodes, while you choose what it becomes. No time passes meanwhile. */
   readonly choosing?: number
@@ -34,15 +45,20 @@ export interface Session {
   readonly state: SessionState
   /** Starts a new game. */
   start(): void
-  /** A node was tapped, given by its index, or an empty place with null. */
-  tap(node: number | null): void
+  /** The finger went down on a node, given by its index, or on an empty place with null. */
+  press(node: number | null): void
+  /** The finger has moved on to another node, or to an empty place with null. */
+  dragTo(node: number | null): void
+  /** The finger was lifted, which does what the drag shows. */
+  release(): void
+  /** Ends the drag without an action. */
+  cancelDrag(): void
   /** Turns discharging on, if the selected node has enough energy, or off again. */
   toggleDischarge(): void
   /** Turns linking on, if the type of the selected node can link, or off again. */
   toggleLink(): void
   /**
    * Upgrades the selected node, if it can be. If its type has choices, this only opens the choice.
-   * Both end the selection.
    */
   upgrade(): void
   /** Upgrades the node that is being chosen for to one of the choices of its type. */
@@ -73,6 +89,8 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     resultOpen: false,
     meetings: [],
   }
+  /** The node below the finger during a drag, or null for an empty place. */
+  let over: number | null = null
   /** The game time of the next move of the computer. */
   let nextMove = COMPUTER_EVERY
 
@@ -86,24 +104,72 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     state.resultOpen = false
     state.meetings = []
     nextMove = COMPUTER_EVERY
+    changed()
+  }
+
+  /** Reports a change. What the drag does may have changed with it. */
+  function changed(): void {
+    if (state.drag) state.drag = aim(state.drag.from)
     onChange?.()
   }
 
-  function tap(node: number | null): void {
+  /** The drag from the node to what is below the finger now. */
+  function aim(from: number): Drag {
+    const discharging = state.mode === 'discharge'
+    if (over === null) return { from, route: [], action: discharging ? 'none' : 'store' }
+    if (!game.hasPath(from, over)) return { from, route: [], action: 'none' }
+    if (!discharging) return { from, route: [over], action: 'send' }
+    const action = game.nodes[from]?.canDischarge ? 'discharge' : 'none'
+    return { from, route: [over], action }
+  }
+
+  function press(node: number | null): void {
     if (state.paused || state.choosing !== undefined) return
-    const { selected } = state
-    if (node === null || node === selected) endSelection()
-    else if (selected !== undefined && canUse(state, selected, node)) useOn(selected, node)
-    else select(node)
-    onChange?.()
+    const { selected, mode } = state
+    state.drag = undefined
+    if (
+      node !== null &&
+      selected !== undefined &&
+      mode === 'link' &&
+      game.canLink(selected, node)
+    ) {
+      toggleLinkTo(selected, node)
+      state.mode = 'send'
+    } else if (node !== null && canSelect(node)) {
+      // A button that is on stays on for a press of the selected node.
+      if (node !== selected) state.mode = 'send'
+      state.selected = node
+      over = node
+      state.drag = { from: node, route: [], action: 'none' }
+    } else endSelection()
+    changed()
   }
 
-  /** Links, discharges or changes the flow. This ends the selection. */
-  function useOn(from: number, to: number): void {
-    if (state.mode === 'link') toggleLinkTo(from, to)
-    else if (state.mode === 'discharge') game.discharge(YOU, from, to)
-    else toggleFlow(from, to)
-    endSelection()
+  function dragTo(node: number | null): void {
+    if (!state.drag) return
+    over = node
+    // Linking takes a press, so a drag sends.
+    if (state.mode === 'link') state.mode = 'send'
+    changed()
+  }
+
+  function release(): void {
+    const { drag } = state
+    if (!drag) return
+    state.drag = undefined
+    const [to = null] = drag.route
+    // Without a target, setting the flow stops it.
+    if (drag.action === 'send' || drag.action === 'store') game.setFlow(YOU, drag.from, to)
+    else if (drag.action === 'discharge' && to !== null) {
+      game.discharge(YOU, drag.from, to)
+      state.mode = 'send'
+    }
+    changed()
+  }
+
+  function cancelDrag(): void {
+    state.drag = undefined
+    changed()
   }
 
   /** Links to the other node, or ends the link if it is linked to it. */
@@ -111,31 +177,22 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     game.setLink(YOU, from, game.nodes[from]?.linkedTo === to ? null : to)
   }
 
-  /** Sends to the other node, or stops if it already does. */
-  function toggleFlow(from: number, to: number): void {
-    game.setFlow(YOU, from, game.nodes[from]?.flow === to ? null : to)
-  }
-
-  function select(node: number): void {
-    endSelection()
-    if (canSelect(node)) state.selected = node
-  }
-
   function endSelection(): void {
     state.selected = undefined
+    state.drag = undefined
     state.mode = 'send'
   }
 
   function toggleDischarge(): void {
     if (state.mode === 'discharge') state.mode = 'send'
     else if (selectedNode(state)?.canDischarge) state.mode = 'discharge'
-    onChange?.()
+    changed()
   }
 
   function toggleLink(): void {
     if (state.mode === 'link') state.mode = 'send'
     else if (selectedNode(state)?.type.link) state.mode = 'link'
-    onChange?.()
+    changed()
   }
 
   function upgrade(): void {
@@ -143,23 +200,25 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     const node = selectedNode(state)
     // A node with enough energy can still be selected after the end, and no choice is to open then.
     if (selected === undefined || !node?.canUpgrade || game.winner !== null) return
-    if (node.type.choices.length > 0) state.choosing = selected
-    else game.upgrade(YOU, selected)
-    endSelection()
-    onChange?.()
+    if (node.type.choices.length > 0) {
+      state.choosing = selected
+      state.drag = undefined
+    } else game.upgrade(YOU, selected)
+    state.mode = 'send'
+    changed()
   }
 
   function choose(type: NodeType): void {
     if (state.choosing === undefined) return
     game.upgrade(YOU, state.choosing, type)
     state.choosing = undefined
-    onChange?.()
+    changed()
   }
 
   function cancelChoice(): void {
     if (state.choosing === undefined) return
     state.choosing = undefined
-    onChange?.()
+    changed()
   }
 
   function canSelect(node: number): boolean {
@@ -172,7 +231,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) state.resultOpen = true
-    onChange?.()
+    changed()
   }
 
   /**
@@ -200,23 +259,26 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     if (game.winner !== null) return
     state.paused = true
     endSelection()
-    onChange?.()
+    changed()
   }
 
   function resume(): void {
     state.paused = false
-    onChange?.()
+    changed()
   }
 
   function closeResult(): void {
     state.resultOpen = false
-    onChange?.()
+    changed()
   }
 
   return {
     state,
     start,
-    tap,
+    press,
+    dragTo,
+    release,
+    cancelDrag,
     toggleDischarge,
     toggleLink,
     upgrade,
@@ -229,7 +291,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   }
 }
 
-/** Whether a tap on the other node does something with the selected one, in the current mode. */
+/** Whether the selected node can do something with the other one, in the current mode. */
 export function canUse(
   { game, mode }: Pick<SessionState, 'game' | 'mode'>,
   selected: number,

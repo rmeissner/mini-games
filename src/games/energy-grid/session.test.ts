@@ -46,10 +46,22 @@ const EMPTYING_LEVEL: Level = {
   paths: [[0, 1]],
 }
 
+/** The finger goes down on a node or an empty place, and up again. */
+function tap(session: Session, node: number | null): void {
+  session.press(node)
+  session.release()
+}
+
+/** A drag from one of your nodes to another node, or to an empty place. */
+function drag(session: Session, from: number, to: number | null): void {
+  session.press(from)
+  session.dragTo(to)
+  session.release()
+}
+
 function won(): Session {
   const session = createSession({ level: EASY_LEVEL })
-  session.tap(0)
-  session.tap(1)
+  drag(session, 0, 1)
   session.advance(8)
   return session
 }
@@ -73,7 +85,7 @@ const CHOICE_LEVEL: Level = {
 /** A session in which you are choosing the type of the third node. */
 function choosing(): Session {
   const session = createSession({ level: CHOICE_LEVEL })
-  session.tap(2)
+  tap(session, 2)
   session.upgrade()
   return session
 }
@@ -99,10 +111,10 @@ const LINK_LEVEL: Level = {
   ],
 }
 
-/** A session in which the next tap links your node 2. */
+/** A session in which the next press links your node 2. */
 function linking(): Session {
   const session = createSession({ level: LINK_LEVEL })
-  session.tap(2)
+  tap(session, 2)
   session.toggleLink()
   return session
 }
@@ -117,7 +129,14 @@ function discharging(): Session {
 /** A session in which these nodes were tapped one after the other. */
 function tapped(...nodes: (number | null)[]): Session {
   const session = createSession()
-  for (const node of nodes) session.tap(node)
+  for (const node of nodes) tap(session, node)
+  return session
+}
+
+/** A session in which you dragged from your main node to the node, or to an empty place. */
+function dragged(to: number | null): Session {
+  const session = createSession()
+  drag(session, YOUR_MAIN, to)
   return session
 }
 
@@ -126,37 +145,67 @@ describe('energy grid session', () => {
     expect(tapped(YOUR_MAIN).state.selected).toBe(YOUR_MAIN)
   })
 
-  it('sends to a connected node that is tapped next, and ends the selection', () => {
-    const { state } = tapped(YOUR_MAIN, LEFT)
+  it('sends to a neighbour that is dragged to, and keeps the selection', () => {
+    const { state } = dragged(LEFT)
 
     expect(state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
-    expect(state.selected).toBeUndefined()
+    expect(state).toMatchObject({ selected: YOUR_MAIN, drag: undefined })
   })
 
-  it('changes the direction', () => {
-    const { state } = tapped(YOUR_MAIN, LEFT, YOUR_MAIN, RIGHT)
+  it.each([
+    ['changes the direction with a drag to another neighbour', RIGHT, RIGHT],
+    ['keeps sending with a drag to where it already sends', LEFT, LEFT],
+    ['stops sending with a drag into empty space', null, null],
+    ['keeps sending with a drag to a node that is not connected', FAR, LEFT],
+    ['keeps sending with a drag back onto the node', YOUR_MAIN, LEFT],
+  ])('%s', (_, to, flow) => {
+    const session = dragged(LEFT)
+    drag(session, YOUR_MAIN, to)
 
-    expect(state.game.nodes[YOUR_MAIN]?.flow).toBe(RIGHT)
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(flow)
+    expect(session.state.selected).toBe(YOUR_MAIN)
   })
 
-  it('stops sending when the same node is tapped again', () => {
-    const { state } = tapped(YOUR_MAIN, LEFT, YOUR_MAIN, LEFT)
+  it.each([
+    ['a neighbour', LEFT, [LEFT], 'send'],
+    ['an empty place', null, [], 'store'],
+    ['the node itself', YOUR_MAIN, [], 'none'],
+    ['a node that is not connected', FAR, [], 'none'],
+  ])('shows what letting go does over %s', (_, node, route, action) => {
+    const session = createSession()
+    session.press(YOUR_MAIN)
+    session.dragTo(LEFT)
+    session.dragTo(node)
 
-    expect(state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
+    expect(session.state.drag).toEqual({ from: YOUR_MAIN, route, action })
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
   })
 
-  it('sends to a connected node of your own instead of selecting it', () => {
-    const session = tapped(YOUR_MAIN, LEFT)
+  it.each([
+    ['another node', [LEFT]],
+    ['the selected node', [YOUR_MAIN]],
+    ['an empty place', [null]],
+    ['a node that is not connected', [FAR]],
+  ])('never changes a flow with a tap on %s', (_, nodes) => {
+    const session = dragged(RIGHT)
+    for (const node of nodes) tap(session, node)
+
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(RIGHT)
+  })
+
+  it('sends from a node that was captured, also back to another of yours', () => {
+    const session = dragged(LEFT)
     // Long enough to capture the neighbour.
     session.advance(20)
-    session.tap(LEFT)
-    session.tap(YOUR_MAIN)
+    tap(session, LEFT)
+    expect(session.state.selected).toBe(LEFT)
+    expect(session.state.game.nodes[LEFT]?.flow).toBeNull()
 
+    drag(session, LEFT, YOUR_MAIN)
     expect(session.state.game.nodes[LEFT]?.flow).toBe(YOUR_MAIN)
-    expect(session.state.selected).toBeUndefined()
   })
 
-  it('selects another node of yours that is not connected', () => {
+  it('selects another node of yours, and turns discharging off', () => {
     const level: Level = {
       nodes: [YOU, YOU].map((owner) => {
         return { column: 0, row: 0, main: true, type: PRODUCING, owner, energy: 1 }
@@ -164,23 +213,52 @@ describe('energy grid session', () => {
       paths: [],
     }
     const session = createSession({ level })
-    session.tap(0)
+    tap(session, 0)
     session.toggleDischarge()
-    session.tap(1)
+    tap(session, 1)
 
-    expect(session.state.selected).toBe(1)
-    expect(session.state.mode).toBe('send')
+    expect(session.state).toMatchObject({ selected: 1, mode: 'send' })
+  })
+
+  it('keeps the selection with a tap on the selected node', () => {
+    const session = discharging()
+    tap(session, YOUR_MAIN)
+
+    expect(session.state).toMatchObject({ selected: YOUR_MAIN, mode: 'discharge' })
+    expect(session.state.game.balls).toEqual([])
   })
 
   it.each([
-    ['the selected node again', YOUR_MAIN],
     ['an empty place', null],
-    ['a node that is not connected', FAR],
-  ])('ends the selection with a tap on %s', (_, node) => {
-    const { state } = tapped(YOUR_MAIN, node)
+    ['a neighbour that is not yours', LEFT],
+  ])('ends the selection with a press on %s, and starts no drag', (_, node) => {
+    const session = tapped(YOUR_MAIN)
+    session.press(node)
 
-    expect(state.selected).toBeUndefined()
-    expect(state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
+    expect(session.state).toMatchObject({ selected: undefined, drag: undefined })
+  })
+
+  it.each([
+    ['the drag is cancelled', (session: Session) => session.cancelDrag()],
+    ['the game is paused', (session: Session) => session.pause()],
+    ['a new game starts', (session: Session) => session.start()],
+  ])('ends a drag without an action when %s', (_, end) => {
+    const session = createSession()
+    session.press(YOUR_MAIN)
+    session.dragTo(LEFT)
+    end(session)
+    expect(session.state.drag).toBeUndefined()
+
+    session.release()
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
+  })
+
+  it('ends a drag when the choice of a type opens', () => {
+    const session = createSession({ level: CHOICE_LEVEL })
+    session.press(2)
+    session.upgrade()
+
+    expect(session.state).toMatchObject({ choosing: 2, drag: undefined })
   })
 
   it.each([
@@ -190,7 +268,7 @@ describe('energy grid session', () => {
     expect(tapped(node).state.selected).toBeUndefined()
   })
 
-  it('ends the selection when the selected node is lost', () => {
+  it('ends the drag and the selection when the node is lost', () => {
     const node = { column: 0, row: 0, type: IDLE }
     const level: Level = {
       nodes: [
@@ -201,15 +279,25 @@ describe('energy grid session', () => {
       paths: [[1, 2]],
     }
     const session = createSession({ level })
-    session.tap(1)
+    session.press(1)
     session.toggleDischarge()
     // Lets the computer make a move.
     const game = session.state.game as Game
     game.setFlow(COMPUTER, 2, 1)
     session.advance(6)
 
-    expect(session.state.selected).toBeUndefined()
-    expect(session.state.mode).toBe('send')
+    expect(session.state).toMatchObject({ selected: undefined, drag: undefined, mode: 'send' })
+  })
+
+  it('ends a drag when the game ends', () => {
+    const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
+    const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
+    drag(session, 0, 1)
+    session.press(2)
+    session.advance(8)
+
+    expect(session.state.game.winner).toBe(YOU)
+    expect(session.state.drag).toBeUndefined()
   })
 
   it('turns discharging on and off again, and keeps the selection', () => {
@@ -221,51 +309,62 @@ describe('energy grid session', () => {
     expect(session.state.selected).toBe(YOUR_MAIN)
   })
 
-  it.each([
-    ['no node is selected', []],
-    ['the selected node has no energy', [0, 1, 0]],
-  ])('cannot turn discharging on while %s', (_, nodes) => {
+  it('cannot turn discharging on while no node is selected', () => {
+    const session = createSession()
+    session.toggleDischarge()
+
+    expect(session.state.mode).toBe('send')
+  })
+
+  it('cannot turn discharging on while the selected node has no energy', () => {
     const session = createSession({ level: EMPTYING_LEVEL })
-    for (const node of nodes) session.tap(node)
+    drag(session, 0, 1)
     session.advance(5)
     session.toggleDischarge()
 
     expect(session.state.mode).toBe('send')
   })
 
-  it('discharges into a connected node that is tapped next, only once', () => {
+  it('discharges into a neighbour that is dragged to, only once', () => {
     const session = discharging()
-    session.tap(LEFT)
+    session.press(YOUR_MAIN)
+    session.dragTo(LEFT)
+    expect(session.state.drag?.action).toBe('discharge')
+    session.release()
 
     expect(session.state.game.balls).toMatchObject([{ energy: 10, to: LEFT }])
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
-    expect(session.state.selected).toBeUndefined()
-    expect(session.state.mode).toBe('send')
+    expect(session.state).toMatchObject({ selected: YOUR_MAIN, mode: 'send' })
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
     const session = createSession({ level: EMPTYING_LEVEL })
-    for (const node of [0, 1, 0]) session.tap(node)
+    drag(session, 0, 1)
     session.toggleDischarge()
+    session.press(0)
+    session.dragTo(1)
+    expect(session.state.drag?.action).toBe('discharge')
+
     session.advance(5)
+    expect(session.state.drag?.action).toBe('none')
     const balls = session.state.game.balls.length
-    session.tap(1)
+    session.release()
 
     expect(session.state.game.balls).toHaveLength(balls)
     expect(session.state.game.nodes[0]?.flow).toBe(1)
-    expect(session.state.selected).toBeUndefined()
-    expect(session.state.mode).toBe('send')
   })
 
   it.each([
-    ['the selected node again', YOUR_MAIN],
-    ['an empty place', null],
-    ['a node that is not connected', FAR],
-  ])('ends discharging with a tap on %s', (_, node) => {
-    const session = discharging()
-    session.tap(node)
+    ['into empty space', null],
+    ['back onto the node', YOUR_MAIN],
+    ['to a node that is not connected', FAR],
+  ])('discharges nothing with a drag %s, and stays on', (_, node) => {
+    const session = dragged(LEFT)
+    session.toggleDischarge()
+    drag(session, YOUR_MAIN, node)
 
-    expect(session.state.mode).toBe('send')
+    expect(session.state.mode).toBe('discharge')
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
     expect(session.state.game.balls).toEqual([])
   })
 
@@ -303,37 +402,44 @@ describe('energy grid session', () => {
     expect(session.state.mode).toBe('link')
   })
 
-  it('links to a node that is tapped next, and ends the link the same way', () => {
+  it('links to a node that is pressed next, and ends the link the same way', () => {
     const session = linking()
-    session.tap(0)
+    session.press(0)
 
     expect(session.state.game.nodes[2]).toMatchObject({ linkedTo: 0, flow: null })
-    expect(session.state).toMatchObject({ mode: 'send', selected: undefined })
+    expect(session.state).toMatchObject({ mode: 'send', selected: 2, drag: undefined })
 
-    session.tap(2)
     session.toggleLink()
-    session.tap(0)
+    tap(session, 0)
 
     expect(session.state.game.nodes[2]?.linkedTo).toBeNull()
   })
 
-  it('neither links nor sends with a tap on a node that cannot be linked', () => {
+  it('does not link with a press on a node that cannot be linked', () => {
     const session = linking()
-    session.tap(1)
+    tap(session, 1)
 
     expect(session.state.game.nodes[2]).toMatchObject({ linkedTo: null, flow: null })
     expect(session.state).toMatchObject({ mode: 'send', selected: undefined })
   })
 
-  it('upgrades the selected full node, and ends the selection', () => {
+  it('sends with a drag while linking is on, which turns it off', () => {
+    const session = linking()
+    drag(session, 2, 0)
+
+    expect(session.state.game.nodes[2]).toMatchObject({ linkedTo: null, flow: 0 })
+    expect(session.state.mode).toBe('send')
+  })
+
+  it('upgrades the selected full node, and keeps it selected', () => {
     const session = createSession()
     // Long enough to fill your main node.
     session.advance(16)
-    session.tap(YOUR_MAIN)
+    tap(session, YOUR_MAIN)
     session.upgrade()
 
     expect(session.state.game.nodes[YOUR_MAIN]).toMatchObject({ level: 2, energy: 15 })
-    expect(session.state.selected).toBeUndefined()
+    expect(session.state.selected).toBe(YOUR_MAIN)
   })
 
   it('does not upgrade a node with too little energy, and keeps it selected', () => {
@@ -347,7 +453,7 @@ describe('energy grid session', () => {
   it('does not upgrade while paused', () => {
     const session = createSession()
     session.advance(16)
-    session.tap(YOUR_MAIN)
+    tap(session, YOUR_MAIN)
     session.pause()
     session.upgrade()
 
@@ -357,31 +463,30 @@ describe('energy grid session', () => {
   it('does not upgrade after the end', () => {
     const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
     const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
-    session.tap(0)
-    session.tap(1)
+    drag(session, 0, 1)
     session.advance(8)
-    session.tap(2)
+    tap(session, 2)
     session.upgrade()
 
     expect(session.state.game.winner).toBe(YOU)
     expect(session.state.game.nodes[2]?.level).toBe(1)
   })
 
-  it('opens the choice of a type instead of upgrading, and ends the selection', () => {
+  it('opens the choice of a type instead of upgrading, and keeps the selection', () => {
     const { state } = choosing()
 
     expect(state.choosing).toBe(2)
-    expect(state.selected).toBeUndefined()
+    expect(state.selected).toBe(2)
     expect(state.game.nodes[2]?.level).toBe(1)
   })
 
-  it('lets no time pass and ignores taps while a type is chosen', () => {
+  it('lets no time pass and ignores presses while a type is chosen', () => {
     const session = choosing()
     session.advance(10)
-    session.tap(0)
+    tap(session, 0)
 
     expect(session.state.time).toBe(0)
-    expect(session.state.selected).toBeUndefined()
+    expect(session.state.selected).toBe(2)
   })
 
   it('upgrades to the chosen type, and goes on', () => {
@@ -389,7 +494,7 @@ describe('energy grid session', () => {
     session.choose(cannonOf(session))
     session.advance(1)
 
-    expect(session.state.choosing).toBeUndefined()
+    expect(session.state).toMatchObject({ choosing: undefined, selected: 2 })
     expect(session.state.game.nodes[2]).toMatchObject({ level: 2, type: { kind: 'cannon' } })
     expect(session.state.time).toBeCloseTo(1)
   })
@@ -402,7 +507,7 @@ describe('energy grid session', () => {
     session.choose(cannon)
     session.advance(1)
 
-    expect(session.state.choosing).toBeUndefined()
+    expect(session.state).toMatchObject({ choosing: undefined, selected: 2 })
     expect(session.state.game.nodes[2]?.level).toBe(1)
     expect(session.state.time).toBeCloseTo(1)
   })
@@ -430,10 +535,9 @@ describe('energy grid session', () => {
 
   it('opens no choice after the end', () => {
     const session = createSession({ level: CHOICE_LEVEL })
-    session.tap(0)
-    session.tap(1)
+    drag(session, 0, 1)
     session.advance(8)
-    session.tap(2)
+    tap(session, 2)
     session.upgrade()
 
     expect(session.state.game.winner).toBe(YOU)
@@ -441,7 +545,7 @@ describe('energy grid session', () => {
   })
 
   it('starts over with a new game', () => {
-    const session = tapped(YOUR_MAIN, LEFT, YOUR_MAIN)
+    const session = dragged(LEFT)
     session.advance(3)
     session.start()
 
@@ -489,8 +593,7 @@ describe('energy grid session', () => {
     const short = createSession({ level })
     const long = createSession({ level })
     for (const session of [short, long]) {
-      session.tap(0)
-      session.tap(1)
+      drag(session, 0, 1)
     }
 
     const meetings = []
@@ -509,7 +612,7 @@ describe('energy grid session', () => {
     session.pause()
     const nodes = structuredClone(session.state.game.nodes)
     session.advance(10)
-    session.tap(YOUR_MAIN)
+    tap(session, YOUR_MAIN)
 
     expect(session.state.selected).toBeUndefined()
     expect(session.state.time).toBe(0)
@@ -569,9 +672,11 @@ describe('energy grid session', () => {
     const onChange = vi.fn()
     const session = createSession({ onChange })
     session.start()
-    session.tap(YOUR_MAIN)
+    session.press(YOUR_MAIN)
+    session.dragTo(LEFT)
+    session.release()
     session.advance(1)
 
-    expect(onChange).toHaveBeenCalledTimes(3)
+    expect(onChange).toHaveBeenCalledTimes(5)
   })
 })

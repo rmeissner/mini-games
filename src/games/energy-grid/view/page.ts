@@ -9,7 +9,7 @@ import { createSession, type Session, type SessionState, selectedNode } from '..
 import { drawBoard } from './board'
 import { createEffects } from './effects'
 import { createGlow } from './glow'
-import { listenForTaps } from './input'
+import { listenForDrags } from './input'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { createTypeChoice } from './type-choice'
@@ -32,6 +32,7 @@ export function setupEnergyGrid(): Page[] {
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const session = createSession({ onChange: render })
+  const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const glow = createGlow()
@@ -42,7 +43,7 @@ export function setupEnergyGrid(): Page[] {
 
   function render(): void {
     effects.follow(session.state)
-    if (colors) drawBoard(canvas, colors, session.state, effects.state, glow)
+    if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
     renderDischarge(discharge, session.state)
@@ -77,7 +78,6 @@ export function setupEnergyGrid(): Page[] {
     }
   }
 
-  listenForTaps(canvas, () => session.state.game.nodes, session.tap)
   button.addEventListener('click', () => pressButton(session))
   discharge.addEventListener('click', session.toggleDischarge)
   upgrade.addEventListener('click', session.upgrade)
