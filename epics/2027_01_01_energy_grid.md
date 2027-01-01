@@ -73,7 +73,7 @@ The center is worth more, so there is a reason to fight for it. These are first 
 The game follows the structure of `AGENTS.md`: view → session → model, in one folder, with its colors in its own `theme.css`.
 
 ```
-taps, keys ---> session ---- uses ----> model (level, game, computer)
+taps ---------> session ---- uses ----> model (level, game, computer)
                    ^   |
   time since the   |   | state has changed
   last frame       |   v
@@ -89,11 +89,12 @@ taps, keys ---> session ---- uses ----> model (level, game, computer)
 - **The board is drawn on a canvas**, with the 2D functions of the browser. There can be up to 90 balls at once in Level 1, each moving in every frame, and glow, sparks, shields and cannons would add more. Moving that many page elements would be slow on weaker phones.
   - `view/board.ts` only reads the state and draws it. The rules know nothing about how they are drawn, so it can be replaced by a graphics engine without touching them.
   - The colors come from `theme.css`, and are read once when the level opens.
-- **The nodes are real buttons**, invisible and placed on top of the canvas. A canvas is only a picture to the browser. With buttons, tapping, keyboard, focus and screen readers work without own code, and tests can press them.
+- **Taps are detected on the canvas**, for touch and mouse. `view/input.ts` turns the position of a pointer into the node below it, with some room around it, so that a finger hits it easily. It then calls the session. The same can later find a ball, or the nodes that a finger is dragged across. The buttons around the board, e.g. "Pause", are normal buttons.
 - **The game is not saved.** A level takes a few minutes. Leaving the page ends it.
 
 ### Alternatives Considered
 
+- **Invisible buttons on top of the canvas** for the nodes: would also work with a keyboard and a screen reader, which this game does not support for now. They cannot be used for dragging and for moving balls.
 - **SVG or other page elements** for the balls: easier to style and test, but the browser has to lay out each ball in every frame.
 - **A graphics engine**, e.g. PixiJS: draws thousands of objects with effects on the graphics chip. But it would be by far the largest part of the app, which has to load and work offline, and circles and lines do not need it. It is worth another look if there are many effects or several hundred objects.
 - **A game engine**, e.g. Phaser: also brings its own game loop, input and scenes, which overlap with the session and the router.
@@ -111,8 +112,6 @@ taps, keys ---> session ---- uses ----> model (level, game, computer)
 5. Tap "Discharge" and then a connected node to send everything the selected node has collected as one ball.
 6. Pause stops the time and covers the board. This also happens when the app goes to the background.
 7. At the end a dialog shows "You won" or "You lost" and the time, with "Play again" and "Back".
-
-With a keyboard, nodes are reached with Tab and chosen with Enter or Space.
 
 ### Page Layout
 
@@ -146,7 +145,7 @@ With a keyboard, nodes are reached with Tab and chosen with Enter or Space.
   - `model/game.ts`: the state of a game with its nodes and balls (`createGame`, `setFlow`, `discharge`, `advance`)
   - `model/computer.ts`: the moves of the computer player
   - `session.ts`: selected node, pause, result, and the actions of the player
-  - `view/page.ts`, `view/nodes.ts` (the buttons), `view/board.ts` (the canvas), `view/result.ts`, `view/energy-grid.css`
+  - `view/page.ts`, `view/input.ts` (finds what was tapped), `view/board.ts` (the canvas), `view/result.ts`, `view/energy-grid.css`
   - `theme.css`: colors of the two players, neutral nodes and paths
   - `index.ts`: offers `setupEnergyGrid`, used by `src/main.ts`
 - **Computer player:** once every 2 seconds, it decides for each of its nodes:
@@ -156,7 +155,6 @@ With a keyboard, nodes are reached with Tab and chosen with Enter or Space.
 
   It always chooses the same in the same situation, so it can be tested.
 - **Not by color alone:** main nodes have their own shape, and nodes of the computer a different outline, so that the players can be told apart without seeing the colors.
-- **Screen readers:** each node says its owner, its energy and where it sends to. The changing numbers are not announced by themselves.
 - **Less motion:** if the phone is set to reduce motion, there are no effects. The balls still move, as they are the game itself. An arrow on the path also shows the direction.
 - **No new dependencies.** No new file types, so everything is available offline.
 
@@ -194,8 +192,8 @@ Covers the choice of paths for the opponent.
 
 Covers opening the level, seeing the nodes charge and the balls move, and sending energy. The opponent does nothing yet, so the level can be played and won, but the board then only stops.
 
-- **Files:** `index.html`, `src/main.ts`, `index.ts`, `session.ts`, `view/page.ts`, `view/nodes.ts`, `view/board.ts`, `view/energy-grid.css`, `theme.css`, and tests of the session and the page
-- **Tests:** selecting, sending, changing and stopping, nodes of others cannot be used, leaving the page stops the time. The canvas itself is checked in the browser, with screenshots in the PR.
+- **Files:** `index.html`, `src/main.ts`, `index.ts`, `session.ts`, `view/page.ts`, `view/input.ts`, `view/board.ts`, `view/energy-grid.css`, `theme.css`, and tests of the session and the page
+- **Tests:** selecting, sending, changing and stopping, nodes of others cannot be used, taps next to a node and between two nodes, leaving the page stops the time. The canvas itself is checked in the browser, with screenshots in the PR.
 - **Depends on:** 2. **Can run in parallel with** 3.
 
 ### Phase 5: Full Game
@@ -246,4 +244,9 @@ Assumptions, please object if one is wrong:
 - There is no draw. A level in which nobody gets ahead goes on until you leave it.
 - The HTML of the pages stays in `index.html`, as for Sudoku.
 
-Not part of this epic: shields, cannons, balls of different speeds, a computer that discharges, more levels, more than two players, difficulty, best times, saving a running game, sound, and choosing a path by dragging.
+Planned for the next epic, and only prepared by the structure of this one:
+
+- Tapping a single ball.
+- Choosing a path by dragging from node to node, also across own nodes. To be decided then: whether each node on the way gets a new direction, or only the energy of the first one takes this route.
+
+Not part of this epic: keyboard and screen reader support on the board, shields, cannons, balls of different speeds, a computer that discharges, more levels, more than two players, difficulty, best times, saving a running game, and sound.
