@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
+import { find } from '../../../dom'
 import type { Page } from '../../../router'
+import { LEVEL_1 } from '../model/level'
+import { layoutBoard } from './layout'
 import { setupEnergyGrid } from './page'
 
 const SIZE = { left: 10, top: 60, width: 300, height: 500 }
@@ -47,6 +50,19 @@ function visit(hash: string): void {
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 
+function tap(node: number, init: PointerEventInit = {}): void {
+  const center = layoutBoard(LEVEL_1.nodes, SIZE.width, SIZE.height).centers[node]
+  if (!center) throw new Error(`Missing node: ${node}`)
+  const event = new PointerEvent('pointerdown', {
+    isPrimary: true,
+    button: 0,
+    clientX: SIZE.left + center.x,
+    clientY: SIZE.top + center.y,
+    ...init,
+  })
+  find(document, 'canvas').dispatchEvent(event)
+}
+
 describe('energy grid view', () => {
   let pages: Page[] = []
 
@@ -85,6 +101,25 @@ describe('energy grid view', () => {
 
   it('shows the energy of all nodes at the start', () => {
     expect(numbers).toEqual(['15', '0', '0', '0', '0', '0', '0', '0', '15'])
+  })
+
+  it('sends energy when your node and then a neighbour are tapped', () => {
+    tap(8)
+    tap(6)
+    wait(8)
+
+    expect(Number(numbers[6])).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['another mouse button', { button: 2 }],
+    ['a second finger', { isPrimary: false }],
+  ])('ignores %s', (_, init) => {
+    tap(8, init)
+    tap(6, init)
+    wait(8)
+
+    expect(numbers[6]).toBe('0')
   })
 
   it('stops the time when the level is left', () => {

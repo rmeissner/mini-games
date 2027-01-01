@@ -6,6 +6,7 @@ import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { createSession } from '../session'
 import { drawBoard } from './board'
+import { listenForTaps } from './input'
 import { type Colors, readColors } from './pen'
 
 /** The addresses of the pages. */
@@ -42,6 +43,7 @@ export function setupEnergyGrid(): Page[] {
     }
   }
 
+  listenForTaps(canvas, () => session.state.game.nodes, session.tap)
   // Also when the page gets its size, e.g. after it was shown or the phone was turned.
   new ResizeObserver(render).observe(canvas)
   window.addEventListener('hashchange', followAddress)
