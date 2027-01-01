@@ -8,7 +8,15 @@ import { createEffects, type Effects } from './effects'
  * Your node 0 can send to node 1 of the computer, which is easy to take. The computer has its main
  * node 2 elsewhere, so the game goes on.
  */
-const type = { capacity: 10, production: 0, sending: 2, kept: 0.5 }
+const type = {
+  capacity: 10,
+  production: 0,
+  sending: 2,
+  kept: 0.5,
+  maxLevel: 5,
+  boost: 0.2,
+  armor: 0.1,
+}
 const node = { column: 0, row: 0, main: true, type }
 const LEVEL: Level = {
   nodes: [

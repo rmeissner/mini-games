@@ -14,6 +14,8 @@ interface NodeState {
   owner: Player | null
   energy: number
   charger: Player | null
+  /** Neutral nodes are always at level 1. */
+  level: number
   flow: number | null
   /** The steps until it can send the next ball. */
   wait: number
@@ -34,15 +36,26 @@ export class EnergyNode implements LevelNode {
     this.row = start.row
     this.main = start.main
     this.type = start.type
-    this.state = { owner: start.owner, energy: start.energy, charger: null, flow: null, wait: 0 }
+    this.state = {
+      owner: start.owner,
+      energy: start.energy,
+      charger: null,
+      level: 1,
+      flow: null,
+      wait: 0,
+    }
+  }
+
+  get level(): number {
+    return this.state.level
   }
 
   get capacity(): number {
-    return this.type.capacity
+    return this.type.capacity * this.level
   }
 
   get production(): number {
-    return this.type.production
+    return this.type.production * this.output
   }
 
   get owner(): Player | null {
@@ -68,9 +81,24 @@ export class EnergyNode implements LevelNode {
     return this.energy > this.ballEnergy - ROUNDING
   }
 
+  /** Whether it can be upgraded, which needs an owned node that is full. */
+  get canUpgrade(): boolean {
+    return this.owner !== null && this.energy === this.capacity && this.level < this.type.maxLevel
+  }
+
   /** The energy of an ordinary ball: what it can send in the time between two balls. */
   private get ballEnergy(): number {
-    return this.type.sending * SEND_STEPS * STEP
+    return this.type.sending * this.output * SEND_STEPS * STEP
+  }
+
+  /** How much more it produces and sends than at level 1, as a factor. */
+  private get output(): number {
+    return 1 + this.type.boost * (this.level - 1)
+  }
+
+  /** The share of the energy of an attack that the node loses. The rest is held off. */
+  private get damage(): number {
+    return (1 - this.type.armor) ** (this.level - 1)
   }
 
   /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */
@@ -110,11 +138,19 @@ export class EnergyNode implements LevelNode {
     return ball
   }
 
+  /** Uses up all energy to raise the level, if it can be upgraded. The flow stays. */
+  upgrade(): void {
+    if (!this.canUpgrade) return
+    this.state.energy = 0
+    this.state.level += 1
+  }
+
   /**
    * Energy of a player arrives at the node. It adds to energy of the same player, and cancels out
-   * energy of others first. An owned node becomes neutral only if more arrives than it holds, and
-   * then stops sending. A neutral node that gets full belongs to the player who filled it, but
-   * keeps only a share of its energy, so that it cannot capture the next one right away.
+   * energy of others first, where an upgraded node loses less than arrives. An owned node becomes
+   * neutral only if the attack is more than it can take, and then stops sending and is back at
+   * level 1. A neutral node that gets full belongs to the player who filled it, but keeps only a
+   * share of its energy, so that it cannot capture the next one right away.
    */
   receive(player: Player, amount: number): void {
     const { state } = this
@@ -126,6 +162,7 @@ export class EnergyNode implements LevelNode {
     if (rest === 0) return
     state.owner = null
     state.flow = null
+    state.level = 1
     state.charger = player
     this.fill(rest)
     if (state.energy === this.capacity) {
@@ -151,13 +188,14 @@ export class EnergyNode implements LevelNode {
 
   /** Uses up stored energy against arriving energy, and returns what is left of the arriving one. */
   private cancel(amount: number): number {
-    const { state } = this
-    const rest = amount - state.energy
+    const { state, damage } = this
+    // The stored energy holds off more than its own amount if the node has armor.
+    const rest = amount - state.energy / damage
     if (rest > ROUNDING) {
       state.energy = 0
       return rest
     }
-    state.energy = rest < -ROUNDING ? -rest : 0
+    state.energy = rest < -ROUNDING ? -rest * damage : 0
     if (state.energy === 0) state.charger = null
     return 0
   }
@@ -166,5 +204,5 @@ export class EnergyNode implements LevelNode {
 /** A node for those who only read it. Only the game changes its nodes. */
 export type ReadonlyNode = Omit<
   EnergyNode,
-  'produce' | 'sendTo' | 'nextBall' | 'discharge' | 'receive'
+  'produce' | 'sendTo' | 'nextBall' | 'discharge' | 'upgrade' | 'receive'
 >
