@@ -7,7 +7,7 @@ export const YOU: Player = 0
 export const COMPUTER: Player = 1
 
 /** What a node is, e.g. to show its sign and name. Nodes without a choice stay basic. */
-export type NodeKind = 'basic' | 'defense' | 'cannon' | 'shield'
+export type NodeKind = 'basic' | 'defense' | 'cannon' | 'shield' | 'link'
 
 /** What can differ between kinds of nodes. */
 export interface NodeType {
@@ -71,6 +71,7 @@ export function choicesOf(base: NodeType): readonly NodeType[] {
     { ...chosen, kind: 'defense' },
     { ...chosen, kind: 'cannon', armor: 0, dischargeSpeed: 3 },
     { ...chosen, kind: 'shield', armor: 0, production: 0, shield: true },
+    { ...chosen, kind: 'link', armor: 0, link: true },
   ]
 }
 

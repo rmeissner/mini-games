@@ -4,7 +4,7 @@
 import type { SessionState } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import { drawBadge, drawMainGlow, drawNode, drawPulse, drawSelection } from './draw-node'
-import { drawArrow, drawPaths } from './draw-path'
+import { drawArrow, drawLinks, drawPaths } from './draw-path'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard } from './layout'
@@ -29,12 +29,13 @@ export function drawBoard(
     return
   }
 
-  const { game, selected, discharging } = state
+  const { game, selected, mode } = state
   const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
-  drawPaths(pen, selected)
+  drawPaths(pen, selected, mode)
   game.nodes.forEach((node, index) => {
     if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
   })
+  drawLinks(pen)
   // Below the nodes, so that no ball covers a number.
   // The stronger ones on top, so that no small ball covers the number of a big one.
   for (const ball of game.balls.toSorted((a, b) => a.energy - b.energy)) drawBall(pen, ball)
@@ -45,7 +46,7 @@ export function drawBoard(
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
-  if (selected !== undefined) drawSelection(pen, selected, discharging)
+  if (selected !== undefined) drawSelection(pen, selected, mode)
   // Above the rings of the selection, as these would cross out the signs.
   game.nodes.forEach((node, index) => {
     drawBadge(pen, node, centerOf(pen, index))

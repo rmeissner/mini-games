@@ -54,6 +54,17 @@ export class Game {
   }
 
   /**
+   * Whether a node can be linked to another one: its type links, and the other one has the same
+   * owner, is next to it, and does not link itself, so that there are no chains or circles.
+   */
+  canLink(from: number, to: number): boolean {
+    const node = this.grid[from]
+    const target = this.grid[to]
+    if (!node?.type.link || !target || target.type.link) return false
+    return target.owner === node.owner && this.hasPath(from, to)
+  }
+
+  /**
    * Lets a node of the player send along the path to another node, or stop with null. A move that
    * is not allowed is ignored.
    */
@@ -79,7 +90,7 @@ export class Game {
    */
   setLink(player: Player, from: number, to: number | null): void {
     const node = this.usableNode(player, from)
-    if (node && (to === null || this.canLink(node, to))) node.linkTo(to)
+    if (node && (to === null || this.canLink(from, to))) node.linkTo(to)
   }
 
   /**
@@ -109,13 +120,6 @@ export class Game {
     return this.winner === null && node?.owner === player ? node : undefined
   }
 
-  /** A node that links cannot be linked itself, so that there are no chains or circles. */
-  private canLink(from: EnergyNode, to: number): boolean {
-    const target = this.grid[to]
-    if (!from.type.link || !target || target.type.link) return false
-    return target.owner === from.owner && this.hasPath(from.index, to)
-  }
-
   private step(): readonly Meeting[] {
     this.applyLinks()
     for (const node of this.grid) node.produce(STEP)
@@ -137,7 +141,7 @@ export class Game {
       const { linkedTo } = node
       if (linkedTo === null) continue
       // The other node may be lost, or link itself by now.
-      if (this.canLink(node, linkedTo))
+      if (this.canLink(node.index, linkedTo))
         strengths[linkedTo] = (strengths[linkedTo] ?? 1) + node.level - 1
       else node.linkTo(null)
     }

@@ -10,12 +10,15 @@ import { ROUNDING } from './model/rounding'
 /** The computer moves each time this many seconds of game time have passed. */
 const COMPUTER_EVERY = 2
 
+/** What the next tap on another node does with the selected one. */
+export type Mode = 'send' | 'discharge' | 'link'
+
 export interface SessionState {
   readonly game: ReadonlyGame
   /** One of your nodes, while you choose where it sends to. */
   readonly selected?: number
-  /** Whether the next tap on a connected node discharges the selected one. */
-  readonly discharging: boolean
+  /** 'send' unless a button has turned on something else for the next tap. */
+  readonly mode: Mode
   /** One of your nodes, while you choose what it becomes. No time passes meanwhile. */
   readonly choosing?: number
   /** The seconds that the game has run, without pauses. */
@@ -35,6 +38,8 @@ export interface Session {
   tap(node: number | null): void
   /** Turns discharging on, if the selected node has enough energy, or off again. */
   toggleDischarge(): void
+  /** Turns linking on, if the type of the selected node can link, or off again. */
+  toggleLink(): void
   /**
    * Upgrades the selected node, if it can be. If its type has choices, this only opens the choice.
    * Both end the selection.
@@ -62,7 +67,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   let game = new Game(level)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
-    discharging: false,
+    mode: 'send',
     time: 0,
     paused: false,
     resultOpen: false,
@@ -88,16 +93,22 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     if (state.paused || state.choosing !== undefined) return
     const { selected } = state
     if (node === null || node === selected) endSelection()
-    else if (selected !== undefined && game.hasPath(selected, node)) sendEnergy(selected, node)
+    else if (selected !== undefined && canUse(state, selected, node)) useOn(selected, node)
     else select(node)
     onChange?.()
   }
 
-  /** Discharges or changes the flow, as chosen with the button. This ends the selection. */
-  function sendEnergy(from: number, to: number): void {
-    if (state.discharging) game.discharge(YOU, from, to)
+  /** Links, discharges or changes the flow. This ends the selection. */
+  function useOn(from: number, to: number): void {
+    if (state.mode === 'link') toggleLinkTo(from, to)
+    else if (state.mode === 'discharge') game.discharge(YOU, from, to)
     else toggleFlow(from, to)
     endSelection()
+  }
+
+  /** Links to the other node, or ends the link if it is linked to it. */
+  function toggleLinkTo(from: number, to: number): void {
+    game.setLink(YOU, from, game.nodes[from]?.linkedTo === to ? null : to)
   }
 
   /** Sends to the other node, or stops if it already does. */
@@ -112,12 +123,18 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function endSelection(): void {
     state.selected = undefined
-    state.discharging = false
+    state.mode = 'send'
   }
 
   function toggleDischarge(): void {
-    if (state.discharging) state.discharging = false
-    else if (selectedNode(state)?.canDischarge) state.discharging = true
+    if (state.mode === 'discharge') state.mode = 'send'
+    else if (selectedNode(state)?.canDischarge) state.mode = 'discharge'
+    onChange?.()
+  }
+
+  function toggleLink(): void {
+    if (state.mode === 'link') state.mode = 'send'
+    else if (selectedNode(state)?.type.link) state.mode = 'link'
     onChange?.()
   }
 
@@ -201,6 +218,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     start,
     tap,
     toggleDischarge,
+    toggleLink,
     upgrade,
     choose,
     cancelChoice,
@@ -209,6 +227,15 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     resume,
     closeResult,
   }
+}
+
+/** Whether a tap on the other node does something with the selected one, in the current mode. */
+export function canUse(
+  { game, mode }: Pick<SessionState, 'game' | 'mode'>,
+  selected: number,
+  other: number,
+): boolean {
+  return mode === 'link' ? game.canLink(selected, other) : game.hasPath(selected, other)
 }
 
 /** The node that is selected, if any. */

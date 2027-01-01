@@ -29,6 +29,7 @@ export function setupEnergyGrid(): Page[] {
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const discharge = find<HTMLButtonElement>(page, '[data-discharge]')
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
+  const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const session = createSession({ onChange: render })
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
@@ -46,6 +47,7 @@ export function setupEnergyGrid(): Page[] {
     setText(button, labelOf(session.state))
     renderDischarge(discharge, session.state)
     renderUpgrade(upgrade, session.state)
+    renderLink(link, session.state)
     renderResult(dialog, session.state)
     renderTypeChoice(session.state)
   }
@@ -79,6 +81,7 @@ export function setupEnergyGrid(): Page[] {
   button.addEventListener('click', () => pressButton(session))
   discharge.addEventListener('click', session.toggleDischarge)
   upgrade.addEventListener('click', session.upgrade)
+  link.addEventListener('click', session.toggleLink)
   find(dialog, '[data-play-again]').addEventListener('click', session.start)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)
@@ -99,7 +102,7 @@ export function setupEnergyGrid(): Page[] {
 
 /** Shows whether discharging is on, and whether the button can be used. */
 function renderDischarge(button: HTMLButtonElement, state: SessionState): void {
-  const { discharging } = state
+  const discharging = state.mode === 'discharge'
   // While on, it can always be turned off, also if the node has sent its energy meanwhile.
   button.disabled = !discharging && !selectedNode(state)?.canDischarge
   button.setAttribute('aria-pressed', String(discharging))
@@ -107,6 +110,12 @@ function renderDischarge(button: HTMLButtonElement, state: SessionState): void {
 
 function renderUpgrade(button: HTMLButtonElement, state: SessionState): void {
   button.disabled = !selectedNode(state)?.canUpgrade
+}
+
+/** Shown only for a node that can link, and whether linking is on. */
+function renderLink(button: HTMLButtonElement, state: SessionState): void {
+  button.hidden = !selectedNode(state)?.type.link
+  button.setAttribute('aria-pressed', String(state.mode === 'link'))
 }
 
 /** What the pause button does now. */

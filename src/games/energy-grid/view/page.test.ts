@@ -203,7 +203,7 @@ describe('energy grid view', () => {
 
     expect(typeChoice().open).toBe(true)
     const offered = [...typeChoice().querySelectorAll('[data-type] span')]
-    expect(offered.map((name) => name.textContent)).toEqual(['Defense', 'Cannon', 'Shield'])
+    expect(offered.map((name) => name.textContent)).toEqual(['Defense', 'Cannon', 'Shield', 'Link'])
     expect(textOf('[role="timer"]')).toBe(time)
   })
 
@@ -239,6 +239,32 @@ describe('energy grid view', () => {
     visit('#energy-grid')
 
     expect(typeChoice().open).toBe(false)
+  })
+
+  it('shows Link for a link tower only, which links and ends the link', () => {
+    const link = find<HTMLButtonElement>(document, '[data-link]')
+    openTypeChoice()
+    find(typeChoice(), '[data-type="link"]').click()
+    tap(8)
+    expect(link.hidden).toBe(true)
+    // Stops your main node from sending, so that it fills up.
+    tap(6)
+
+    tap(6)
+    expect(link.hidden).toBe(false)
+    link.click()
+    expect(link.getAttribute('aria-pressed')).toBe('true')
+    tap(8)
+    expect(link.hidden).toBe(true)
+    wait(10)
+    // More than your main node holds without a link. Yours is the last node.
+    expect(Number(numbers.at(-1))).toBeGreaterThan(30)
+
+    tap(6)
+    link.click()
+    tap(8)
+    wait(0.1)
+    expect(numbers.at(-1)).toBe('30')
   })
 
   it('shows the time that the game has run', () => {
