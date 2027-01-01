@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Game } from './model/game'
-import { COMPUTER, choicesOf, type Level, type NodeType, YOU } from './model/level'
+import { COMPUTER, choicesOf, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
 import { createSession, type Session } from './session'
 
 // Nodes of Level 1.
@@ -44,6 +44,55 @@ const EMPTYING_LEVEL: Level = {
     { column: 0, row: 2, main: true, type: IDLE, owner: COMPUTER, energy: 5 },
   ],
   paths: [[0, 1]],
+}
+
+/** Level 1, in which you also own the nodes 1, 3, 4, 6 and 7. */
+const NETWORK_LEVEL: Level = {
+  ...LEVEL_1,
+  nodes: LEVEL_1.nodes.map((node, index) =>
+    [1, 3, 4, LEFT, RIGHT].includes(index) ? { ...node, owner: YOU } : node,
+  ),
+}
+
+/** A drag from your main node over these nodes and empty places, without lifting the finger. */
+function draggedOver(way: readonly (number | null)[], session: Session = network()): Session {
+  session.press(YOUR_MAIN)
+  for (const node of way) session.dragTo(node)
+  return session
+}
+
+function network(): Session {
+  return createSession({ level: NETWORK_LEVEL })
+}
+
+/**
+ * A drag from your node 0 over your nodes 1, 2 and 3, during which the computer takes the node 2.
+ */
+function cutOff(): Session {
+  const own = { column: 0, row: 0, main: false, type: IDLE, owner: YOU, energy: 5 }
+  const level: Level = {
+    nodes: [
+      { ...own, main: true },
+      own,
+      { ...own, energy: 0.5 },
+      own,
+      { ...own, main: true, owner: COMPUTER },
+    ],
+    paths: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [4, 2],
+    ],
+  }
+  const session = createSession({ level })
+  session.press(0)
+  for (const node of [1, 2, 3]) session.dragTo(node)
+  const game = session.state.game as Game
+  game.setRoute(COMPUTER, 4, [2])
+  // The game is slower during the drag, so this is 6 seconds for it.
+  session.advance(24)
+  return session
 }
 
 /** The finger goes down on a node or an empty place, and up again. */
@@ -168,9 +217,9 @@ describe('energy grid session', () => {
 
   it.each([
     ['a neighbour', LEFT, [LEFT], 'send'],
-    ['an empty place', null, [], 'store'],
+    ['an empty place', null, [LEFT], 'store'],
     ['the node itself', YOUR_MAIN, [], 'none'],
-    ['a node that is not connected', FAR, [], 'none'],
+    ['a node that is not connected', FAR, [LEFT], 'none'],
   ])('shows what letting go does over %s', (_, node, route, action) => {
     const session = createSession()
     session.press(YOUR_MAIN)
@@ -699,6 +748,68 @@ describe('energy grid session', () => {
     // The computer waits 2 seconds again.
     session.advance(1.9)
     expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
+  })
+
+  it.each([
+    ['goes on over your nodes', [6, 3, 1], [6, 3, 1], 'send'],
+    ['shortens the route with a drag back onto it', [6, 3, 1, 6], [6], 'send'],
+    ['branches off in the middle of the route', [6, 3, 4], [6, 4], 'send'],
+    ['empties the route with a drag back to the start', [6, 3, YOUR_MAIN], [], 'none'],
+    ['cannot go on behind a neutral node', [6, 4, 2, 5], [6, 4, 2], 'none'],
+    ['cannot go on behind a node of the computer', [6, 3, 1, 0, 2], [6, 3, 1, 0], 'none'],
+    ['keeps the route over a node that it cannot reach', [6, 5], [6], 'none'],
+    ['goes on after a node that it cannot reach', [6, 5, 3], [6, 3], 'send'],
+    ['goes on after empty space', [6, null, 3], [6, 3], 'send'],
+  ])('%s', (_, way, route, action) => {
+    expect(draggedOver(way).state.drag).toMatchObject({ route, action })
+  })
+
+  it('sends along the route that the drag has reached', () => {
+    const session = draggedOver([6, 3, 1])
+    session.release()
+
+    expect(session.state.game.nodes[YOUR_MAIN]?.route).toEqual([6, 3, 1])
+  })
+
+  it('stores with a drag into empty space, also after a route', () => {
+    const session = draggedOver([6, 3])
+    session.release()
+    draggedOver([6, 3, null], session)
+    expect(session.state.drag).toMatchObject({ route: [6, 3], action: 'store' })
+    session.release()
+
+    expect(session.state.game.nodes[YOUR_MAIN]?.route).toEqual([])
+  })
+
+  it('discharges along a route', () => {
+    const session = hold(network())
+    for (const node of [6, null, 3]) session.dragTo(node)
+    expect(session.state.drag).toMatchObject({ action: 'discharge', route: [6, 3] })
+    session.release()
+    // The ball is on its second path.
+    session.advance(6)
+
+    expect(session.state.game.balls).toContainEqual(expect.objectContaining({ from: 6, to: 3 }))
+    expect(session.state.game.nodes[YOUR_MAIN]?.route).toEqual([])
+  })
+
+  it('discharges nothing into empty space after a route', () => {
+    const session = hold(network())
+    for (const node of [6, 3, null]) session.dragTo(node)
+    expect(session.state.drag).toMatchObject({ route: [6, 3], action: 'none' })
+    session.release()
+
+    expect(session.state.game.balls).toEqual([])
+  })
+
+  it('cuts the route after a node that is lost during the drag', () => {
+    const session = cutOff()
+
+    expect(session.state.game.nodes[2]?.owner).toBeNull()
+    expect(session.state.drag).toMatchObject({ route: [1, 2], action: 'none' })
+    // Still ends there, so it can send to it.
+    session.dragTo(2)
+    expect(session.state.drag?.action).toBe('send')
   })
 
   it('reports every change', () => {

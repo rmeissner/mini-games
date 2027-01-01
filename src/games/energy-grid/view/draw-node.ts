@@ -2,10 +2,9 @@
 
 import { COMPUTER, YOU } from '../model/level'
 import type { ReadonlyNode } from '../model/node'
-import { canUse, type Mode } from '../session'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
-import { centerOf, colorsOf, type Pen, radiusAt } from './pen'
+import { centerOf, colorsOf, FAINT_ROUTE, type Marks, type Pen, radiusAt } from './pen'
 import { SIGNS } from './signs'
 
 /** The share of the hold during which no ring is drawn yet. */
@@ -232,23 +231,37 @@ function setDashes({ context, unit }: Pen, length: number): void {
 }
 
 /**
- * A strong ring around the selected node, and a thin one around those that it can send to. The
- * target of a drag gets a strong ring too. Once the drag is charged, the targets get a strong
- * broken ring: all that can be reached, or only the one that it is on. While linking, only those
- * that it can be linked to get a ring.
+ * A faint ring around the last node of a route, which shows where it ends. The target of a drag has
+ * a strong ring instead.
  */
-export function drawSelection(
-  pen: Pen,
-  selected: number,
-  mode: Mode,
-  target: number | undefined,
-  charged: boolean,
-): void {
+export function drawRouteEnd(pen: Pen, { stops, target }: Marks): void {
+  const end = stops.length > 1 ? stops.at(-1) : undefined
+  const node = end === undefined ? undefined : pen.game.nodes[end]
+  if (!node || target !== undefined) return
+  const { context, colors, unit } = pen
+  context.save()
+  context.globalAlpha = FAINT_ROUTE.alpha
+  context.strokeStyle = colors.selection
+  context.lineWidth = unit * FAINT_ROUTE.width
+  traceShape(pen, node.main, centerOf(pen, node.index), radiusOf(node, unit) + unit * 0.09)
+  context.stroke()
+  context.restore()
+}
+
+/**
+ * A strong ring around the selected node, and a thin one around those that can come next. The
+ * target of a drag gets a strong ring too. Once the drag is charged, the target gets a strong broken
+ * ring, and before the drag has a route, all that can be reached do.
+ */
+export function drawSelection(pen: Pen, { stops, choices, target, charged }: Marks): void {
   const { context, colors, game, unit } = pen
+  const [selected] = stops
   context.strokeStyle = colors.selection
   game.nodes.forEach((node, index) => {
-    if (index !== selected && !canUse({ game, mode }, selected, index)) return
-    const broken = charged && index !== selected && (target === undefined || index === target)
+    const isChoice = choices.includes(index)
+    if (index !== selected && index !== target && !isChoice) return
+    const offered = target === undefined && stops.length === 1 && isChoice
+    const broken = charged && (index === target || offered)
     const strong = index === selected || index === target || broken
     const radius = radiusOf(node, unit) + unit * 0.09
     context.lineWidth = unit * (strong ? 0.07 : 0.025)

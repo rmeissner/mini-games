@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LEVEL_1, type Level, YOU } from '../model/level'
 import { createSession, type Session } from '../session'
 import { createVibration } from './vibration'
 
@@ -8,12 +9,18 @@ const LEFT = 6
 const RIGHT = 7
 const FAR = 1
 
+/** Level 1, in which you also own the node on the left, so that a route can go on from it. */
+const ROUTE_LEVEL: Level = {
+  ...LEVEL_1,
+  nodes: LEVEL_1.nodes.map((node, index) => (index === LEFT ? { ...node, owner: YOU } : node)),
+}
+
 /** A session whose drags are followed, and the calls of the vibration of the device. */
-function followed(): { session: Session; vibrate: ReturnType<typeof vi.fn> } {
+function followed(level?: Level): { session: Session; vibrate: ReturnType<typeof vi.fn> } {
   const vibrate = vi.fn()
   vi.stubGlobal('navigator', { vibrate })
   const follow = createVibration()
-  const session: Session = createSession({ onChange: () => follow(session.state) })
+  const session: Session = createSession({ level, onChange: () => follow(session.state) })
   return { session, vibrate }
 }
 
@@ -37,6 +44,19 @@ describe('energy grid vibration', () => {
     // Neither a short time, too short for the ring, nor the end of the drag adds one.
     session.advance(0.1)
     session.release()
+
+    expect(vibrate).toHaveBeenCalledTimes(times)
+  })
+
+  it.each([
+    ['on along a route', [LEFT, 3], 2],
+    ['back along a route', [LEFT, 3, LEFT], 3],
+    ['into empty space and back to the end of a route', [LEFT, 3, null, 3], 3],
+    ['to a node that is not connected and back', [LEFT, FAR, LEFT], 2],
+  ])('counts the reached nodes of a drag %s', (_, way, times) => {
+    const { session, vibrate } = followed(ROUTE_LEVEL)
+    session.press(YOUR_MAIN)
+    for (const node of way) session.dragTo(node)
 
     expect(vibrate).toHaveBeenCalledTimes(times)
   })
