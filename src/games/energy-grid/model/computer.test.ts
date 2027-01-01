@@ -81,8 +81,113 @@ describe('computer', () => {
     expect(choice(star(mine, node(null, 0, 12), { ...node(YOU, 11), main: true }))).toBe(2)
   })
 
+  it('counts the armor of an upgraded node of others', () => {
+    const game = star(mine, node(YOU, 10), node(null, 0, 20.5))
+    // Level 2, so it takes 10 / 0.9 to empty it, and then 10 to fill it.
+    game.upgrade(YOU, 1)
+    charge(game, 1, YOU, 10)
+
+    expect(choice(game)).toBe(2)
+  })
+
+  it('prefers a free node to one that another player sends to', () => {
+    const nodes = [
+      { ...node(COMPUTER, 5), main: true },
+      node(),
+      node(null, 0, 10.5),
+      { ...node(YOU, 5), main: true },
+    ]
+    // Your node is only next to the first of the two free ones.
+    const paths: Path[] = [
+      [0, 1],
+      [0, 2],
+      [3, 1],
+    ]
+    const game = new Game({ nodes, paths })
+    game.setFlow(YOU, 3, 1)
+    game.advance(0.1)
+
+    expect(choice(game)).toBe(2)
+  })
+
+  it('lets the weakest node take a free node when all others are contested', () => {
+    // Nodes 0 and 1 are both next to your nearly empty node 2, and to a free one.
+    const nodes = [
+      { ...node(COMPUTER, 5), main: true },
+      node(COMPUTER, 5),
+      node(YOU, 1),
+      node(null, 0, 20),
+      node(null, 0, 20),
+    ]
+    const paths: Path[] = [
+      [0, 2],
+      [1, 2],
+      [0, 3],
+      [1, 4],
+    ]
+    const strong = { ...node().type, production: 1 }
+    const game = new Game({ nodes: nodes.map((n, i) => (i ? n : { ...n, type: strong })), paths })
+
+    moveComputer(game, COMPUTER)
+
+    expect(flowsOf(game).slice(0, 2)).toEqual([2, 4])
+  })
+
   it('takes the first of equally good neighbors', () => {
     expect(choice(star(mine, node(), node()))).toBe(1)
+  })
+
+  it.each([
+    ['discharges if that takes the target, and keeps sending there', 12, [1], 1],
+    ['does not discharge with just too little', 11, [], 1],
+  ])('%s', (_, energy, sent, flow) => {
+    const game = star(node(COMPUTER, energy, 20), node())
+
+    expect(choice(game)).toBe(flow)
+    expect(game.balls.map(({ to }) => to)).toEqual(sent)
+  })
+
+  it('only fills half of a node of others with a discharge', () => {
+    // It takes 2 to empty it, and 5 to fill half of it.
+    const game = star(node(COMPUTER, 8.5, 20), node(YOU, 2))
+
+    moveComputer(game, COMPUTER)
+
+    expect(game.balls).toHaveLength(1)
+  })
+
+  it('counts what a node of others produces until the ball arrives', () => {
+    // It takes 2 to empty it and 5 to fill half of it, but 5 seconds later 5 more.
+    const theirs = node(YOU, 2)
+    const producing = { ...theirs, type: { ...theirs.type, production: 1 } }
+    const game = star(node(COMPUTER, 12.5, 20), producing)
+
+    moveComputer(game, COMPUTER)
+
+    expect(game.balls).toEqual([])
+  })
+
+  it.each([
+    ['does not discharge while attacked from another side', 2, 0],
+    ['discharges at a node whose balls come in', 1, 1],
+  ])('%s', (_, attacker, discharged) => {
+    // The main nodes are next to each other, so that the game goes on.
+    const nodes = [
+      { ...node(COMPUTER, 40, 40), main: true },
+      node(YOU, 1),
+      { ...node(YOU, 30, 30), main: true },
+    ]
+    const paths: Path[] = [
+      [0, 1],
+      [0, 2],
+    ]
+    const game = new Game({ nodes, paths })
+    game.setFlow(YOU, attacker, 0)
+    game.advance(0.1)
+
+    moveComputer(game, COMPUTER)
+
+    expect(game.balls.filter(({ player }) => player === COMPUTER)).toHaveLength(discharged)
   })
 
   it.each([

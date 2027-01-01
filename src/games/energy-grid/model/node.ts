@@ -58,6 +58,11 @@ export class EnergyNode implements LevelNode {
     return this.type.production * this.output
   }
 
+  /** The share of the energy of an attack that the node loses. The rest is held off. */
+  get damage(): number {
+    return (1 - this.type.armor) ** (this.level - 1)
+  }
+
   get owner(): Player | null {
     return this.state.owner
   }
@@ -94,11 +99,6 @@ export class EnergyNode implements LevelNode {
   /** How much more it produces and sends than at level 1, as a factor. */
   private get output(): number {
     return 1 + this.type.boost * (this.level - 1)
-  }
-
-  /** The share of the energy of an attack that the node loses. The rest is held off. */
-  private get damage(): number {
-    return (1 - this.type.armor) ** (this.level - 1)
   }
 
   /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */

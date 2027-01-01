@@ -4,7 +4,7 @@ import type { Player } from './level'
 import { ROUNDING } from './rounding'
 
 /** In paths per second. */
-const BALL_SPEED = 1 / 5
+export const BALL_SPEED = 1 / 5
 
 /** What a ball is when it starts. */
 export interface BallStart {
