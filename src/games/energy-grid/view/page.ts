@@ -28,7 +28,6 @@ export function setupEnergyGrid(): Page[] {
   const canvas = find<HTMLCanvasElement>(page, 'canvas')
   const time = find(page, '[role="timer"]')
   const button = find<HTMLButtonElement>(page, '[data-pause]')
-  const discharge = find<HTMLButtonElement>(page, '[data-discharge]')
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
@@ -49,7 +48,6 @@ export function setupEnergyGrid(): Page[] {
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
-    renderDischarge(discharge, session.state)
     renderUpgrade(upgrade, session.state)
     renderLink(link, session.state)
     renderResult(dialog, session.state)
@@ -82,7 +80,6 @@ export function setupEnergyGrid(): Page[] {
   }
 
   button.addEventListener('click', () => pressButton(session))
-  discharge.addEventListener('click', session.toggleDischarge)
   upgrade.addEventListener('click', session.upgrade)
   link.addEventListener('click', session.toggleLink)
   find(dialog, '[data-play-again]').addEventListener('click', session.start)
@@ -101,14 +98,6 @@ export function setupEnergyGrid(): Page[] {
     { hash: LEVELS_HASH, name: 'energy-grid' },
     { hash: LEVEL_HASH, name: 'energy-grid-level' },
   ]
-}
-
-/** Shows whether discharging is on, and whether the button can be used. */
-function renderDischarge(button: HTMLButtonElement, state: SessionState): void {
-  const discharging = state.mode === 'discharge'
-  // While on, it can always be turned off, also if the node has sent its energy meanwhile.
-  button.disabled = !discharging && !selectedNode(state)?.canDischarge
-  button.setAttribute('aria-pressed', String(discharging))
 }
 
 function renderUpgrade(button: HTMLButtonElement, state: SessionState): void {

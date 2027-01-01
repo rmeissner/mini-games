@@ -213,31 +213,38 @@ describe('energy grid view', () => {
     expect(Number(numbers.at(-1))).toBeLessThan(15)
   })
 
-  it('disables Discharge until one of your nodes is selected', () => {
-    const discharge = find<HTMLButtonElement>(document, '[data-discharge]')
-    expect(discharge.disabled).toBe(true)
+  it('has no button to discharge', () => {
+    const buttons = [
+      ...document.querySelectorAll('[data-page="energy-grid-level"] .buttons button'),
+    ]
 
-    tap(8)
-
-    expect(discharge.disabled).toBe(false)
-    expect(discharge.getAttribute('aria-pressed')).toBe('false')
+    expect(buttons.map((each) => each.textContent)).toEqual(['Upgrade', 'Link', 'Pause'])
   })
 
-  it('sends all energy as one ball with Discharge and then a drag to a neighbour', () => {
-    const discharge = find<HTMLButtonElement>(document, '[data-discharge]')
-    tap(8)
-    discharge.click()
-    expect(discharge.getAttribute('aria-pressed')).toBe('true')
-
-    drag(8, 6)
+  it('sends all energy as one ball with a hold and then a drag to a neighbour', () => {
+    pointer('pointerdown', centerOf(8))
+    wait(0.5)
+    pointer('pointermove', centerOf(6))
+    pointer('pointerup', centerOf(6))
     wait(0.1)
 
     // The number of the ball, then those of the nodes, of which yours is the last.
     expect(numbers).toHaveLength(10)
     expect(numbers[0]).toBe('10')
     expect(numbers.at(-1)).toBe('0')
-    expect(discharge.getAttribute('aria-pressed')).toBe('false')
-    expect(discharge.disabled).toBe(true)
+  })
+
+  it('opens no menu while a finger is held, but does for a right click', () => {
+    function menuPrevented(): boolean {
+      const event = new MouseEvent('contextmenu', { cancelable: true })
+      find(document, 'canvas').dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    pointer('pointerdown', centerOf(8))
+    expect(menuPrevented()).toBe(true)
+    pointer('pointerup', centerOf(8))
+    expect(menuPrevented()).toBe(false)
   })
 
   it('enables Upgrade for a selected node with enough energy, and upgrades it', () => {

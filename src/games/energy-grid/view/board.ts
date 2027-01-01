@@ -5,6 +5,7 @@ import type { SessionState } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import {
   drawBadge,
+  drawCharge,
   drawMainGlow,
   drawNode,
   drawPulse,
@@ -56,10 +57,12 @@ export function drawBoard(
     drawNode(pen, node, centerOf(pen, index))
   })
   for (const pulse of effects.pulses) drawPulse(pen, pulse)
+  // Below the arrows, which stay readable on it.
+  if (drag) drawCharge(pen, drag.from, drag.charge)
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
-  if (selected !== undefined) drawSelection(pen, selected, mode, target)
+  if (selected !== undefined) drawSelection(pen, selected, mode, target, drag?.charge === 1)
   // Above the rings of the selection, as these would cross out the signs.
   game.nodes.forEach((node, index) => {
     drawBadge(pen, node, centerOf(pen, index))

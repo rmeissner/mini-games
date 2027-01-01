@@ -18,13 +18,22 @@ export interface Layout {
 /** How much further apart nodes may be in one direction than in the other. */
 const STRETCH = 1.4
 
+/**
+ * The room around the outer nodes on both sides together, in units, so that the ring of a held node
+ * is not cut off. More above and below, where the larger main nodes are.
+ */
+const MARGIN_X = 1.2
+const MARGIN_Y = 1.4
+
 export function layoutBoard(nodes: readonly LevelNode[], width: number, height: number): Layout {
   const columns = Math.max(...nodes.map((node) => node.column))
   const rows = Math.max(...nodes.map((node) => node.row))
-  const unit = Math.min(width / (columns + 1), height / (rows + 1))
+  const roomX = width / (columns + MARGIN_X)
+  const roomY = height / (rows + MARGIN_Y)
+  const unit = Math.min(roomX, roomY)
   // Uses more of a wide or tall screen, so that the balls have a longer way to be seen.
-  const stepX = Math.min(width / (columns + 1), unit * STRETCH)
-  const stepY = Math.min(height / (rows + 1), unit * STRETCH)
+  const stepX = Math.min(roomX, unit * STRETCH)
+  const stepY = Math.min(roomY, unit * STRETCH)
   const centers = nodes.map(({ column, row }) => ({
     x: width / 2 + (column - columns / 2) * stepX,
     y: height / 2 + (row - rows / 2) * stepY,

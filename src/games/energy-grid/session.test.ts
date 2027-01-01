@@ -119,10 +119,10 @@ function linking(): Session {
   return session
 }
 
-/** A session in which your main node is about to be discharged. */
-function discharging(): Session {
-  const session = tapped(YOUR_MAIN)
-  session.toggleDischarge()
+/** Holds the node until its ring is closed, without lifting the finger. */
+function hold(session: Session, node = YOUR_MAIN): Session {
+  session.press(node)
+  session.advance(0.5)
   return session
 }
 
@@ -177,7 +177,7 @@ describe('energy grid session', () => {
     session.dragTo(LEFT)
     session.dragTo(node)
 
-    expect(session.state.drag).toEqual({ from: YOUR_MAIN, route, action })
+    expect(session.state.drag).toEqual({ from: YOUR_MAIN, route, action, charge: 0 })
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
   })
 
@@ -205,26 +205,27 @@ describe('energy grid session', () => {
     expect(session.state.game.nodes[LEFT]?.flow).toBe(YOUR_MAIN)
   })
 
-  it('selects another node of yours, and turns discharging off', () => {
+  it('selects another node of yours, and turns linking off', () => {
     const level: Level = {
       nodes: [YOU, YOU].map((owner) => {
-        return { column: 0, row: 0, main: true, type: PRODUCING, owner, energy: 1 }
+        const type = { ...PRODUCING, link: true }
+        return { column: 0, row: 0, main: true, type, owner, energy: 1 }
       }),
       paths: [],
     }
     const session = createSession({ level })
     tap(session, 0)
-    session.toggleDischarge()
+    session.toggleLink()
     tap(session, 1)
 
     expect(session.state).toMatchObject({ selected: 1, mode: 'send' })
   })
 
   it('keeps the selection with a tap on the selected node', () => {
-    const session = discharging()
-    tap(session, YOUR_MAIN)
+    const session = linking()
+    tap(session, 2)
 
-    expect(session.state).toMatchObject({ selected: YOUR_MAIN, mode: 'discharge' })
+    expect(session.state).toMatchObject({ selected: 2, mode: 'link' })
     expect(session.state.game.balls).toEqual([])
   })
 
@@ -280,14 +281,13 @@ describe('energy grid session', () => {
     }
     const session = createSession({ level })
     session.press(1)
-    session.toggleDischarge()
     // Lets the computer make a move.
     const game = session.state.game as Game
     game.setFlow(COMPUTER, 2, 1)
     // The game is slower during the drag, so this is 6 seconds for it.
     session.advance(24)
 
-    expect(session.state).toMatchObject({ selected: undefined, drag: undefined, mode: 'send' })
+    expect(session.state).toMatchObject({ selected: undefined, drag: undefined })
   })
 
   it('ends a drag when the game ends', () => {
@@ -301,48 +301,68 @@ describe('energy grid session', () => {
     expect(session.state.drag).toBeUndefined()
   })
 
-  it('turns discharging on and off again, and keeps the selection', () => {
-    const session = discharging()
-    expect(session.state.mode).toBe('discharge')
-
-    session.toggleDischarge()
-    expect(session.state.mode).toBe('send')
-    expect(session.state.selected).toBe(YOUR_MAIN)
-  })
-
-  it('cannot turn discharging on while no node is selected', () => {
+  it('closes the ring in half a second of real time', () => {
     const session = createSession()
-    session.toggleDischarge()
+    session.press(YOUR_MAIN)
+    session.advance(0.25)
+    expect(session.state.drag?.charge).toBeCloseTo(0.5)
 
-    expect(session.state.mode).toBe('send')
+    session.advance(0.25)
+    expect(session.state.drag?.charge).toBe(1)
+    session.advance(1)
+    expect(session.state.drag?.charge).toBe(1)
   })
 
-  it('cannot turn discharging on while the selected node has no energy', () => {
+  it('closes no ring while the node has too little energy', () => {
     const session = createSession({ level: EMPTYING_LEVEL })
     drag(session, 0, 1)
     session.advance(5)
-    session.toggleDischarge()
+    hold(session, 0)
 
-    expect(session.state.mode).toBe('send')
+    expect(session.state.drag?.charge).toBe(0)
   })
 
-  it('discharges into a neighbour that is dragged to, only once', () => {
-    const session = discharging()
+  it.each([
+    ['a neighbour', LEFT],
+    ['an empty place', null],
+  ])('opens the ring once the finger leaves for %s, also if it comes back', (_, node) => {
+    const session = createSession()
     session.press(YOUR_MAIN)
+    session.advance(0.25)
+    session.dragTo(node)
+    expect(session.state.drag?.charge).toBe(0)
+
+    session.dragTo(YOUR_MAIN)
+    session.advance(0.5)
+    expect(session.state.drag?.charge).toBe(0)
+  })
+
+  it('closes the ring again in the next drag', () => {
+    const session = createSession()
+    drag(session, YOUR_MAIN, null)
+    hold(session)
+
+    expect(session.state.drag?.charge).toBe(1)
+  })
+
+  it('discharges into a neighbour that is dragged to after a hold, only once', () => {
+    const session = hold(createSession())
     session.dragTo(LEFT)
-    expect(session.state.drag?.action).toBe('discharge')
+    expect(session.state.drag).toMatchObject({ action: 'discharge', route: [LEFT], charge: 1 })
     session.release()
 
-    expect(session.state.game.balls).toMatchObject([{ energy: 10, to: LEFT }])
-    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
-    expect(session.state).toMatchObject({ selected: YOUR_MAIN, mode: 'send' })
+    expect(session.state.game.balls).toMatchObject([{ to: LEFT }])
+    expect(session.state.game.nodes[YOUR_MAIN]).toMatchObject({ energy: 0, flow: null })
+    expect(session.state.selected).toBe(YOUR_MAIN)
+
+    drag(session, YOUR_MAIN, LEFT)
+    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
     const session = createSession({ level: EMPTYING_LEVEL })
     drag(session, 0, 1)
-    session.toggleDischarge()
-    session.press(0)
+    hold(session, 0)
     session.dragTo(1)
     expect(session.state.drag?.action).toBe('discharge')
 
@@ -359,24 +379,22 @@ describe('energy grid session', () => {
     ['into empty space', null],
     ['back onto the node', YOUR_MAIN],
     ['to a node that is not connected', FAR],
-  ])('discharges nothing with a drag %s, and stays on', (_, node) => {
-    const session = dragged(LEFT)
-    session.toggleDischarge()
-    drag(session, YOUR_MAIN, node)
+  ])('discharges nothing with a drag %s after a hold', (_, node) => {
+    const session = hold(dragged(LEFT))
+    const balls = session.state.game.balls.length
+    session.dragTo(LEFT)
+    session.dragTo(node)
+    expect(session.state.drag).toMatchObject({ action: 'none', charge: 1 })
+    session.release()
 
-    expect(session.state.mode).toBe('discharge')
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
-    expect(session.state.game.balls).toEqual([])
+    expect(session.state.game.balls).toHaveLength(balls)
   })
 
-  it('ends discharging with a pause and with a new game', () => {
-    const paused = discharging()
-    paused.pause()
-    const restarted = discharging()
-    restarted.start()
+  it('turns linking off once a hold of the selected node closes its ring', () => {
+    const session = hold(linking(), 2)
 
-    expect(paused.state.mode).toBe('send')
-    expect(restarted.state.mode).toBe('send')
+    expect(session.state).toMatchObject({ mode: 'send', drag: { charge: 1 } })
   })
 
   it('turns linking on and off again, and keeps the selection', () => {
@@ -392,15 +410,6 @@ describe('energy grid session', () => {
     session.toggleLink()
 
     expect(session.state.mode).toBe('send')
-  })
-
-  it('turns linking off when discharging is turned on, and the other way around', () => {
-    const session = linking()
-    session.toggleDischarge()
-    expect(session.state.mode).toBe('discharge')
-
-    session.toggleLink()
-    expect(session.state.mode).toBe('link')
   })
 
   it('links to a node that is pressed next, and ends the link the same way', () => {
