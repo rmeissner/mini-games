@@ -9,7 +9,7 @@ function node(
   changes: Partial<NodeType> = {},
 ): EnergyNode {
   const place = { column: 0, row: 0, main: false }
-  const type = { capacity: 10, production: 0.5, sending: 2, ...changes }
+  const type = { capacity: 10, production: 0.5, sending: 2, kept: 0.5, ...changes }
   return new EnergyNode({ ...place, type, owner, energy }, 3)
 }
 
@@ -88,7 +88,7 @@ describe('node', () => {
 
     neutral.receive(2, 7)
 
-    expect(neutral).toMatchObject({ owner: 2, charger: null, energy: 10 })
+    expect(neutral).toMatchObject({ owner: 2, charger: null, energy: 5 })
   })
 
   it('cancels energy of another player before it is charged', () => {
@@ -140,6 +140,19 @@ describe('node', () => {
 
     owned.receive(1, 20)
 
-    expect(owned).toMatchObject({ owner: 1, charger: null, energy: 10 })
+    expect(owned).toMatchObject({ owner: 1, charger: null, energy: 5 })
+  })
+
+  it.each([
+    ['a neutral node by small balls', null, 0, Array<number>(10).fill(1)],
+    ['a neutral node by one big ball', null, 0, [30]],
+    ['a node of another player by small balls', 0, 3, Array<number>(13).fill(1)],
+    ['a node of another player by one big ball', 0, 3, [30]],
+  ])('keeps the share of its type after the capture of %s', (_, owner, energy, balls) => {
+    const captured = node(owner, energy, { kept: 0.4 })
+
+    for (const ball of balls) captured.receive(1, ball)
+
+    expect(captured).toMatchObject({ owner: 1, charger: null, energy: 4 })
   })
 })

@@ -202,7 +202,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 0:57')
+    expect(textOf('dialog p')).toBe('Time 0:58')
   })
 
   it.each([

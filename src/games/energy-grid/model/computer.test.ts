@@ -5,7 +5,7 @@ import { COMPUTER, LEVEL_1, type LevelNode, type Path, type Player, YOU } from '
 import type { EnergyNode } from './node'
 
 function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode {
-  const type = { capacity, production: 0, sending: 2 }
+  const type = { capacity, production: 0, sending: 2, kept: 0.5 }
   return { column: 0, row: 0, main: false, type, owner, energy }
 }
 

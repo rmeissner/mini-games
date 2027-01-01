@@ -113,7 +113,8 @@ export class EnergyNode implements LevelNode {
   /**
    * Energy of a player arrives at the node. It adds to energy of the same player, and cancels out
    * energy of others first. An owned node becomes neutral only if more arrives than it holds, and
-   * then stops sending. A neutral node that gets full belongs to the player who filled it.
+   * then stops sending. A neutral node that gets full belongs to the player who filled it, but
+   * keeps only a share of its energy, so that it cannot capture the next one right away.
    */
   receive(player: Player, amount: number): void {
     const { state } = this
@@ -130,6 +131,7 @@ export class EnergyNode implements LevelNode {
     if (state.energy === this.capacity) {
       state.owner = player
       state.charger = null
+      state.energy = this.capacity * this.type.kept
     }
   }
 
