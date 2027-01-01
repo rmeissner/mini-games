@@ -57,6 +57,11 @@ export class EnergyNode implements LevelNode {
     return this.state.flow
   }
 
+  /** Whether it can discharge, which needs at least the energy of an ordinary ball. */
+  get canDischarge(): boolean {
+    return this.energy > BALL_ENERGY - ROUNDING
+  }
+
   /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */
   produce(seconds: number): void {
     if (this.owner !== null) this.fill(this.production * seconds)
@@ -78,6 +83,19 @@ export class EnergyNode implements LevelNode {
     if (!this.take(BALL_ENERGY)) return null
     state.wait = SEND_STEPS
     return new Ball({ player: state.owner, from: this.index, to: state.flow, energy: BALL_ENERGY })
+  }
+
+  /**
+   * All the energy of the node as one ball, or null if it has too little. The node then stops
+   * sending, so that it can collect again.
+   */
+  discharge(to: number): Ball | null {
+    const { state } = this
+    if (state.owner === null || !this.canDischarge) return null
+    const ball = new Ball({ player: state.owner, from: this.index, to, energy: state.energy })
+    state.energy = 0
+    state.flow = null
+    return ball
   }
 
   /**
@@ -132,4 +150,7 @@ export class EnergyNode implements LevelNode {
 }
 
 /** A node for those who only read it. Only the game changes its nodes. */
-export type ReadonlyNode = Omit<EnergyNode, 'produce' | 'sendTo' | 'nextBall' | 'receive'>
+export type ReadonlyNode = Omit<
+  EnergyNode,
+  'produce' | 'sendTo' | 'nextBall' | 'discharge' | 'receive'
+>

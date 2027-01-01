@@ -219,4 +219,61 @@ describe('game', () => {
       expect(mirrored.sort()).toEqual(balls.sort())
     }
   })
+
+  it('discharges all energy as one ball, and keeps the empty node', () => {
+    const sending = game()
+
+    sending.discharge(YOU, 0, 1)
+
+    expect(sending.balls).toMatchObject([{ player: YOU, from: 0, to: 1, energy: 10 }])
+    expect(sending.nodes[0]).toMatchObject({ owner: YOU, energy: 0 })
+  })
+
+  it('breaks through a stream of small balls, and arrives with the rest', () => {
+    const sending = game(node(YOU, 15, { capacity: 30 }))
+    sending.setFlow(COMPUTER, 2, 0)
+    sending.advance(1)
+
+    sending.discharge(YOU, 0, 2)
+    sending.advance(5)
+
+    expect(sending.nodes[0]?.owner).toBe(YOU)
+    // 10 small balls have used up 10 of the 15.
+    expect(sending.nodes[2]).toMatchObject({ charger: YOU, energy: 5 })
+  })
+
+  it('takes a node with a discharge', () => {
+    const sending = game()
+
+    sending.discharge(YOU, 0, 1)
+    sending.advance(5)
+
+    expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 10 })
+  })
+
+  it.each([
+    ['a node with less than 1 energy', node(YOU, 0.9), 0, 1],
+    ['a node of the computer', node(YOU, 10), 2, 1],
+    ['along no path', node(YOU, 10), 0, 3],
+  ])('does not discharge %s', (_, yours, from, to) => {
+    const sending = game(yours)
+    const nodes = structuredClone(sending.nodes)
+
+    sending.discharge(YOU, from, to)
+
+    expect(sending.balls).toEqual([])
+    expect(sending.nodes).toEqual(nodes)
+  })
+
+  it('sends nothing after a discharge, and collects again', () => {
+    const sending = game(node(YOU, 10, { production: 2 }))
+    sending.setFlow(YOU, 0, 1)
+
+    sending.discharge(YOU, 0, 2)
+    sending.advance(1)
+
+    expect(sending.nodes[0]?.flow).toBeNull()
+    expect(sending.balls).toHaveLength(1)
+    expect(sending.nodes[0]?.energy).toBeCloseTo(2)
+  })
 })

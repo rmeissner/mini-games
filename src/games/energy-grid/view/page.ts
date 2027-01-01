@@ -26,6 +26,7 @@ export function setupEnergyGrid(): Page[] {
   const canvas = find<HTMLCanvasElement>(page, 'canvas')
   const time = find(page, '[role="timer"]')
   const button = find<HTMLButtonElement>(page, '[data-pause]')
+  const discharge = find<HTMLButtonElement>(page, '[data-discharge]')
   const dialog = find<HTMLDialogElement>(page, 'dialog')
   const session = createSession({ onChange: render })
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
@@ -40,6 +41,7 @@ export function setupEnergyGrid(): Page[] {
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow)
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
+    renderDischarge(discharge, session.state)
     renderResult(dialog, session.state)
   }
 
@@ -67,6 +69,7 @@ export function setupEnergyGrid(): Page[] {
 
   listenForTaps(canvas, () => session.state.game.nodes, session.tap)
   button.addEventListener('click', () => pressButton(session))
+  discharge.addEventListener('click', session.toggleDischarge)
   find(dialog, '[data-play-again]').addEventListener('click', session.start)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)
@@ -85,7 +88,16 @@ export function setupEnergyGrid(): Page[] {
   ]
 }
 
-/** What the button below the board does now. */
+/** Shows whether discharging is on, and whether the button can be used. */
+function renderDischarge(button: HTMLButtonElement, state: SessionState): void {
+  const { game, selected, discharging } = state
+  const node = selected === undefined ? undefined : game.nodes[selected]
+  // While on, it can always be turned off, also if the node has sent its energy meanwhile.
+  button.disabled = !discharging && !node?.canDischarge
+  button.setAttribute('aria-pressed', String(discharging))
+}
+
+/** What the pause button does now. */
 function labelOf({ game, paused }: SessionState): string {
   if (game.winner !== null) return 'Play again'
   return paused ? 'Continue' : 'Pause'

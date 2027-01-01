@@ -13,6 +13,8 @@ export interface SessionState {
   readonly game: ReadonlyGame
   /** One of your nodes, while you choose where it sends to. */
   readonly selected?: number
+  /** Whether the next tap on a connected node discharges the selected one. */
+  readonly discharging: boolean
   /** The seconds that the game has run, without pauses. */
   readonly time: number
   readonly paused: boolean
@@ -28,6 +30,8 @@ export interface Session {
   start(): void
   /** A node was tapped, given by its index, or an empty place with null. */
   tap(node: number | null): void
+  /** Turns discharging on, if the selected node has enough energy, or off again. */
+  toggleDischarge(): void
   /** Moves the game forward by the given time, unless it is paused or over. */
   advance(seconds: number): void
   /** Stops the time and ends the selection, until resume is called. */
@@ -46,6 +50,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   let game = new Game(level)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
+    discharging: false,
     time: 0,
     paused: false,
     resultOpen: false,
@@ -57,7 +62,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   function start(): void {
     game = new Game(level)
     state.game = game
-    state.selected = undefined
+    endSelection()
     state.time = 0
     state.paused = false
     state.resultOpen = false
@@ -69,16 +74,43 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   function tap(node: number | null): void {
     if (state.paused) return
     const { selected } = state
-    if (node === null || node === selected) state.selected = undefined
-    else if (selected !== undefined && game.hasPath(selected, node)) send(selected, node)
-    else state.selected = canSelect(node) ? node : undefined
+    if (node === null || node === selected) endSelection()
+    else if (selected !== undefined && game.hasPath(selected, node)) sendEnergy(selected, node)
+    else select(node)
     onChange?.()
   }
 
-  /** Sends to the other node, or stops if it already does. This ends the selection. */
-  function send(from: number, to: number): void {
+  /** Discharges or changes the flow, as chosen with the button. This ends the selection. */
+  function sendEnergy(from: number, to: number): void {
+    if (state.discharging) game.discharge(YOU, from, to)
+    else toggleFlow(from, to)
+    endSelection()
+  }
+
+  /** Sends to the other node, or stops if it already does. */
+  function toggleFlow(from: number, to: number): void {
     game.setFlow(YOU, from, game.nodes[from]?.flow === to ? null : to)
+  }
+
+  function select(node: number): void {
+    endSelection()
+    if (canSelect(node)) state.selected = node
+  }
+
+  function endSelection(): void {
     state.selected = undefined
+    state.discharging = false
+  }
+
+  function toggleDischarge(): void {
+    if (state.discharging) state.discharging = false
+    else if (canDischargeSelected()) state.discharging = true
+    onChange?.()
+  }
+
+  function canDischargeSelected(): boolean {
+    const node = state.selected === undefined ? undefined : game.nodes[state.selected]
+    return node?.canDischarge === true
   }
 
   function canSelect(node: number): boolean {
@@ -89,7 +121,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     if (state.paused || game.winner !== null) return
     state.meetings = run(seconds)
     // The selected node may be lost by now.
-    if (state.selected !== undefined && !canSelect(state.selected)) state.selected = undefined
+    if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) state.resultOpen = true
     onChange?.()
   }
@@ -118,7 +150,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   function pause(): void {
     if (game.winner !== null) return
     state.paused = true
-    state.selected = undefined
+    endSelection()
     onChange?.()
   }
 
@@ -132,5 +164,5 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     onChange?.()
   }
 
-  return { state, start, tap, advance, pause, resume, closeResult }
+  return { state, start, tap, toggleDischarge, advance, pause, resume, closeResult }
 }

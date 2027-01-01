@@ -9,8 +9,34 @@
   touch-action: manipulation;
 }
 
-[data-page="energy-grid-level"] [data-pause] {
-  min-width: 10rem;
+/* The buttons below the board, equally wide. */
+[data-page="energy-grid-level"] .buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  width: min(100%, 21rem);
+}
+
+[data-page="energy-grid-level"] .buttons button {
+  padding: 0;
+}
+
+/* Outlined while off and filled while on, so that it is seen at a glance. */
+[data-page="energy-grid-level"] [data-discharge] {
+  border: 2px solid var(--color-accent-text);
+  background: transparent;
+  color: var(--color-accent-text);
+}
+
+[data-page="energy-grid-level"] [data-discharge][aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  /* Glows as if charged, which also sets it apart from "Pause". */
+  box-shadow: 0 0 0.75rem 2px var(--color-accent-text);
+}
+
+[data-page="energy-grid-level"] [data-discharge]:disabled {
+  opacity: 0.4;
 }
 
 /* Phones held sideways: header and button next to the board, which then gets the whole height. */
@@ -42,11 +68,10 @@
     height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
   }
 
-  [data-page="energy-grid-level"] [data-pause] {
+  [data-page="energy-grid-level"] .buttons {
     grid-area: 1 / 3;
+    grid-template-columns: 1fr;
     align-self: end;
-    min-width: 0;
     width: 100%;
-    padding: 0;
   }
 }
