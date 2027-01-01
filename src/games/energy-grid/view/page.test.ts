@@ -181,19 +181,19 @@ describe('energy grid view', () => {
     expect(discharge.disabled).toBe(true)
   })
 
-  it('enables Upgrade for a selected node that is full, and upgrades it', () => {
+  it('enables Upgrade for a selected node with enough energy, and upgrades it', () => {
     const upgrade = find<HTMLButtonElement>(document, '[data-upgrade]')
-    tap(8)
     expect(upgrade.disabled).toBe(true)
 
-    // Long enough to fill your main node.
-    wait(16)
+    // Your main node starts half full, which is enough.
+    tap(8)
     expect(upgrade.disabled).toBe(false)
     upgrade.click()
-
-    expect(upgrade.disabled).toBe(true)
     // Yours is the last node.
-    expect(numbers.at(-1)).toBe('15')
+    expect(numbers.at(-1)).toBe('0')
+
+    tap(8)
+    expect(upgrade.disabled).toBe(true)
   })
 
   it('offers the types of a full node, and stops the time meanwhile', () => {
@@ -271,7 +271,7 @@ describe('energy grid view', () => {
     wait(75)
 
     // The game is over by then, so the time has stopped.
-    expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
+    expect(textOf('[role="timer"]')).toMatch(/^0:4\d$/)
   })
 
   it('covers the board while paused', () => {
@@ -305,7 +305,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 0:59')
+    expect(textOf('dialog p')).toBe('Time 0:49')
   })
 
   it.each([

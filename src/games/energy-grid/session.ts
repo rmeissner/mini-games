@@ -141,7 +141,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   function upgrade(): void {
     const { selected } = state
     const node = selectedNode(state)
-    // A full node can still be selected after the end, and no choice is to open then.
+    // A node with enough energy can still be selected after the end, and no choice is to open then.
     if (selected === undefined || !node?.canUpgrade || game.winner !== null) return
     if (node.type.choices.length > 0) state.choosing = selected
     else game.upgrade(YOU, selected)

@@ -219,6 +219,14 @@ describe('node', () => {
     expect(upgraded).toMatchObject({ level: 2, energy: 0, flow: 1 })
   })
 
+  it('can be upgraded before it is full if an upgrade costs only a share', () => {
+    const upgraded = node(0, 5, { upgradeCost: 0.5 })
+
+    upgraded.upgrade()
+
+    expect(upgraded).toMatchObject({ level: 2, energy: 0 })
+  })
+
   it('keeps the rest of its energy if an upgrade costs only a share', () => {
     const upgraded = node(0, 10, { upgradeCost: 0.5 })
 
@@ -232,6 +240,7 @@ describe('node', () => {
 
   it.each([
     ['a node that is not full', node(0, 9.9)],
+    ['a node with less than the share', node(0, 4.9, { upgradeCost: 0.5 })],
     ['a neutral node', chargedNode(0, 9)],
     ['a node at the highest level', upgradedNode(5, 50)],
   ])('does not upgrade %s', (_, other) => {
