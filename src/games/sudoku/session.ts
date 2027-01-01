@@ -108,7 +108,7 @@ export interface SessionOptions {
   now?: () => number
   /**
    * Asks the player before help ends the chance of a best time, so at most until they agree once
-   * in a game. Returns whether they agree.
+   * in a game. Returns whether they agree. Without it, help is given at once.
    */
   confirmHelp?: () => boolean
   /** Called after each action, as the state may have changed. */
@@ -116,11 +116,7 @@ export interface SessionOptions {
 }
 
 /** Continues the saved game, if there is one. */
-export function createSession({
-  now,
-  confirmHelp = () => true,
-  onChange,
-}: SessionOptions = {}): Session {
+export function createSession({ now, confirmHelp, onChange }: SessionOptions = {}): Session {
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game: loadGame(),
     noting: false,
@@ -216,7 +212,7 @@ export function createSession({
   /** Whether the player gets help, which the game then remembers. */
   function mayHelp(game: rules.Game): boolean {
     if (!game.timed) return true
-    if (!confirmHelp()) return false
+    if (confirmHelp && !confirmHelp()) return false
     rules.markHelped(game)
     save()
     return true
