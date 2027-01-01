@@ -17,7 +17,8 @@ interface NodeState {
   charger: Player | null
   /** Neutral nodes are always at level 1. */
   level: number
-  flow: number | null
+  /** The nodes that its balls visit, one after another, without itself. Empty if it does not send. */
+  route: readonly number[]
   linkedTo: number | null
   /** How many times as strong the links of others make it. */
   strength: number
@@ -47,7 +48,7 @@ export class EnergyNode implements LevelNode {
       energy: start.energy,
       charger: null,
       level: 1,
-      flow: null,
+      route: [],
       linkedTo: null,
       strength: 1,
       wait: 0,
@@ -90,9 +91,14 @@ export class EnergyNode implements LevelNode {
     return this.state.charger
   }
 
-  /** The index of the node that it sends to, or null. */
+  /** The indexes of the nodes that its balls visit, one after another. Empty if it does not send. */
+  get route(): readonly number[] {
+    return this.state.route
+  }
+
+  /** The index of the node that it sends to, the first one of its route, or null. */
   get flow(): number | null {
-    return this.state.flow
+    return this.state.route[0] ?? null
   }
 
   /** The index of the node that it makes stronger, or null. */
@@ -130,9 +136,9 @@ export class EnergyNode implements LevelNode {
     if (this.owner !== null) this.fill(this.production * seconds)
   }
 
-  /** Lets the node send to the node with this index, or stop with null. */
-  sendTo(to: number | null): void {
-    this.state.flow = to
+  /** Lets the node send along the route, or stop with an empty one. */
+  sendTo(route: readonly number[]): void {
+    this.state.route = route
   }
 
   /** Links it to the node with this index, or ends the link with null. */
@@ -153,30 +159,32 @@ export class EnergyNode implements LevelNode {
   nextBall(): Ball | null {
     const { state } = this
     state.wait = Math.max(0, state.wait - 1)
-    if (state.owner === null || state.flow === null || state.wait > 0) return null
+    const [to, ...onward] = state.route
+    if (state.owner === null || to === undefined || state.wait > 0) return null
     const energy = this.ballEnergy
     if (!this.take(energy)) return null
     state.wait = SEND_STEPS
-    return new Ball({ player: state.owner, from: this.index, to: state.flow, energy })
+    return new Ball({ player: state.owner, from: this.index, to, onward, energy })
   }
 
   /**
-   * All the energy of the node as one ball, or null if it has too little. The node then stops
-   * sending, so that it can collect again.
+   * All the energy of the node as one ball that follows the route, or null if the route is empty or
+   * the node has too little. The node then stops sending, so that it can collect again.
    */
-  discharge(to: number): Ball | null {
+  discharge(route: readonly number[]): Ball | null {
     const { state } = this
-    if (state.owner === null || !this.canDischarge) return null
+    const [to, ...onward] = route
+    if (state.owner === null || to === undefined || !this.canDischarge) return null
     const speed = BALL_SPEED * this.type.dischargeSpeed
     const { owner, energy } = state
-    const ball = new Ball({ player: owner, from: this.index, to, energy, speed })
+    const ball = new Ball({ player: owner, from: this.index, to, onward, energy, speed })
     state.energy = 0
-    state.flow = null
+    state.route = []
     return ball
   }
 
   /**
-   * Uses up energy to raise the level, if it can be upgraded. The flow stays. If its type has
+   * Uses up energy to raise the level, if it can be upgraded. The route stays. If its type has
    * choices, it becomes the chosen one, or else the first. Any other choice is not allowed.
    */
   upgrade(choice?: NodeType): void {
@@ -214,7 +222,7 @@ export class EnergyNode implements LevelNode {
     const rest = state.charger === player ? amount : this.cancel(amount)
     if (rest === 0) return
     state.owner = null
-    state.flow = null
+    state.route = []
     state.linkedTo = null
     // All before it is filled, as its capacity depends on these.
     state.level = 1

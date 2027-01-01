@@ -283,7 +283,7 @@ describe('energy grid session', () => {
     session.press(1)
     // Lets the computer make a move.
     const game = session.state.game as Game
-    game.setFlow(COMPUTER, 2, 1)
+    game.setRoute(COMPUTER, 2, [1])
     // The game is slower during the drag, so this is 6 seconds for it.
     session.advance(24)
 
@@ -593,7 +593,7 @@ describe('energy grid session', () => {
 
     // The computer stops its node, as it saves energy for an upgrade.
     for (let move = 0; move < 2; move++) {
-      game.setFlow(COMPUTER, THEIR_MAIN, 1)
+      game.setRoute(COMPUTER, THEIR_MAIN, [1])
       session.advance(1.9)
       expect(game.nodes[THEIR_MAIN]?.flow).toBe(1)
 

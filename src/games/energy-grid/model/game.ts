@@ -65,22 +65,20 @@ export class Game {
   }
 
   /**
-   * Lets a node of the player send along the path to another node, or stop with null. A move that
-   * is not allowed is ignored.
+   * Lets a node of the player send along a route, see `EnergyNode.route`, or stop with an empty one.
+   * A move that is not allowed is ignored.
    */
-  setFlow(player: Player, from: number, to: number | null): void {
-    if (to !== null && !this.hasPath(from, to)) return
-    this.usableNode(player, from)?.sendTo(to)
+  setRoute(player: Player, from: number, route: readonly number[]): void {
+    if (this.canFollow(player, from, route)) this.usableNode(player, from)?.sendTo(route)
   }
 
   /**
-   * Lets a node of the player send all its energy as one ball to another node. It then sends
-   * nothing until a new flow is set, so that it can collect again. A move that is not allowed is
-   * ignored.
+   * Lets a node of the player send all its energy as one ball along a route. It then sends nothing
+   * until a new route is set, so that it can collect again. A move that is not allowed is ignored.
    */
-  discharge(player: Player, from: number, to: number): void {
-    if (!this.hasPath(from, to)) return
-    const ball = this.usableNode(player, from)?.discharge(to)
+  discharge(player: Player, from: number, route: readonly number[]): void {
+    if (!this.canFollow(player, from, route)) return
+    const ball = this.usableNode(player, from)?.discharge(route)
     if (ball) this.state.balls = [...this.state.balls, ball]
   }
 
@@ -114,6 +112,18 @@ export class Game {
     return meetings
   }
 
+  /**
+   * Whether the route is one for balls of the player from the node: each of its nodes has a path to
+   * the one before, no node comes up twice, and all but the last belong to the player.
+   */
+  private canFollow(player: Player, from: number, route: readonly number[]): boolean {
+    if (new Set([from, ...route]).size <= route.length) return false
+    return route.every((to, index) => {
+      const isOpen = index === route.length - 1 || this.grid[to]?.owner === player
+      return isOpen && this.hasPath(route[index - 1] ?? from, to)
+    })
+  }
+
   /** The node, if the player can make a move with it now. */
   private usableNode(player: Player, index: number): EnergyNode | undefined {
     const node = this.grid[index]
@@ -125,10 +135,25 @@ export class Game {
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
     const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
-    this.state.balls = balls.filter((ball) => !ball.hasArrived)
-    this.deliver(balls.filter((ball) => ball.hasArrived))
+    const onPaths: Ball[] = []
+    const arrived: Ball[] = []
+    for (const ball of balls) {
+      const next = ball.hasArrived ? this.passed(ball) : ball
+      if (next) onPaths.push(next)
+      else arrived.push(ball)
+    }
+    this.state.balls = onPaths
+    this.deliver(arrived)
     this.judge()
     return meetings
+  }
+
+  /**
+   * The ball on its next path, if it passes the node that it has reached, which only a node of its
+   * player lets it do. null if it arrives there, and the rest of its route is then dropped.
+   */
+  private passed(ball: Ball): Ball | null {
+    return this.grid[ball.to]?.owner === ball.player ? ball.passOn() : null
   }
 
   /**
@@ -172,7 +197,7 @@ export class Game {
 }
 
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
-export type ReadonlyGame = Omit<Game, 'setFlow' | 'setLink' | 'discharge' | 'upgrade' | 'advance'>
+export type ReadonlyGame = Omit<Game, 'setRoute' | 'setLink' | 'discharge' | 'upgrade' | 'advance'>
 
 /** Energy that arrives at a node, and whose it is. */
 interface Arrival {
