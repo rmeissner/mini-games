@@ -62,6 +62,11 @@ function flowsOf(game: Game): (number | null)[] {
   return game.nodes.map(({ flow }) => flow)
 }
 
+/** For each node, the route that it sends along. */
+function routesOf(game: Game): (readonly number[])[] {
+  return game.nodes.map(({ route }) => route)
+}
+
 /** Four nodes in a line. The two in the middle belong to the computer. */
 function line(first: Player | null, last: Player | null): Game {
   const nodes = [node(first), node(COMPUTER), node(COMPUTER), node(last)]
@@ -296,6 +301,63 @@ describe('computer', () => {
     expect(flowsOf(after)).toEqual([1, 2, 3, null])
   })
 
+  it('sends from behind the front over it to its target, and from the front only there', () => {
+    const game = new Game({
+      nodes: [node(COMPUTER), node(COMPUTER), node(COMPUTER), node()],
+      paths: [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+      ],
+    })
+
+    moveComputer(game, COMPUTER)
+
+    expect(routesOf(game)).toEqual([[1, 2, 3], [2, 3], [3], []])
+  })
+
+  it('changes the route when the target of the front changes', () => {
+    const game = new Game({
+      nodes: [node(COMPUTER), node(COMPUTER), node(null, 0, 10), node(null, 0, 20)],
+      paths: [
+        [0, 1],
+        [1, 2],
+        [1, 3],
+      ],
+    })
+    moveComputer(game, COMPUTER)
+    expect(game.nodes[0]?.route).toEqual([1, 2])
+
+    charge(game, 3, COMPUTER, 15)
+    moveComputer(game, COMPUTER)
+
+    expect(game.nodes[0]?.route).toEqual([1, 3])
+  })
+
+  it('gives the same moves in the same situation', () => {
+    // Two ways that are equally short from node 0 to the front.
+    const nodes = [node(COMPUTER), node(COMPUTER), node(COMPUTER), node(COMPUTER), node()]
+    const paths: Path[] = [
+      [0, 2],
+      [0, 1],
+      [2, 3],
+      [1, 3],
+      [3, 4],
+    ]
+    const moves = [new Game({ nodes, paths }), new Game({ nodes, paths })].map((game) => {
+      moveComputer(game, COMPUTER)
+      const first = routesOf(game)
+      moveComputer(game, COMPUTER)
+      return [first, routesOf(game)]
+    })
+
+    const expected = [[1, 3, 4], [3, 4], [3, 4], [4], []]
+    expect(moves).toEqual([
+      [expected, expected],
+      [expected, expected],
+    ])
+  })
+
   it('stops a node that has nothing to do', () => {
     const game = new Game({ nodes: [node(COMPUTER), node(COMPUTER)], paths: [[0, 1]] })
     game.setRoute(COMPUTER, 0, [1])
@@ -406,6 +468,23 @@ describe('computer', () => {
 
       expect(choice(only)).toBeNull()
       expect(choice(both)).toBe(2)
+    })
+
+    it('sends only to the front if a shield behind it would block its own balls', () => {
+      // The balls of node 1 are strong enough for the shield of node 2, those of node 0 are not.
+      const strong = { ...node(COMPUTER), type: { ...node().type, sending: 6 } }
+      const game = new Game({
+        nodes: [node(COMPUTER), strong, choosing(YOU)],
+        paths: [
+          [0, 1],
+          [1, 2],
+        ],
+      })
+      become(game, 2, 'shield')
+
+      moveComputer(game, COMPUTER)
+
+      expect(game.nodes.slice(0, 2).map(({ route }) => route)).toEqual([[1], [2]])
     })
 
     it('discharges at a shield, and sends nothing after it', () => {
