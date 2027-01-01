@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { Ball } from './ball'
 import type { Player } from './level'
 import { EnergyNode } from './node'
 
 function node(owner: Player | null = null, energy = 0): EnergyNode {
-  return new EnergyNode({
-    column: 0,
-    row: 0,
-    main: false,
-    capacity: 10,
-    production: 0.5,
-    owner,
-    energy,
-  })
+  const place = { column: 0, row: 0, main: false }
+  return new EnergyNode({ ...place, capacity: 10, production: 0.5, owner, energy }, 3)
 }
 
 /** A neutral node that holds energy of a player. */
@@ -46,6 +40,19 @@ describe('node', () => {
     neutral.produce(10)
 
     expect(neutral.energy).toBe(3)
+  })
+
+  it('gives off a ball every 30 steps while it sends and has the energy', () => {
+    const sending = node(0, 2)
+    expect(sending.nextBall()).toBeNull()
+
+    sending.sendTo(1)
+    expect(sending.nextBall()).toEqual(new Ball({ player: 0, from: 3, to: 1, energy: 1 }))
+    for (let step = 1; step < 30; step++) expect(sending.nextBall()).toBeNull()
+    expect(sending.nextBall()).not.toBeNull()
+
+    expect(sending.energy).toBe(0)
+    for (let step = 0; step < 60; step++) expect(sending.nextBall()).toBeNull()
   })
 
   it('collects energy of its owner, and loses what does not fit', () => {

@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest'
+import { Game } from './game'
+import { COMPUTER, LEVEL_1, type LevelNode, type Path, type Player, YOU } from './level'
+
+function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
+  const start = { column: 0, row: 0, main: false, capacity: 10, production: 0 }
+  return { ...start, owner, energy, ...changes }
+}
+
+/**
+ * Your main node 0 and that of the computer 2, both connected to each other and to node 1. Node 3
+ * has no path. Nothing produces.
+ */
+function game(yours = node(YOU, 10), middle = node(null), theirs = node(COMPUTER, 10)): Game {
+  const nodes = [{ ...yours, main: true }, middle, { ...theirs, main: true }, node(null)]
+  const paths = [
+    [0, 1],
+    [1, 2],
+    [0, 2],
+  ] as const
+  return new Game({ nodes, paths })
+}
+
+/**
+ * The main nodes 0 of you and 1 of the computer are empty. Each of the given players attacks that of
+ * the other one from another node, with just enough energy to make it fall.
+ */
+function duel(...attackers: Player[]): Game {
+  const owners = [YOU, COMPUTER]
+  const mains = owners.map((owner) => node(owner, 0, { main: true }))
+  const others = owners.map((owner) => node(owner, 1))
+  const paths: Path[] = [
+    [2, 1],
+    [3, 0],
+  ]
+  const fight = new Game({ nodes: [...mains, ...others], paths })
+  if (attackers.includes(YOU)) fight.setFlow(YOU, 2, 1)
+  if (attackers.includes(COMPUTER)) fight.setFlow(COMPUTER, 3, 0)
+  return fight
+}
+
+/** The other one of the two players, or null for nobody. */
+function other(player: Player | null): Player | null {
+  if (player === null) return null
+  return player === YOU ? COMPUTER : YOU
+}
+
+describe('game', () => {
+  it('sends 2 balls of 1 energy per second', () => {
+    const sending = game()
+    sending.setFlow(YOU, 0, 2)
+
+    sending.advance(2)
+
+    expect(sending.balls).toHaveLength(4)
+    expect(sending.balls[0]).toMatchObject({ player: YOU, energy: 1, from: 0, to: 2 })
+    expect(sending.nodes[0]?.energy).toBe(6)
+  })
+
+  it('brings a ball to the other node in 5 seconds', () => {
+    const sending = game()
+    sending.setFlow(YOU, 0, 1)
+
+    sending.advance(4.9)
+    expect(sending.nodes[1]?.energy).toBe(0)
+    sending.advance(0.1)
+    expect(sending.nodes[1]).toMatchObject({ charger: YOU, energy: 1 })
+  })
+
+  it('passes on what an empty node produces, once it is enough for a ball', () => {
+    const sending = game(node(YOU, 0, { production: 0.5 }))
+    sending.setFlow(YOU, 0, 1)
+
+    sending.advance(1.9)
+    expect(sending.balls).toHaveLength(0)
+    sending.advance(0.1)
+    expect(sending.balls).toHaveLength(1)
+    expect(sending.nodes[0]?.energy).toBe(0)
+  })
+
+  it('changes and stops the flow, which never lets a node send faster', () => {
+    const sending = game()
+    sending.setFlow(YOU, 0, 1)
+    sending.advance(0.1)
+
+    sending.setFlow(YOU, 0, null)
+    sending.setFlow(YOU, 0, 2)
+    sending.advance(0.3)
+    expect(sending.balls).toHaveLength(1)
+    sending.advance(0.2)
+    expect(sending.balls.map((ball) => ball.to)).toEqual([1, 2])
+
+    sending.setFlow(YOU, 0, null)
+    sending.advance(2)
+    expect(sending.balls).toHaveLength(2)
+  })
+
+  it('ignores moves from nodes of others, and to nodes without a path', () => {
+    const unchanged = game()
+
+    unchanged.setFlow(COMPUTER, 0, 1)
+    unchanged.setFlow(YOU, 1, 0)
+    unchanged.setFlow(YOU, 0, 3)
+
+    expect(unchanged.nodes.map(({ flow }) => flow)).toEqual([null, null, null, null])
+  })
+
+  it('stops a lost node from sending, but not the balls that are on their way', () => {
+    const attacked = game(node(YOU), node(YOU, 5))
+    attacked.setFlow(YOU, 1, 0)
+    attacked.setFlow(COMPUTER, 2, 1)
+
+    // The node has sent all its 5 balls, and only the first one has arrived.
+    attacked.advance(5.1)
+
+    expect(attacked.nodes[1]).toMatchObject({ owner: null, charger: COMPUTER, flow: null })
+    expect(attacked.balls.filter((ball) => ball.player === YOU)).toHaveLength(4)
+    attacked.advance(5)
+    expect(attacked.nodes[0]?.energy).toBe(5)
+  })
+
+  it('cancels out what arrives at a node at the same moment, in any order', () => {
+    const owners = [YOU, YOU, YOU, COMPUTER, 2]
+
+    for (const list of [owners, owners.toReversed()]) {
+      const nodes = [node(null), ...list.map((owner) => node(owner, 1, { main: true }))]
+      const charged = new Game({ nodes, paths: list.map((_, index): Path => [index + 1, 0]) })
+      list.forEach((owner, index) => {
+        charged.setFlow(owner, index + 1, 0)
+      })
+      charged.advance(5.1)
+
+      expect(charged.nodes[0]).toMatchObject({ charger: YOU, energy: 1 })
+    }
+  })
+
+  it.each([
+    ['you', YOU, [YOU]],
+    ['the computer', COMPUTER, [COMPUTER]],
+    ['you when both fall at once', YOU, [YOU, COMPUTER]],
+  ])('is won by %s', (_, winner, attackers) => {
+    const fight = duel(...attackers)
+
+    fight.advance(4.9)
+    expect(fight.winner).toBeNull()
+    fight.advance(0.2)
+    expect(fight.winner).toBe(winner)
+  })
+
+  it('does not change anymore once it is over', () => {
+    const over = duel(YOU)
+    over.advance(6)
+    const end = structuredClone(over)
+
+    over.setFlow(YOU, 2, null)
+    over.advance(10)
+
+    expect(over).toEqual(end)
+  })
+
+  it('does not depend on how the time is split', () => {
+    const whole = new Game(LEVEL_1)
+    const split = new Game(LEVEL_1)
+    whole.setFlow(YOU, 8, 6)
+    split.setFlow(YOU, 8, 6)
+
+    whole.advance(10)
+    for (let frame = 0; frame < 1000; frame++) split.advance(0.01)
+
+    expect(split.nodes).toEqual(whole.nodes)
+    expect(split.balls).toEqual(whole.balls)
+  })
+
+  it('stays mirrored while both sides do the mirrored moves', () => {
+    // For each node of Level 1, the one at the same place on the other side.
+    const mirror = [8, 6, 7, 3, 4, 5, 1, 2, 0]
+    const match = new Game(LEVEL_1)
+
+    for (const [from, to] of [
+      [8, 6],
+      [6, 4],
+      [8, 7],
+      [7, 4],
+      [4, 1],
+    ] as const) {
+      match.setFlow(YOU, from, to)
+      match.setFlow(COMPUTER, mirror[from] ?? 0, mirror[to] ?? 0)
+      match.advance(12)
+
+      match.nodes.forEach((mine, index) => {
+        expect(match.nodes[mirror[index] ?? 0]).toMatchObject({
+          owner: other(mine.owner),
+          charger: other(mine.charger),
+          energy: mine.energy,
+        })
+      })
+      const balls = match.balls.map((ball) => JSON.stringify(ball))
+      const mirrored = match.balls.map((ball) =>
+        JSON.stringify({
+          ...ball,
+          player: other(ball.player),
+          from: mirror[ball.from],
+          to: mirror[ball.to],
+        }),
+      )
+      expect(mirrored.sort()).toEqual(balls.sort())
+    }
+  })
+})
