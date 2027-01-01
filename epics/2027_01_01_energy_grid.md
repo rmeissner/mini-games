@@ -210,6 +210,8 @@ Covers the computer playing, the time, pause, result and "Play again".
 
 Covers how the board looks: glowing balls, nodes that fill up with their color, a glow for main nodes, a spark where balls cancel out, and a short pulse when a node is captured. Reduced motion is respected.
 
+It has two PRs, as one would be too large: first what does not move, e.g. the glow (6a), then sparks and pulses (6b).
+
 - **Files:** `view/board.ts`, possibly `view/effects.ts`, `theme.css`
 - **Tests:** mostly looked at in the browser, in three screen sizes, with screenshots in the PR. Also that it runs smoothly with the most balls possible.
 - **Depends on:** 4. **Can run in parallel with** 5, which changes other parts of the view.
