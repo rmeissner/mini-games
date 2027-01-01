@@ -117,7 +117,7 @@ describe('energy grid view', () => {
   })
 
   it('shows the energy of all nodes at the start', () => {
-    expect(numbers).toEqual(['15', '0', '0', '0', '0', '0', '0', '0', '15'])
+    expect(numbers).toEqual(['15', '5', '5', '5', '10', '5', '5', '5', '15'])
   })
 
   it('sends energy when your node and then a neighbour are tapped', () => {
@@ -136,7 +136,7 @@ describe('energy grid view', () => {
     tap(6, init)
     wait(8)
 
-    expect(numbers[6]).toBe('0')
+    expect(numbers[6]).toBe('5')
   })
 
   it('disables Discharge until one of your nodes is selected', () => {
@@ -178,14 +178,14 @@ describe('energy grid view', () => {
 
     expect(upgrade.disabled).toBe(true)
     // Yours is the last node.
-    expect(numbers.at(-1)).toBe('0')
+    expect(numbers.at(-1)).toBe('15')
   })
 
   it('shows the time that the game has run', () => {
     wait(75)
 
     // The game is over by then, so the time has stopped.
-    expect(textOf('[role="timer"]')).toMatch(/^1:0\d$/)
+    expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
   })
 
   it('covers the board while paused', () => {
@@ -219,7 +219,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 1:00')
+    expect(textOf('dialog p')).toBe('Time 0:59')
   })
 
   it.each([

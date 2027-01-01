@@ -138,10 +138,10 @@ export class EnergyNode implements LevelNode {
     return ball
   }
 
-  /** Uses up all energy to raise the level, if it can be upgraded. The flow stays. */
+  /** Uses up energy to raise the level, if it can be upgraded. The flow stays. */
   upgrade(): void {
     if (!this.canUpgrade) return
-    this.state.energy = 0
+    this.state.energy = this.capacity * (1 - this.type.upgradeCost)
     this.state.level += 1
   }
 

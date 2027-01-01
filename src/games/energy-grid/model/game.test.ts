@@ -18,6 +18,7 @@ const TYPE: NodeType = {
   maxLevel: 5,
   boost: 0.2,
   armor: 0.1,
+  upgradeCost: 1,
 }
 
 function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {

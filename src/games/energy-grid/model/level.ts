@@ -17,6 +17,8 @@ export interface NodeType {
   /** The share of the capacity that it keeps when it is captured. */
   readonly kept: number
   readonly maxLevel: number
+  /** The share of the capacity that an upgrade uses up. */
+  readonly upgradeCost: number
   /** The share of the level 1 production and sending that each further level adds. */
   readonly boost: number
   /** The share of the damage that is left which each further level takes off. */
@@ -45,22 +47,22 @@ export interface Level {
 }
 
 /** What all types of Level 1 have in common. */
-const COMMON = { sending: 2, kept: 0.5, maxLevel: 5, boost: 0.2, armor: 0.1 }
+const COMMON = { sending: 2, kept: 0.5, maxLevel: 5, upgradeCost: 1, boost: 1, armor: 0.2 }
 
-const MAIN: NodeType = { ...COMMON, capacity: 30, production: 1 }
-const OUTER: NodeType = { ...COMMON, capacity: 10, production: 0.5 }
-const CENTER: NodeType = { ...COMMON, capacity: 20, production: 1 }
+const MAIN: NodeType = { ...COMMON, capacity: 30, production: 2, upgradeCost: 0.5 }
+const OUTER: NodeType = { ...COMMON, capacity: 10, production: 1 }
+const CENTER: NodeType = { ...COMMON, capacity: 20, production: 2 }
 
 function mainNode(column: number, row: number, owner: Player): LevelNode {
   return { column, row, main: true, type: MAIN, owner, energy: 15 }
 }
 
 function outerNode(column: number, row: number): LevelNode {
-  return { column, row, main: false, type: OUTER, owner: null, energy: 0 }
+  return { column, row, main: false, type: OUTER, owner: null, energy: 5 }
 }
 
 function centerNode(column: number, row: number): LevelNode {
-  return { column, row, main: false, type: CENTER, owner: null, energy: 0 }
+  return { column, row, main: false, type: CENTER, owner: null, energy: 10 }
 }
 
 export const LEVEL_1: Level = {

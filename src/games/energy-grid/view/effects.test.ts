@@ -16,6 +16,7 @@ const type = {
   maxLevel: 5,
   boost: 0.2,
   armor: 0.1,
+  upgradeCost: 1,
 }
 const node = { column: 0, row: 0, main: true, type }
 const LEVEL: Level = {

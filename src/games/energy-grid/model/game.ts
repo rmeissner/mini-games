@@ -74,7 +74,7 @@ export class Game {
   }
 
   /**
-   * Uses up all energy of a full node of the player to raise its level. A move that is not allowed
+   * Uses up energy of a full node of the player to raise its level. A move that is not allowed
    * is ignored.
    */
   upgrade(player: Player, index: number): void {
