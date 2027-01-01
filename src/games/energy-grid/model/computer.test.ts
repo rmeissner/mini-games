@@ -3,6 +3,7 @@ import { moveComputer } from './computer'
 import { Game } from './game'
 import {
   COMPUTER,
+  choicesOf,
   LEVEL_1,
   type LevelNode,
   type NodeType,
@@ -348,5 +349,86 @@ describe('computer', () => {
     }
 
     expect(game.winner).toBe(COMPUTER)
+  })
+
+  describe('with types of nodes', () => {
+    /** A full node of a player that is upgraded to this kind, and then holds the given energy. */
+    function become(game: Game, index: number, kind: string, energy = 0): void {
+      const { owner, type } = game.nodes[index] as EnergyNode
+      const choice = type.choices.find((other) => other.kind === kind)
+      game.upgrade(owner as Player, index, choice)
+      charge(game, index, owner as Player, energy)
+    }
+
+    /** A full node that can still choose its type. */
+    function choosing(owner: Player, production = 0): LevelNode {
+      const start = node(owner, 10)
+      const type = { ...start.type, production, maxLevel: 2, boost: 1 }
+      return { ...start, type: { ...type, choices: choicesOf(type) } }
+    }
+
+    function kindsOf(game: Game): string[] {
+      return game.nodes.map(({ type }) => type.kind)
+    }
+
+    it('links next to its main node first, then defends there, and has cannons elsewhere', () => {
+      const main = { ...node(COMPUTER, 5), main: true }
+      const [a, b, c] = [choosing(COMPUTER), choosing(COMPUTER), choosing(COMPUTER)]
+      const paths: Path[] = [
+        [0, 1],
+        [0, 2],
+        [2, 3],
+      ]
+      const game = new Game({ nodes: [main, a, b, c, { ...node(YOU), main: true }], paths })
+
+      moveComputer(game, COMPUTER)
+      expect(kindsOf(game)).toEqual(['basic', 'link', 'defense', 'cannon', 'basic'])
+
+      // The link is set with the next move.
+      moveComputer(game, COMPUTER)
+      expect(game.nodes[1]?.linkedTo).toBe(0)
+    })
+
+    it('links to the node that produces the most if the main node is not next to it', () => {
+      const game = star(choosing(COMPUTER), choosing(COMPUTER, 1), choosing(COMPUTER, 2))
+      become(game, 0, 'link')
+
+      moveComputer(game, COMPUTER)
+
+      expect(game.nodes[0]?.linkedTo).toBe(2)
+    })
+
+    it('does not send to a shield that blocks its balls, but to another node', () => {
+      const only = star(mine, choosing(YOU))
+      become(only, 1, 'shield')
+      const both = star(mine, choosing(YOU), node(YOU, 9))
+      become(both, 1, 'shield')
+
+      expect(choice(only)).toBeNull()
+      expect(choice(both)).toBe(2)
+    })
+
+    it('discharges at a shield, and sends nothing after it', () => {
+      const game = star(node(COMPUTER, 20, 20), choosing(YOU))
+      become(game, 1, 'shield', 5)
+
+      expect(choice(game)).toBeNull()
+      expect(game.balls).toMatchObject([{ to: 1, energy: 20 }])
+    })
+
+    it('knows that the discharge of a cannon leaves less time to produce', () => {
+      // Produces 5 until an ordinary discharge arrives, and a third of that until a fast one does.
+      const theirs = { ...node(YOU, 5, 20), type: { ...node(YOU, 5, 20).type, production: 1 } }
+      const cannon = star(choosing(COMPUTER), { ...theirs, main: true })
+      become(cannon, 0, 'cannon', 9)
+      const defense = star(choosing(COMPUTER), { ...theirs, main: true })
+      become(defense, 0, 'defense', 9)
+
+      moveComputer(cannon, COMPUTER)
+      moveComputer(defense, COMPUTER)
+
+      expect(cannon.balls).toHaveLength(1)
+      expect(defense.balls).toHaveLength(0)
+    })
   })
 })

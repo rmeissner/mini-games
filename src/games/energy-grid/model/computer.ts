@@ -1,10 +1,10 @@
-// The moves of the computer player. It reads the game, and sends, discharges and upgrades like a
-// player does. It looks only at the current state, without randomness, so the same situation gives
+// The moves of the computer player. It reads the game, and sends, discharges, upgrades and links
+// like a player does. It looks only at the current state, without randomness, so the same situation gives
 // the same moves.
 
 import { BALL_SPEED, type ReadonlyBall } from './ball'
 import type { Game, ReadonlyGame } from './game'
-import type { Player } from './level'
+import type { NodeType, Player } from './level'
 import type { ReadonlyNode } from './node'
 
 /** With less energy than this, a node that is under attack stops sending to collect again. */
@@ -22,6 +22,7 @@ const SAVE_UNTIL_LEVEL = 2
  * a node, as growing is worth more.
  */
 export function moveComputer(game: Game, player: Player): void {
+  setLinks(game, player)
   const targets = targetsOf(game, player)
   const steps = stepsToFront(game, player, targets)
   game.nodes.forEach((node, index) => {
@@ -34,10 +35,46 @@ export function moveComputer(game: Game, player: Player): void {
       return
     }
     if (discharged) return
-    if (saving) game.upgrade(player, index)
+    if (saving) game.upgrade(player, index, chooseType(game, player, index))
     const next = target ?? towardsFront(game, index, steps)
-    game.setFlow(player, index, isInDanger(game, player, index) ? null : next)
+    if (next === null || isInDanger(game, player, index)) game.setFlow(player, index, null)
+    else sendUnlessBlocked(game, player, index, next)
   })
+}
+
+/** Links each node that can link to the main node, or else to the one that produces the most. */
+function setLinks(game: Game, player: Player): void {
+  game.nodes.forEach((node, index) => {
+    if (node.owner !== player || !node.type.link) return
+    const [best] = game.nodes
+      .filter((other) => game.canLink(index, other.index))
+      .sort((a, b) => Number(b.main) - Number(a.main) || b.production - a.production)
+    game.setLink(player, index, best?.index ?? null)
+  })
+}
+
+/**
+ * What a node becomes, by its place: next to the main node, the first one links and all others
+ * defend. Those further away are cannons. In simulated games, this was about as good as only
+ * defending against a player who stops at level 2, and better against one who goes on to level 3.
+ */
+function chooseType(game: ReadonlyGame, player: Player, index: number): NodeType | undefined {
+  const own = game.nodes.filter((node) => node.owner === player)
+  const isNextToMain = own.some((node) => node.main && game.hasPath(index, node.index))
+  const nextToMain = own.some((node) => node.type.link) ? 'defense' : 'link'
+  const kind = isNextToMain ? nextToMain : 'cannon'
+  return game.nodes[index]?.type.choices.find((type) => type.kind === kind)
+}
+
+/** Sends to a node, or stops if a shield would only be charged by it. */
+function sendUnlessBlocked(game: Game, player: Player, from: number, to: number): void {
+  game.setFlow(player, from, isBlocked(game, player, from, to) ? null : to)
+}
+
+/** Whether ordinary balls from one node to another would become energy of someone else. */
+function isBlocked(game: ReadonlyGame, player: Player, from: number, to: number): boolean {
+  const energy = game.nodes[from]?.ballEnergy ?? 0
+  return game.nodes[to]?.ownerOf({ player, energy }) !== player
 }
 
 /** Whether a node should get full to be upgraded. Not under attack, as it would then be empty. */
@@ -48,8 +85,8 @@ function isSaving(game: ReadonlyGame, player: Player, index: number): boolean {
 }
 
 /**
- * Discharges a node if that takes the target, and then keeps sending there, as a stream is the best
- * defence of an empty node. false, and nothing happens, if it does not.
+ * Discharges a node if that takes the target, and then keeps sending there, unless a shield blocks
+ * that, as a stream is the best defence of an empty node. false, and nothing happens, if it does not.
  */
 function dischargeToTake(game: Game, player: Player, from: number, to: number): boolean {
   const node = game.nodes[from]
@@ -58,11 +95,11 @@ function dischargeToTake(game: Game, player: Player, from: number, to: number): 
   const attack = attackOn(game, player, from)
   // The empty node would be lost. Balls from the target are met by the discharge on the way.
   if (attack.some((ball) => ball.from !== to)) return false
-  const needed = energyOf(attack) + energyToDischarge(game, player, goal)
+  const needed = energyOf(attack) + energyToDischarge(game, player, node, goal)
   if (node.energy <= needed + SPARE_ENERGY) return false
   game.discharge(player, from, to)
   // Only now, as a discharge clears the flow.
-  game.setFlow(player, from, to)
+  sendUnlessBlocked(game, player, from, to)
   return true
 }
 
@@ -87,14 +124,16 @@ function neighbors(game: ReadonlyGame, node: number): number[] {
 
 /**
  * The neighbor that the player does not own and that needs the least energy to take, or null if
- * the player owns all neighbors.
+ * the player owns all neighbors. One with a shield that blocks is taken only if there is no other.
  */
 function easiestToTake(game: ReadonlyGame, player: Player, from: number): number | null {
+  const others = neighbors(game, from).filter((index) => game.nodes[index]?.owner !== player)
+  const open = others.filter((index) => !isBlocked(game, player, from, index))
   let easiest: number | null = null
   let least = Number.POSITIVE_INFINITY
-  for (const index of neighbors(game, from)) {
+  for (const index of open.length > 0 ? open : others) {
     const node = game.nodes[index]
-    if (node === undefined || node.owner === player) continue
+    if (node === undefined) continue
     const needed = energyToTake(game, player, node)
     if (needed < least) {
       easiest = index
@@ -121,9 +160,15 @@ function energyToTake(game: ReadonlyGame, player: Player, node: ReadonlyNode): n
 }
 
 /** Like `energyToTake`, but a node of others goes on producing until the discharge arrives. */
-function energyToDischarge(game: ReadonlyGame, player: Player, node: ReadonlyNode): number {
+function energyToDischarge(
+  game: ReadonlyGame,
+  player: Player,
+  from: ReadonlyNode,
+  node: ReadonlyNode,
+): number {
   if (node.owner === null) return energyToTake(game, player, node)
-  const held = Math.min(node.capacity, node.energy + node.production / BALL_SPEED)
+  const seconds = 1 / (BALL_SPEED * from.type.dischargeSpeed)
+  const held = Math.min(node.capacity, node.energy + node.production * seconds)
   const emptying = held / node.damage
   return node.main ? emptying : emptying + node.type.capacity * FILLED_BY_DISCHARGE
 }
