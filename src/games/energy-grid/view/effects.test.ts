@@ -61,7 +61,7 @@ describe('energy grid effects', () => {
     const game = new Game(LEVEL)
     const effects = createEffects({ matches: false })
     effects.follow(stateOf(game))
-    game.setFlow(YOU, 0, 1)
+    game.setRoute(YOU, 0, [1])
 
     // The first ball arrives, and half a second later the second one.
     game.advance(5.1)
@@ -89,7 +89,7 @@ describe('energy grid effects', () => {
     effects.follow(stateOf(game))
     expect(effects.state.pulses).toEqual([{ node: 0, owner: YOU, age: 0 }])
 
-    game.discharge(COMPUTER, 1, 0)
+    game.discharge(COMPUTER, 1, [0])
     game.advance(6)
     effects.follow(stateOf(game))
     expect(effects.state.pulses.slice(1)).toEqual([{ node: 0, owner: null, age: 0 }])

@@ -86,7 +86,7 @@ describe('node', () => {
     const sending = node(0, 2)
     expect(sending.nextBall()).toBeNull()
 
-    sending.sendTo(1)
+    sending.sendTo([1])
     expect(sending.nextBall()).toEqual(new Ball({ player: 0, from: 3, to: 1, energy: 1 }))
     for (let step = 1; step < 30; step++) expect(sending.nextBall()).toBeNull()
     expect(sending.nextBall()).not.toBeNull()
@@ -102,7 +102,7 @@ describe('node', () => {
 
     for (const sending of [weak, strong]) {
       sending.receive(0, 4)
-      sending.sendTo(1)
+      sending.sendTo([1])
     }
 
     expect(weak.nextBall()?.energy).toBe(1)
@@ -206,13 +206,13 @@ describe('node', () => {
     expect(attacked.energy).toBeCloseTo(capacity - 10 * damage)
 
     const sending = upgradedNode(level, 2)
-    sending.sendTo(1)
+    sending.sendTo([1])
     expect(sending.nextBall()?.energy).toBeCloseTo(ball)
   })
 
   it('uses up all energy for an upgrade, and keeps its flow', () => {
     const upgraded = node(0, 10)
-    upgraded.sendTo(1)
+    upgraded.sendTo([1])
 
     upgraded.upgrade()
 
@@ -267,6 +267,15 @@ describe('node', () => {
 
     expect(attacked).toMatchObject({ owner: null, charger: 1, level: 1, capacity: 10 })
     expect(attacked.energy).toBeCloseTo(40 - 30 / 0.81)
+  })
+
+  it('drops its route when it is lost', () => {
+    const attacked = node(0, 3)
+    attacked.sendTo([1, 2])
+
+    attacked.receive(1, 5)
+
+    expect(attacked.route).toEqual([])
   })
 
   it('is at level 1 after one ball that empties and captures it', () => {
@@ -328,10 +337,10 @@ describe('node', () => {
     const cannon = choosingNode()
     cannon.upgrade(CANNON)
     cannon.receive(0, 20)
-    cannon.sendTo(1)
+    cannon.sendTo([1])
 
     expect(cannon.nextBall()?.speed).toBe(BALL_SPEED)
-    expect(cannon.discharge(1)?.speed).toBe(BALL_SPEED * 3)
+    expect(cannon.discharge([1])?.speed).toBe(BALL_SPEED * 3)
   })
 
   it('produces half as much as a shield', () => {

@@ -176,10 +176,10 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     const { drag } = state
     if (!drag) return
     state.drag = undefined
-    const [to = null] = drag.route
-    // Without a target, setting the flow stops it.
-    if (drag.action === 'send' || drag.action === 'store') game.setFlow(YOU, drag.from, to)
-    else if (drag.action === 'discharge' && to !== null) game.discharge(YOU, drag.from, to)
+    const { from, route, action } = drag
+    // To store, the route is empty, which stops the node.
+    if (action === 'send' || action === 'store') game.setRoute(YOU, from, route)
+    else if (action === 'discharge') game.discharge(YOU, from, route)
     changed()
   }
 

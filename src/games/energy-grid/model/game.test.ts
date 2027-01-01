@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BALL_SPEED } from './ball'
 import { Game } from './game'
 import {
   COMPUTER,
@@ -61,8 +62,8 @@ function duel(...attackers: Player[]): Game {
     [3, 0],
   ]
   const fight = new Game({ nodes: [...mains, ...others], paths })
-  if (attackers.includes(YOU)) fight.setFlow(YOU, 2, 1)
-  if (attackers.includes(COMPUTER)) fight.setFlow(COMPUTER, 3, 0)
+  if (attackers.includes(YOU)) fight.setRoute(YOU, 2, [1])
+  if (attackers.includes(COMPUTER)) fight.setRoute(COMPUTER, 3, [0])
   return fight
 }
 
@@ -75,7 +76,7 @@ function other(player: Player | null): Player | null {
 describe('game', () => {
   it('sends 2 balls of 1 energy per second', () => {
     const sending = game()
-    sending.setFlow(YOU, 0, 2)
+    sending.setRoute(YOU, 0, [2])
 
     sending.advance(2)
 
@@ -86,7 +87,7 @@ describe('game', () => {
 
   it('brings a ball to the other node in 5 seconds', () => {
     const sending = game()
-    sending.setFlow(YOU, 0, 1)
+    sending.setRoute(YOU, 0, [1])
 
     sending.advance(4.9)
     expect(sending.nodes[1]?.energy).toBe(0)
@@ -96,7 +97,7 @@ describe('game', () => {
 
   it('passes on what an empty node produces, once it is enough for a ball', () => {
     const sending = game(node(YOU, 0, { type: { ...TYPE, production: 0.5 } }))
-    sending.setFlow(YOU, 0, 1)
+    sending.setRoute(YOU, 0, [1])
 
     sending.advance(1.9)
     expect(sending.balls).toHaveLength(0)
@@ -107,17 +108,17 @@ describe('game', () => {
 
   it('changes and stops the flow, which never lets a node send faster', () => {
     const sending = game()
-    sending.setFlow(YOU, 0, 1)
+    sending.setRoute(YOU, 0, [1])
     sending.advance(0.1)
 
-    sending.setFlow(YOU, 0, null)
-    sending.setFlow(YOU, 0, 2)
+    sending.setRoute(YOU, 0, [])
+    sending.setRoute(YOU, 0, [2])
     sending.advance(0.3)
     expect(sending.balls).toHaveLength(1)
     sending.advance(0.2)
     expect(sending.balls.map((ball) => ball.to)).toEqual([1, 2])
 
-    sending.setFlow(YOU, 0, null)
+    sending.setRoute(YOU, 0, [])
     sending.advance(2)
     expect(sending.balls).toHaveLength(2)
   })
@@ -125,17 +126,17 @@ describe('game', () => {
   it('ignores moves from nodes of others, and to nodes without a path', () => {
     const unchanged = game()
 
-    unchanged.setFlow(COMPUTER, 0, 1)
-    unchanged.setFlow(YOU, 1, 0)
-    unchanged.setFlow(YOU, 0, 3)
+    unchanged.setRoute(COMPUTER, 0, [1])
+    unchanged.setRoute(YOU, 1, [0])
+    unchanged.setRoute(YOU, 0, [3])
 
     expect(unchanged.nodes.map(({ flow }) => flow)).toEqual([null, null, null, null])
   })
 
   it('returns where balls met, each place once', () => {
     const match = game()
-    match.setFlow(YOU, 0, 2)
-    match.setFlow(COMPUTER, 2, 0)
+    match.setRoute(YOU, 0, [2])
+    match.setRoute(COMPUTER, 2, [0])
 
     // Each side sends its 10 balls, which all meet.
     const meetings = match.advance(15)
@@ -147,8 +148,8 @@ describe('game', () => {
 
   it('stops a lost node from sending, but not the balls that are on their way', () => {
     const attacked = game(node(YOU), node(YOU, 5))
-    attacked.setFlow(YOU, 1, 0)
-    attacked.setFlow(COMPUTER, 2, 1)
+    attacked.setRoute(YOU, 1, [0])
+    attacked.setRoute(COMPUTER, 2, [1])
 
     // The node has sent all its 5 balls, and only the first one has arrived.
     attacked.advance(5.1)
@@ -166,7 +167,7 @@ describe('game', () => {
       const nodes = [node(null), ...list.map((owner) => node(owner, 1, { main: true }))]
       const charged = new Game({ nodes, paths: list.map((_, index): Path => [index + 1, 0]) })
       list.forEach((owner, index) => {
-        charged.setFlow(owner, index + 1, 0)
+        charged.setRoute(owner, index + 1, [0])
       })
       charged.advance(5.1)
 
@@ -192,7 +193,7 @@ describe('game', () => {
     over.advance(6)
     const end = structuredClone(over)
 
-    over.setFlow(YOU, 2, null)
+    over.setRoute(YOU, 2, [])
     over.advance(10)
 
     expect(over).toEqual(end)
@@ -201,8 +202,8 @@ describe('game', () => {
   it('does not depend on how the time is split', () => {
     const whole = new Game(LEVEL_1)
     const split = new Game(LEVEL_1)
-    whole.setFlow(YOU, 8, 6)
-    split.setFlow(YOU, 8, 6)
+    whole.setRoute(YOU, 8, [6])
+    split.setRoute(YOU, 8, [6])
 
     whole.advance(10)
     for (let frame = 0; frame < 1000; frame++) split.advance(0.01)
@@ -223,8 +224,8 @@ describe('game', () => {
       [7, 4],
       [4, 1],
     ] as const) {
-      match.setFlow(YOU, from, to)
-      match.setFlow(COMPUTER, mirror[from] ?? 0, mirror[to] ?? 0)
+      match.setRoute(YOU, from, [to])
+      match.setRoute(COMPUTER, mirror[from] ?? 0, [mirror[to] ?? 0])
       match.advance(12)
 
       match.nodes.forEach((mine, index) => {
@@ -266,10 +267,156 @@ describe('game', () => {
     // Fills it again, as the upgrade has used up its energy.
     const cannon = upgrading.nodes[0] as EnergyNode
     cannon.receive(YOU, 20)
-    upgrading.discharge(YOU, 0, 1)
+    upgrading.discharge(YOU, 0, [1])
     // A third of the 5 seconds that a stream takes.
     upgrading.advance(1.7)
     expect(upgrading.nodes[1]).toMatchObject({ owner: YOU })
+  })
+
+  describe('along a route', () => {
+    /**
+     * Your main node 0, then node 1 of yours, then node 2. The main node 3 of the computer has a
+     * path to 1 and 2.
+     */
+    function line(middle = node(YOU, 5), end = node(null), start = node(YOU, 10)): Game {
+      const theirs = node(COMPUTER, 10, { main: true })
+      const paths: Path[] = [
+        [0, 1],
+        [1, 2],
+        [1, 3],
+        [2, 3],
+      ]
+      return new Game({ nodes: [{ ...start, main: true }, middle, end, theirs], paths })
+    }
+
+    it('lets balls pass own nodes, which it does not change', () => {
+      const sending = line()
+      const before = structuredClone(sending.nodes[1])
+      sending.setRoute(YOU, 0, [1, 2])
+
+      // 5 seconds for each path.
+      sending.advance(9.9)
+      expect(sending.nodes[2]?.energy).toBe(0)
+      sending.advance(0.1)
+
+      expect(sending.nodes[2]).toMatchObject({ charger: YOU, energy: 1 })
+      expect(sending.nodes[1]).toEqual(before)
+    })
+
+    it.each([
+      ['a shield', { shield: true }],
+      ['a link', { link: true }],
+    ])('lets balls pass %s as they are', (_, changes) => {
+      const sending = line(node(YOU, 5, { type: { ...TYPE, ...changes } }))
+      sending.setLink(YOU, 1, 0)
+      sending.setRoute(YOU, 0, [1, 2])
+
+      sending.advance(5)
+
+      expect(sending.balls[0]).toMatchObject({ from: 1, to: 2, energy: 1 })
+      expect(sending.nodes[1]?.energy).toBe(5)
+    })
+
+    it('leaves the route of a node on the way, which goes on as without it', () => {
+      const sending = line()
+      const alone = line()
+      for (const either of [sending, alone]) either.setRoute(YOU, 1, [3])
+      sending.setRoute(YOU, 0, [1, 2])
+
+      sending.advance(7)
+      alone.advance(7)
+
+      expect(sending.nodes[1]).toEqual(alone.nodes[1])
+      expect(sending.balls.filter((ball) => ball.from === 1 && ball.to === 2)).not.toEqual([])
+    })
+
+    it.each([
+      // 6 takes all 5, and leaves 1 in the neutral node, which the first ball cancels out.
+      ['neutral', 6, { owner: null, charger: null, energy: 0 }],
+      ['of the computer', 100, { owner: COMPUTER, energy: 4 }],
+    ])(
+      'lets balls arrive at a node on the way that is %s, until it is yours',
+      (_, attack, left) => {
+        const sending = line()
+        sending.setRoute(YOU, 0, [1, 2])
+        const middle = sending.nodes[1] as EnergyNode
+        middle.receive(COMPUTER, attack)
+
+        sending.advance(5)
+        expect(middle).toMatchObject(left)
+        expect(sending.balls.filter((ball) => ball.from === 1)).toEqual([])
+        expect(sending.nodes[0]?.route).toEqual([1, 2])
+
+        middle.receive(YOU, 100)
+        sending.advance(0.5)
+        expect(sending.balls.filter((ball) => ball.from === 1)).toMatchObject([{ to: 2 }])
+      },
+    )
+
+    it('lets balls meet on a later path', () => {
+      const sending = line(node(YOU, 5), node(COMPUTER, 1), node(YOU, 1))
+      sending.setRoute(YOU, 0, [1, 2])
+      sending.advance(5)
+
+      sending.discharge(COMPUTER, 2, [1])
+      const meetings = sending.advance(2.5)
+
+      expect(meetings).toMatchObject([{ from: 1, to: 2 }])
+      expect(meetings[0]?.progress).toBeCloseTo(0.5)
+      expect(sending.balls).toEqual([])
+    })
+
+    it('takes a discharge along it, at the speed of a cannon', () => {
+      const cannon = node(YOU, 10, { type: { ...TYPE, dischargeSpeed: 3 } })
+      const sending = line(node(YOU, 5), node(null), cannon)
+
+      sending.discharge(YOU, 0, [1, 2])
+      // A third of the 5 seconds for each path.
+      sending.advance(1.7)
+      expect(sending.balls).toMatchObject([{ from: 1, to: 2, energy: 10, speed: BALL_SPEED * 3 }])
+      sending.advance(1.7)
+
+      expect(sending.nodes[2]).toMatchObject({ owner: YOU, energy: 5 })
+      expect(sending.nodes[1]?.energy).toBe(5)
+    })
+
+    it.each([
+      ['starts without a path', [3]],
+      ['has a gap later', [1, 2, 3]],
+      ['visits a node twice', [1, 2, 1]],
+      ['leads back to its node', [1, 2, 0]],
+      ['goes on over a neutral node', [1, 3, 4]],
+      ['goes on over a node of the computer', [1, 4, 3]],
+    ])('is not set or discharged along if it %s', (_, route) => {
+      const own = [node(YOU, 10, { main: true }), node(YOU, 10), node(YOU, 10)]
+      const others = [node(null), node(COMPUTER, 10, { main: true })]
+      const paths: Path[] = [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+        [1, 3],
+        [1, 4],
+        [3, 4],
+      ]
+      const sending = new Game({ nodes: [...own, ...others], paths })
+      sending.setRoute(YOU, 0, [2])
+
+      sending.setRoute(YOU, 0, route)
+      sending.discharge(YOU, 0, route)
+
+      expect(sending.nodes[0]).toMatchObject({ route: [2], energy: 10 })
+      expect(sending.balls).toEqual([])
+    })
+
+    it('is not discharged along if it is empty', () => {
+      const sending = line()
+      sending.setRoute(YOU, 0, [1])
+
+      sending.discharge(YOU, 0, [])
+
+      expect(sending.nodes[0]).toMatchObject({ route: [1], energy: 10 })
+      expect(sending.balls).toEqual([])
+    })
   })
 
   describe('with a shield of level 2', () => {
@@ -288,7 +435,7 @@ describe('game', () => {
 
     it('is charged by weak balls, also by many that arrive together', () => {
       const attacked = shielded(4)
-      for (const from of [1, 2, 3]) attacked.setFlow(COMPUTER, from, 0)
+      for (const from of [1, 2, 3]) attacked.setRoute(COMPUTER, from, [0])
 
       // The first ball of each arrives.
       attacked.advance(5.1)
@@ -298,7 +445,7 @@ describe('game', () => {
 
     it('takes half of the damage of a stronger ball', () => {
       const attacked = shielded(12)
-      attacked.discharge(COMPUTER, 1, 0)
+      attacked.discharge(COMPUTER, 1, [0])
 
       attacked.advance(5.1)
 
@@ -339,7 +486,7 @@ describe('game', () => {
       expect(linking.nodes[0]?.linkedTo).toBe(2)
       expect(linking.nodes[2]).toMatchObject({ capacity: 20, production: 2, damage: 0.5 })
       // A ball has the energy of half a second.
-      linking.setFlow(YOU, 2, 3)
+      linking.setRoute(YOU, 2, [3])
       linking.advance(STEP)
       expect(linking.balls).toMatchObject([{ energy: 2 }])
     })
@@ -387,7 +534,7 @@ describe('game', () => {
     it('ends the link when the linking node is lost', () => {
       const linking = linked()
       linking.setLink(YOU, 0, 2)
-      linking.discharge(COMPUTER, 3, 0)
+      linking.discharge(COMPUTER, 3, [0])
       linking.advance(5.1)
 
       expect(linking.nodes[0]).toMatchObject({ owner: COMPUTER, linkedTo: null })
@@ -418,7 +565,7 @@ describe('game', () => {
 
   it('does not upgrade once it is over', () => {
     const over = game(node(YOU, 10), node(YOU, 10), node(COMPUTER))
-    over.discharge(YOU, 0, 2)
+    over.discharge(YOU, 0, [2])
     over.advance(5)
     expect(over.winner).toBe(YOU)
 
@@ -430,7 +577,7 @@ describe('game', () => {
   it('discharges all energy as one ball, and keeps the empty node', () => {
     const sending = game()
 
-    sending.discharge(YOU, 0, 1)
+    sending.discharge(YOU, 0, [1])
 
     expect(sending.balls).toMatchObject([{ player: YOU, from: 0, to: 1, energy: 10 }])
     expect(sending.nodes[0]).toMatchObject({ owner: YOU, energy: 0 })
@@ -438,10 +585,10 @@ describe('game', () => {
 
   it('breaks through a stream of small balls, and arrives with the rest', () => {
     const sending = game(node(YOU, 15, { type: { ...TYPE, capacity: 30 } }))
-    sending.setFlow(COMPUTER, 2, 0)
+    sending.setRoute(COMPUTER, 2, [0])
     sending.advance(1)
 
-    sending.discharge(YOU, 0, 2)
+    sending.discharge(YOU, 0, [2])
     sending.advance(5)
 
     expect(sending.nodes[0]?.owner).toBe(YOU)
@@ -452,7 +599,7 @@ describe('game', () => {
   it('takes a node with a discharge', () => {
     const sending = game()
 
-    sending.discharge(YOU, 0, 1)
+    sending.discharge(YOU, 0, [1])
     sending.advance(5)
 
     expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 5 })
@@ -466,10 +613,10 @@ describe('game', () => {
       [1, 2],
     ] as const
     const chain = new Game({ nodes: [yours, node(null), node(null), theirs], paths })
-    chain.discharge(YOU, 0, 1)
+    chain.discharge(YOU, 0, [1])
     chain.advance(5)
 
-    chain.discharge(YOU, 1, 2)
+    chain.discharge(YOU, 1, [2])
     chain.advance(5)
 
     expect(chain.nodes[2]).toMatchObject({ owner: null, charger: YOU, energy: 5 })
@@ -483,7 +630,7 @@ describe('game', () => {
     const sending = game(yours)
     const nodes = structuredClone(sending.nodes)
 
-    sending.discharge(YOU, from, to)
+    sending.discharge(YOU, from, [to])
 
     expect(sending.balls).toEqual([])
     expect(sending.nodes).toEqual(nodes)
@@ -491,9 +638,9 @@ describe('game', () => {
 
   it('sends nothing after a discharge, and collects again', () => {
     const sending = game(node(YOU, 10, { type: { ...TYPE, production: 2 } }))
-    sending.setFlow(YOU, 0, 1)
+    sending.setRoute(YOU, 0, [1])
 
-    sending.discharge(YOU, 0, 2)
+    sending.discharge(YOU, 0, [2])
     sending.advance(1)
 
     expect(sending.nodes[0]?.flow).toBeNull()

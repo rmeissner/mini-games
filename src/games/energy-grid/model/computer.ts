@@ -31,13 +31,13 @@ export function moveComputer(game: Game, player: Player): void {
     const saving = isSaving(game, player, index)
     const discharged = target !== undefined && dischargeToTake(game, player, index, target)
     if (saving && !node.canUpgrade) {
-      game.setFlow(player, index, null)
+      game.setRoute(player, index, [])
       return
     }
     if (discharged) return
     if (saving) game.upgrade(player, index, chooseType(game, player, index))
     const next = target ?? towardsFront(game, index, steps)
-    if (next === null || isInDanger(game, player, index)) game.setFlow(player, index, null)
+    if (next === null || isInDanger(game, player, index)) game.setRoute(player, index, [])
     else sendUnlessBlocked(game, player, index, next)
   })
 }
@@ -68,7 +68,7 @@ function chooseType(game: ReadonlyGame, player: Player, index: number): NodeType
 
 /** Sends to a node, or stops if a shield would only be charged by it. */
 function sendUnlessBlocked(game: Game, player: Player, from: number, to: number): void {
-  game.setFlow(player, from, isBlocked(game, player, from, to) ? null : to)
+  game.setRoute(player, from, isBlocked(game, player, from, to) ? [] : [to])
 }
 
 /** Whether ordinary balls from one node to another would become energy of someone else. */
@@ -97,8 +97,8 @@ function dischargeToTake(game: Game, player: Player, from: number, to: number): 
   if (attack.some((ball) => ball.from !== to)) return false
   const needed = energyOf(attack) + energyToDischarge(game, player, node, goal)
   if (node.energy <= needed + SPARE_ENERGY) return false
-  game.discharge(player, from, to)
-  // Only now, as a discharge clears the flow.
+  game.discharge(player, from, [to])
+  // Only now, as a discharge clears the route.
   sendUnlessBlocked(game, player, from, to)
   return true
 }

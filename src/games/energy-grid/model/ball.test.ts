@@ -45,6 +45,14 @@ describe('balls', () => {
     expect(moveBalls([ball(0, 0.4), oncoming(1, 0.4, { from: 2 })], 1).balls).toHaveLength(2)
   })
 
+  it('pass on to the next path at its start, as they were', () => {
+    // A bit beyond the end, as after a step that does not end just there.
+    const arrived = ball(0, 1.004, { speed: 0.6, onward: [2, 3] })
+
+    expect(arrived.passOn()).toEqual(ball(0, 0, { speed: 0.6, from: 1, to: 2, onward: [3] }))
+    expect(ball(0, 1).passOn()).toBeNull()
+  })
+
   it('meet when a faster one catches up', () => {
     expect(moveBalls([ball(0, 0.1, { speed: 0.6 }), ball(1, 0.3)], 1).balls).toEqual([])
   })

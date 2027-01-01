@@ -12,6 +12,8 @@ export interface BallStart {
   /** The nodes at the ends of its path, by their index. */
   readonly from: number
   readonly to: number
+  /** The nodes after `to` that it heads for, one after another. */
+  readonly onward?: readonly number[]
   readonly energy: number
   /** In paths per second. */
   readonly speed?: number
@@ -30,13 +32,16 @@ export class Ball implements BallStart {
   readonly from: number
   readonly to: number
   readonly speed: number
+  readonly onward: readonly number[]
   private readonly state: BallState
 
-  constructor({ player, from, to, energy, speed = BALL_SPEED, progress = 0 }: BallStart) {
+  constructor(start: BallStart) {
+    const { player, from, to, onward = [], energy, speed = BALL_SPEED, progress = 0 } = start
     this.player = player
     this.from = from
     this.to = to
     this.speed = speed
+    this.onward = onward
     this.state = { energy, progress }
   }
 
@@ -56,6 +61,19 @@ export class Ball implements BallStart {
     this.state.progress += this.speed * seconds
   }
 
+  /**
+   * The ball on the next path of its route, with the same energy and speed, or null if its route
+   * ends here.
+   */
+  passOn(): Ball | null {
+    const [to, ...onward] = this.onward
+    if (to === undefined) return null
+    const { player, energy, speed } = this
+    // It starts at 0, not with the rest of the last step: further on, it could already be behind a
+    // ball of another player that is about to arrive here, and the two would miss each other.
+    return new Ball({ player, from: this.to, to, onward, energy, speed })
+  }
+
   /** Takes the energy of the weaker ball from both. */
   cancelOut(other: Ball): void {
     const energy = Math.min(this.energy, other.energy)
@@ -70,7 +88,7 @@ export class Ball implements BallStart {
 }
 
 /** A ball for those who only read it. Only the game moves its balls. */
-export type ReadonlyBall = Omit<Ball, 'move' | 'cancelOut'>
+export type ReadonlyBall = Omit<Ball, 'move' | 'passOn' | 'cancelOut'>
 
 /** A place where balls of different players met and cancelled each other out. */
 export interface Meeting {

@@ -128,7 +128,7 @@ describe('computer', () => {
       [3, 1],
     ]
     const game = new Game({ nodes, paths })
-    game.setFlow(YOU, 3, 1)
+    game.setRoute(YOU, 3, [1])
     game.advance(0.1)
 
     expect(choice(game)).toBe(2)
@@ -206,7 +206,7 @@ describe('computer', () => {
       [0, 2],
     ]
     const game = new Game({ nodes, paths })
-    game.setFlow(YOU, attacker, 0)
+    game.setRoute(YOU, attacker, [0])
     game.advance(0.1)
 
     moveComputer(game, COMPUTER)
@@ -223,9 +223,9 @@ describe('computer', () => {
     const attacked = { ...node(COMPUTER, energy), main: true }
     const game = star(attacked, { ...node(sender, 1), main: true }, node())
     // A ball is on its way from node 1.
-    game.setFlow(sender, 1, 0)
+    game.setRoute(sender, 1, [0])
     game.advance(0.1)
-    game.setFlow(COMPUTER, 0, 2)
+    game.setRoute(COMPUTER, 0, [2])
 
     expect(choice(game)).toBe(expected)
   })
@@ -254,7 +254,7 @@ describe('computer', () => {
   it('neither saves nor upgrades under attack', () => {
     const attacked = { ...upgradable(10), main: true }
     const game = star(attacked, { ...node(YOU, 9), main: true })
-    game.setFlow(YOU, 1, 0)
+    game.setRoute(YOU, 1, [0])
     game.advance(0.1)
 
     expect(choice(game)).toBe(1)
@@ -289,8 +289,8 @@ describe('computer', () => {
 
     // The last node is lost, which stops it, and the first one is taken.
     const after = line(COMPUTER, null)
-    after.setFlow(COMPUTER, 1, 0)
-    after.setFlow(COMPUTER, 2, 1)
+    after.setRoute(COMPUTER, 1, [0])
+    after.setRoute(COMPUTER, 2, [1])
     moveComputer(after, COMPUTER)
 
     expect(flowsOf(after)).toEqual([1, 2, 3, null])
@@ -298,7 +298,7 @@ describe('computer', () => {
 
   it('stops a node that has nothing to do', () => {
     const game = new Game({ nodes: [node(COMPUTER), node(COMPUTER)], paths: [[0, 1]] })
-    game.setFlow(COMPUTER, 0, 1)
+    game.setRoute(COMPUTER, 0, [1])
 
     expect(choice(game)).toBeNull()
   })
