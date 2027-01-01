@@ -6,7 +6,8 @@
   width: min(100%, 34rem);
   /* All of the screen between the header and the button. */
   height: min(50rem, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem - 88px);
-  touch-action: manipulation;
+  /* Else the browser would scroll or zoom during a drag. */
+  touch-action: none;
 }
 
 /* The buttons below the board. */

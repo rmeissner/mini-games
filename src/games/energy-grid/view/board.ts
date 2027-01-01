@@ -3,11 +3,18 @@
 
 import type { SessionState } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
-import { drawBadge, drawMainGlow, drawNode, drawPulse, drawSelection } from './draw-node'
-import { drawArrow, drawLinks, drawPaths } from './draw-path'
+import {
+  drawBadge,
+  drawMainGlow,
+  drawNode,
+  drawPulse,
+  drawSelection,
+  drawStopSign,
+} from './draw-node'
+import { drawArrow, drawFingerLine, drawLinks, drawPaths } from './draw-path'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
-import { layoutBoard } from './layout'
+import { layoutBoard, type Point } from './layout'
 import { type Colors, centerOf } from './pen'
 
 export function drawBoard(
@@ -16,6 +23,7 @@ export function drawBoard(
   state: SessionState,
   effects: EffectsState,
   glow: DrawGlow,
+  finger: Point,
 ): void {
   const context = canvas.getContext('2d')
   const { width, height } = canvas.getBoundingClientRect()
@@ -29,9 +37,14 @@ export function drawBoard(
     return
   }
 
-  const { game, selected, mode } = state
+  const { game, selected, mode, drag } = state
+  // The node that letting go would send or discharge to.
+  const sends = drag?.action === 'send' || drag?.action === 'discharge'
+  const target = sends ? drag.route.at(-1) : undefined
   const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
-  drawPaths(pen, selected, mode)
+  drawPaths(pen, selected, mode, target)
+  // Below the nodes, so that it starts at the edge of its node.
+  if (drag && target === undefined) drawFingerLine(pen, drag.from, finger)
   game.nodes.forEach((node, index) => {
     if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
   })
@@ -46,11 +59,12 @@ export function drawBoard(
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
-  if (selected !== undefined) drawSelection(pen, selected, mode)
+  if (selected !== undefined) drawSelection(pen, selected, mode, target)
   // Above the rings of the selection, as these would cross out the signs.
   game.nodes.forEach((node, index) => {
     drawBadge(pen, node, centerOf(pen, index))
   })
+  if (drag?.action === 'store') drawStopSign(pen, drag.from)
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const spark of effects.sparks) drawSpark(pen, spark)
 }

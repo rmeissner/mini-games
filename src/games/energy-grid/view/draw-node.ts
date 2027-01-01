@@ -5,7 +5,7 @@ import type { ReadonlyNode } from '../model/node'
 import { canUse, type Mode } from '../session'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
-import { centerOf, colorsOf, type Pen } from './pen'
+import { centerOf, colorsOf, type Pen, radiusAt } from './pen'
 import { SIGNS } from './signs'
 
 /** A main node glows in the color of its owner. */
@@ -97,6 +97,27 @@ export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.restore()
 }
 
+/** A square in a disc at the top left of the node: letting go stops it from sending. */
+export function drawStopSign(pen: Pen, index: number): void {
+  const { context, colors, unit } = pen
+  const center = centerOf(pen, index)
+  // Away from the badge at the top right.
+  const away = (radiusAt(pen, index) + unit * 0.09) * Math.SQRT1_2
+  const x = center.x - away
+  const y = center.y - away
+  const size = Math.max(9, unit * 0.14)
+  context.beginPath()
+  context.arc(x, y, size, 0, 2 * Math.PI)
+  context.fillStyle = colors.selection
+  context.fill()
+  // The edge sets it apart from what is below it.
+  context.strokeStyle = colors.background
+  context.lineWidth = unit * 0.04
+  context.stroke()
+  context.fillStyle = colors.background
+  context.fillRect(x - size * 0.4, y - size * 0.4, size * 0.8, size * 0.8)
+}
+
 /** As many dots as the level, in a row below the number. Level 1 has none. */
 function drawLevel({ context, colors }: Pen, level: number, center: Point, radius: number): void {
   context.fillStyle = colors.text
@@ -173,21 +194,29 @@ function setDashes({ context, unit }: Pen, length: number): void {
 }
 
 /**
- * A strong ring around the selected node, and a thin one around those that it can send to. While
- * discharging, these get a strong broken ring instead, like a target. While linking, only those
- * that it can be linked to get a ring.
+ * A strong ring around the selected node, and a thin one around those that it can send to. The
+ * target of a drag gets a strong ring too. While discharging, the targets get a strong broken ring:
+ * all that can be reached, or only the one that a drag is on. While linking, only those that it can
+ * be linked to get a ring.
  */
-export function drawSelection(pen: Pen, selected: number, mode: Mode): void {
+export function drawSelection(
+  pen: Pen,
+  selected: number,
+  mode: Mode,
+  target: number | undefined,
+): void {
   const { context, colors, game, unit } = pen
   context.strokeStyle = colors.selection
   game.nodes.forEach((node, index) => {
     if (index !== selected && !canUse({ game, mode }, selected, index)) return
-    const isTarget = mode === 'discharge' && index !== selected
+    const broken =
+      mode === 'discharge' && index !== selected && (target === undefined || index === target)
+    const strong = index === selected || index === target || broken
     const radius = radiusOf(node, unit) + unit * 0.09
-    context.lineWidth = unit * (index === selected || isTarget ? 0.07 : 0.025)
+    context.lineWidth = unit * (strong ? 0.07 : 0.025)
     // A hexagon has sides as long as its radius.
     const length = node.main ? 6 * radius : 2 * Math.PI * radius
-    context.setLineDash(isTarget ? [length / 12, length / 12] : [])
+    context.setLineDash(broken ? [length / 12, length / 12] : [])
     traceShape(pen, node.main, centerOf(pen, index), radius)
     context.stroke()
   })

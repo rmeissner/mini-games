@@ -1,17 +1,26 @@
 // How paths look, with the links on them, and the arrows that show where the nodes send to.
 
 import { canUse, type Mode } from '../session'
+import type { Point } from './layout'
 import { centerOf, colorsOf, type Pen, pointTowards, radiusAt } from './pen'
 
-/** The paths, with those marked that the selected node can use in the current mode. */
-export function drawPaths(pen: Pen, selected: number | undefined, mode: Mode): void {
+/**
+ * The paths, with those marked that the selected node can use in the current mode. The one to the
+ * target of a drag is much wider.
+ */
+export function drawPaths(
+  pen: Pen,
+  selected: number | undefined,
+  mode: Mode,
+  target: number | undefined,
+): void {
   const { context, colors, game, unit } = pen
-  context.lineWidth = unit * 0.05
   for (const [a, b] of game.paths) {
     const other = a === selected ? b : a
     const isSelected = a === selected || b === selected
     const marked = isSelected && canUse({ game, mode }, selected, other)
     context.strokeStyle = marked ? colors.selection : colors.path
+    context.lineWidth = unit * (marked && other === target ? 0.13 : 0.05)
     const start = centerOf(pen, a)
     const end = centerOf(pen, b)
     context.beginPath()
@@ -19,6 +28,22 @@ export function drawPaths(pen: Pen, selected: number | undefined, mode: Mode): v
     context.lineTo(end.x, end.y)
     context.stroke()
   }
+}
+
+/** A faint line from a node to the finger, which shows where a drag comes from. */
+export function drawFingerLine(pen: Pen, from: number, finger: Point): void {
+  const { context, colors, unit } = pen
+  const start = centerOf(pen, from)
+  context.save()
+  context.globalAlpha = 0.5
+  context.strokeStyle = colors.selection
+  context.lineWidth = unit * 0.04
+  context.lineCap = 'round'
+  context.beginPath()
+  context.moveTo(start.x, start.y)
+  context.lineTo(finger.x, finger.y)
+  context.stroke()
+  context.restore()
 }
 
 /**

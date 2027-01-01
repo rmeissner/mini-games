@@ -4,7 +4,7 @@ import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { LEVEL_1 } from '../model/level'
-import { layoutBoard } from './layout'
+import { layoutBoard, type Point } from './layout'
 import { setupEnergyGrid } from './page'
 
 const SIZE = { left: 10, top: 60, width: 300, height: 500 }
@@ -68,8 +68,7 @@ function typeChoice(): HTMLDialogElement {
 
 /** Captures the node below your main node, fills it, and taps "Upgrade" for it. */
 function openTypeChoice(): void {
-  tap(8)
-  tap(6)
+  drag(8, 6)
   wait(16)
   tap(6)
   find(document, '[data-upgrade]').click()
@@ -80,17 +79,36 @@ function lose(): void {
   wait(70)
 }
 
-function tap(node: number, init: PointerEventInit = {}): void {
+function centerOf(node: number): Point {
   const center = layoutBoard(LEVEL_1.nodes, SIZE.width, SIZE.height).centers[node]
   if (!center) throw new Error(`Missing node: ${node}`)
-  const event = new PointerEvent('pointerdown', {
+  return center
+}
+
+/** Below all nodes. */
+const EMPTY: Point = { x: 5, y: SIZE.height - 5 }
+
+function pointer(type: string, { x, y }: Point, init: PointerEventInit = {}): void {
+  const event = new PointerEvent(type, {
     isPrimary: true,
     button: 0,
-    clientX: SIZE.left + center.x,
-    clientY: SIZE.top + center.y,
+    pointerId: 1,
+    clientX: SIZE.left + x,
+    clientY: SIZE.top + y,
     ...init,
   })
   find(document, 'canvas').dispatchEvent(event)
+}
+
+function tap(node: number): void {
+  pointer('pointerdown', centerOf(node))
+  pointer('pointerup', centerOf(node))
+}
+
+function drag(from: number, to: number, init: PointerEventInit = {}): void {
+  pointer('pointerdown', centerOf(from), init)
+  pointer('pointermove', centerOf(to), init)
+  pointer('pointerup', centerOf(to), init)
 }
 
 describe('energy grid view', () => {
@@ -100,7 +118,6 @@ describe('energy grid view', () => {
     const page = new DOMParser().parseFromString(indexHtml, 'text/html')
     document.body.innerHTML = page.body.innerHTML
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeContext())
-    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++requests, callback)
       return requests
@@ -112,6 +129,7 @@ describe('energy grid view', () => {
   })
 
   beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
     visit('#energy-grid')
     visit('#energy-grid/level-1')
     wait(0.1)
@@ -135,23 +153,64 @@ describe('energy grid view', () => {
     expect(numbers).toEqual(['10', '5', '5', '5', '10', '5', '5', '5', '10'])
   })
 
-  it('sends energy when your node and then a neighbour are tapped', () => {
-    tap(8)
-    tap(6)
+  it('sends energy along a drag from your node to a neighbour', () => {
+    drag(8, 6)
     wait(8)
 
     expect(Number(numbers[6])).toBeGreaterThan(0)
   })
 
   it.each([
-    ['another mouse button', { button: 2 }],
-    ['a second finger', { isPrimary: false }],
-  ])('ignores %s', (_, init) => {
-    tap(8, init)
-    tap(6, init)
+    ['taps on your node and then a neighbour', () => [8, 6].forEach(tap)],
+    ['a drag with another mouse button', () => drag(8, 6, { button: 2 })],
+    ['a drag with a second finger', () => drag(8, 6, { isPrimary: false })],
+    [
+      'a drag that the browser takes over',
+      () => {
+        pointer('pointerdown', centerOf(8))
+        pointer('pointermove', centerOf(6))
+        pointer('pointercancel', centerOf(6))
+        pointer('pointerup', centerOf(6))
+      },
+    ],
+    [
+      'a mouse that only hovers after a tap',
+      () => {
+        tap(8)
+        pointer('pointermove', centerOf(6))
+        pointer('pointerup', centerOf(6))
+      },
+    ],
+  ])('sends nothing after %s', (_, act) => {
+    act()
     wait(8)
 
     expect(numbers[6]).toBe('5')
+  })
+
+  it('stops sending after a drag into empty space', () => {
+    drag(8, 6)
+    pointer('pointerdown', centerOf(8))
+    pointer('pointermove', EMPTY)
+    pointer('pointerup', EMPTY)
+    wait(8)
+
+    expect(numbers[6]).toBe('5')
+  })
+
+  it('keeps sending after a tap at the edge of a node where the finger slips', () => {
+    // So small that the finger leaves the area of the node.
+    const small = new DOMRect(SIZE.left, SIZE.top, 120, 200)
+    drag(8, 6)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(small)
+    const center = layoutBoard(LEVEL_1.nodes, small.width, small.height).centers[8] as Point
+    pointer('pointerdown', { x: center.x + 20, y: center.y })
+    pointer('pointermove', { x: center.x + 26, y: center.y })
+    pointer('pointerup', { x: center.x + 26, y: center.y })
+    wait(5)
+
+    // It would have collected 20 without sending.
+    expect(Number(numbers.at(-1))).toBeLessThan(15)
   })
 
   it('disables Discharge until one of your nodes is selected', () => {
@@ -164,13 +223,13 @@ describe('energy grid view', () => {
     expect(discharge.getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('sends all energy as one ball when Discharge and then a neighbour are tapped', () => {
+  it('sends all energy as one ball with Discharge and then a drag to a neighbour', () => {
     const discharge = find<HTMLButtonElement>(document, '[data-discharge]')
     tap(8)
     discharge.click()
     expect(discharge.getAttribute('aria-pressed')).toBe('true')
 
-    tap(6)
+    drag(8, 6)
     wait(0.1)
 
     // The number of the ball, then those of the nodes, of which yours is the last.
@@ -192,8 +251,6 @@ describe('energy grid view', () => {
     upgrade.click()
     // Yours is the last node.
     expect(Number(numbers.at(-1))).toBeLessThan(10)
-
-    tap(8)
     expect(upgrade.disabled).toBe(true)
   })
 
@@ -230,8 +287,7 @@ describe('energy grid view', () => {
 
     expect(typeChoice().open).toBe(false)
     expect(textOf('[role="timer"]')).not.toBe(time)
-    // The node is still full, so it can be upgraded after all.
-    tap(6)
+    // The node is still selected and full, so it can be upgraded after all.
     expect(find<HTMLButtonElement>(document, '[data-upgrade]').disabled).toBe(false)
   })
 
@@ -249,19 +305,19 @@ describe('energy grid view', () => {
     tap(8)
     expect(link.hidden).toBe(true)
     // Stops your main node from sending, so that it fills up.
-    tap(6)
+    pointer('pointerdown', centerOf(8))
+    pointer('pointerup', EMPTY)
 
     tap(6)
     expect(link.hidden).toBe(false)
     link.click()
     expect(link.getAttribute('aria-pressed')).toBe('true')
     tap(8)
-    expect(link.hidden).toBe(true)
+    expect(link.getAttribute('aria-pressed')).toBe('false')
     wait(10)
     // More than your main node holds without a link. Yours is the last node.
     expect(Number(numbers.at(-1))).toBeGreaterThan(30)
 
-    tap(6)
     link.click()
     tap(8)
     wait(0.1)
