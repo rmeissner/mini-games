@@ -334,13 +334,13 @@ describe('node', () => {
     expect(cannon.discharge(1)?.speed).toBe(BALL_SPEED * 3)
   })
 
-  it('produces nothing as a shield', () => {
+  it('produces half as much as a shield', () => {
     const shield = choosingNode()
+    const defense = choosingNode()
     shield.upgrade(SHIELD)
+    defense.upgrade(DEFENSE)
 
-    shield.produce(10)
-
-    expect(shield).toMatchObject({ production: 0, energy: 0 })
+    expect(shield.production).toBeCloseTo(defense.production / 2)
   })
 
   it.each([2, 3, 4, 5])('blocks or weakens balls by its level as a shield of level %i', (level) => {

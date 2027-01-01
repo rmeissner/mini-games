@@ -72,7 +72,14 @@ describe('level 1', () => {
     expect(choicesOf(base)).toEqual([
       { ...base, kind: 'defense', choices: [] },
       { ...base, kind: 'cannon', armor: 0, dischargeSpeed: 3, choices: [] },
-      { ...base, kind: 'shield', armor: 0, production: 0, shield: true, choices: [] },
+      {
+        ...base,
+        kind: 'shield',
+        armor: 0,
+        production: base.production / 2,
+        shield: true,
+        choices: [],
+      },
       { ...base, kind: 'link', armor: 0, link: true, choices: [] },
     ])
   })
