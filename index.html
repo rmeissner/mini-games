@@ -84,12 +84,18 @@
           <button type="button" data-upgrade disabled>Upgrade</button>
           <button type="button" data-pause>Pause</button>
         </div>
-        <dialog class="result-dialog" aria-labelledby="energy-grid-result" aria-describedby="energy-grid-time">
+        <dialog class="result-dialog" data-result aria-labelledby="energy-grid-result" aria-describedby="energy-grid-time">
           <h2 id="energy-grid-result">Result</h2>
           <p id="energy-grid-time"></p>
           <div class="menu">
             <button type="button" data-play-again>Play again</button>
             <a class="button secondary" href="#energy-grid" data-back>Back</a>
+          </div>
+        </dialog>
+        <dialog class="result-dialog" data-type-choice aria-labelledby="energy-grid-types">
+          <h2 id="energy-grid-types">Choose a type</h2>
+          <div class="menu">
+            <button type="button" class="secondary" data-cancel>Cancel</button>
           </div>
         </dialog>
       </section>

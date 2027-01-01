@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Game } from './model/game'
-import { COMPUTER, type Level, type NodeType, YOU } from './model/level'
+import { COMPUTER, choicesOf, type Level, type NodeType, YOU } from './model/level'
 import { createSession, type Session } from './session'
 
 // Nodes of Level 1.
@@ -50,6 +50,36 @@ function won(): Session {
   session.tap(1)
   session.advance(8)
   return session
+}
+
+/** EASY_LEVEL with a full third node of yours, which has types to choose from. */
+const CHOICE_LEVEL: Level = {
+  ...EASY_LEVEL,
+  nodes: [
+    ...EASY_LEVEL.nodes,
+    {
+      column: 1,
+      row: 0,
+      main: false,
+      type: { ...PRODUCING, choices: choicesOf(PRODUCING) },
+      owner: YOU,
+      energy: 10,
+    },
+  ],
+}
+
+/** A session in which you are choosing the type of the third node. */
+function choosing(): Session {
+  const session = createSession({ level: CHOICE_LEVEL })
+  session.tap(2)
+  session.upgrade()
+  return session
+}
+
+function cannonOf(session: Session): NodeType {
+  const cannon = session.state.game.nodes[2]?.type.choices.find(({ kind }) => kind === 'cannon')
+  if (!cannon) throw new Error('No cannon to choose')
+  return cannon
 }
 
 /** A session in which your main node is about to be discharged. */
@@ -264,6 +294,79 @@ describe('energy grid session', () => {
 
     expect(session.state.game.winner).toBe(YOU)
     expect(session.state.game.nodes[2]?.level).toBe(1)
+  })
+
+  it('opens the choice of a type instead of upgrading, and ends the selection', () => {
+    const { state } = choosing()
+
+    expect(state.choosing).toBe(2)
+    expect(state.selected).toBeUndefined()
+    expect(state.game.nodes[2]?.level).toBe(1)
+  })
+
+  it('lets no time pass and ignores taps while a type is chosen', () => {
+    const session = choosing()
+    session.advance(10)
+    session.tap(0)
+
+    expect(session.state.time).toBe(0)
+    expect(session.state.selected).toBeUndefined()
+  })
+
+  it('upgrades to the chosen type, and goes on', () => {
+    const session = choosing()
+    session.choose(cannonOf(session))
+    session.advance(1)
+
+    expect(session.state.choosing).toBeUndefined()
+    expect(session.state.game.nodes[2]).toMatchObject({ level: 2, type: { kind: 'cannon' } })
+    expect(session.state.time).toBeCloseTo(1)
+  })
+
+  it('cancels the choice without an upgrade, and goes on', () => {
+    const session = choosing()
+    const cannon = cannonOf(session)
+    session.cancelChoice()
+    // Does nothing without an open choice.
+    session.choose(cannon)
+    session.advance(1)
+
+    expect(session.state.choosing).toBeUndefined()
+    expect(session.state.game.nodes[2]?.level).toBe(1)
+    expect(session.state.time).toBeCloseTo(1)
+  })
+
+  it.each([
+    ['choosing', (session: Session) => session.choose(cannonOf(session))],
+    ['cancelling', (session: Session) => session.cancelChoice()],
+  ])('keeps the choice open in a pause, and stays paused after %s', (_, end) => {
+    const session = choosing()
+    session.pause()
+    expect(session.state.choosing).toBe(2)
+
+    end(session)
+    session.advance(1)
+
+    expect(session.state).toMatchObject({ paused: true, time: 0, choosing: undefined })
+  })
+
+  it('ends the choice with a new game', () => {
+    const session = choosing()
+    session.start()
+
+    expect(session.state.choosing).toBeUndefined()
+  })
+
+  it('opens no choice after the end', () => {
+    const session = createSession({ level: CHOICE_LEVEL })
+    session.tap(0)
+    session.tap(1)
+    session.advance(8)
+    session.tap(2)
+    session.upgrade()
+
+    expect(session.state.game.winner).toBe(YOU)
+    expect(session.state.choosing).toBeUndefined()
   })
 
   it('starts over with a new game', () => {

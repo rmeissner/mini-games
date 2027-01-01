@@ -12,6 +12,7 @@ import { createGlow } from './glow'
 import { listenForTaps } from './input'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
+import { createTypeChoice } from './type-choice'
 
 /** The addresses of the pages. */
 const LEVELS_HASH = '#energy-grid'
@@ -28,8 +29,9 @@ export function setupEnergyGrid(): Page[] {
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const discharge = find<HTMLButtonElement>(page, '[data-discharge]')
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
-  const dialog = find<HTMLDialogElement>(page, 'dialog')
+  const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const session = createSession({ onChange: render })
+  const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const glow = createGlow()
   // Read when the level opens.
@@ -45,10 +47,13 @@ export function setupEnergyGrid(): Page[] {
     renderDischarge(discharge, session.state)
     renderUpgrade(upgrade, session.state)
     renderResult(dialog, session.state)
+    renderTypeChoice(session.state)
   }
 
   function showFrame(seconds: number): void {
-    const fading = effects.pass(seconds, session.state.paused)
+    const { paused, choosing } = session.state
+    // The effects stand still whenever the game does.
+    const fading = effects.pass(seconds, paused || choosing !== undefined)
     session.advance(seconds)
     // Once the game is over, the session reports nothing, but the effects still fade.
     if (fading && session.state.game.winner !== null) render()
@@ -66,6 +71,7 @@ export function setupEnergyGrid(): Page[] {
       stop?.()
       stop = undefined
       session.closeResult()
+      session.cancelChoice()
     }
   }
 

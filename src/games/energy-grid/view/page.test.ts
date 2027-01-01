@@ -59,7 +59,20 @@ function button(): HTMLElement {
 }
 
 function dialog(): HTMLDialogElement {
-  return find<HTMLDialogElement>(document, '[data-page="energy-grid-level"] dialog')
+  return find<HTMLDialogElement>(document, '[data-result]')
+}
+
+function typeChoice(): HTMLDialogElement {
+  return find<HTMLDialogElement>(document, '[data-type-choice]')
+}
+
+/** Captures the node below your main node, fills it, and taps "Upgrade" for it. */
+function openTypeChoice(): void {
+  tap(8)
+  tap(6)
+  wait(16)
+  tap(6)
+  find(document, '[data-upgrade]').click()
 }
 
 /** Long enough for the computer to win against a player who does nothing. */
@@ -93,6 +106,8 @@ describe('energy grid view', () => {
       return requests
     })
     vi.stubGlobal('cancelAnimationFrame', (request: number) => frames.delete(request))
+    // happy-dom lacks it, and the signs on the board need it.
+    vi.stubGlobal('Path2D', class {})
     pages = setupEnergyGrid()
   })
 
@@ -179,6 +194,51 @@ describe('energy grid view', () => {
     expect(upgrade.disabled).toBe(true)
     // Yours is the last node.
     expect(numbers.at(-1)).toBe('15')
+  })
+
+  it('offers the types of a full node, and stops the time meanwhile', () => {
+    openTypeChoice()
+    const time = textOf('[role="timer"]')
+    wait(5)
+
+    expect(typeChoice().open).toBe(true)
+    const offered = [...typeChoice().querySelectorAll('[data-type] span')]
+    expect(offered.map((name) => name.textContent)).toEqual(['Defense', 'Cannon'])
+    expect(textOf('[role="timer"]')).toBe(time)
+  })
+
+  it('upgrades to the chosen type, and goes on', () => {
+    openTypeChoice()
+    const time = textOf('[role="timer"]')
+    find(typeChoice(), '[data-type="cannon"]').click()
+    wait(2)
+
+    expect(typeChoice().open).toBe(false)
+    expect(textOf('[role="timer"]')).not.toBe(time)
+  })
+
+  it.each([
+    ['with Cancel', () => find(typeChoice(), '[data-cancel]').click()],
+    // As Escape does it.
+    ['when the pop-up is closed', () => typeChoice().close()],
+  ])('goes on without an upgrade %s', (_, end) => {
+    openTypeChoice()
+    const time = textOf('[role="timer"]')
+    end()
+    wait(2)
+
+    expect(typeChoice().open).toBe(false)
+    expect(textOf('[role="timer"]')).not.toBe(time)
+    // The node is still full, so it can be upgraded after all.
+    tap(6)
+    expect(find<HTMLButtonElement>(document, '[data-upgrade]').disabled).toBe(false)
+  })
+
+  it('closes the choice of a type when the level is left', () => {
+    openTypeChoice()
+    visit('#energy-grid')
+
+    expect(typeChoice().open).toBe(false)
   })
 
   it('shows the time that the game has run', () => {
