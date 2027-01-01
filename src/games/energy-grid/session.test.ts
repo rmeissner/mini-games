@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Difficulty } from './model/difficulty'
 import type { Game } from './model/game'
-import { COMPUTER, choicesOf, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
+import { COMPUTER, choicesOf, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
 import { createSession, type Session } from './session'
 
-// Nodes of Level 1.
+// Nodes of the diamond.
 const YOUR_MAIN = 8
 const LEFT = 6
 const RIGHT = 7
@@ -28,8 +28,8 @@ const PRODUCING: NodeType = {
 }
 const IDLE: NodeType = { ...PRODUCING, production: 0 }
 
-/** A level that you win by sending from your node 0 to the node 1 of the computer. */
-const EASY_LEVEL: Level = {
+/** A map that you win by sending from your node 0 to the node 1 of the computer. */
+const EASY_MAP: GameMap = {
   nodes: [
     { column: 0, row: 0, main: true, type: PRODUCING, owner: YOU, energy: 5 },
     { column: 0, row: 1, main: true, type: IDLE, owner: COMPUTER, energy: 0 },
@@ -37,8 +37,8 @@ const EASY_LEVEL: Level = {
   paths: [[0, 1]],
 }
 
-/** A level in which your node 0 runs empty when it sends. The computer cannot reach it. */
-const EMPTYING_LEVEL: Level = {
+/** A map in which your node 0 runs empty when it sends. The computer cannot reach it. */
+const EMPTYING_MAP: GameMap = {
   nodes: [
     { column: 0, row: 0, main: true, type: IDLE, owner: YOU, energy: 5 },
     { column: 0, row: 1, main: false, type: IDLE, owner: null, energy: 0 },
@@ -47,10 +47,10 @@ const EMPTYING_LEVEL: Level = {
   paths: [[0, 1]],
 }
 
-/** Level 1, in which you also own the nodes 1, 3, 4, 6 and 7. */
-const NETWORK_LEVEL: Level = {
-  ...LEVEL_1,
-  nodes: LEVEL_1.nodes.map((node, index) =>
+/** The diamond, in which you also own the nodes 1, 3, 4, 6 and 7. */
+const NETWORK_MAP: GameMap = {
+  ...DIAMOND,
+  nodes: DIAMOND.nodes.map((node, index) =>
     [1, 3, 4, LEFT, RIGHT].includes(index) ? { ...node, owner: YOU } : node,
   ),
 }
@@ -63,7 +63,7 @@ function draggedOver(way: readonly (number | null)[], session: Session = network
 }
 
 function network(): Session {
-  return createSession({ level: NETWORK_LEVEL })
+  return createSession({ map: NETWORK_MAP })
 }
 
 /**
@@ -71,7 +71,7 @@ function network(): Session {
  */
 function cutOff(): Session {
   const own = { column: 0, row: 0, main: false, type: IDLE, owner: YOU, energy: 5 }
-  const level: Level = {
+  const map: GameMap = {
     nodes: [
       { ...own, main: true },
       own,
@@ -86,7 +86,7 @@ function cutOff(): Session {
       [4, 2],
     ],
   }
-  const session = createSession({ level })
+  const session = createSession({ map })
   session.press(0)
   for (const node of [1, 2, 3]) session.dragTo(node)
   const game = session.state.game as Game
@@ -110,17 +110,17 @@ function drag(session: Session, from: number, to: number | null): void {
 }
 
 function won(): Session {
-  const session = createSession({ level: EASY_LEVEL })
+  const session = createSession({ map: EASY_MAP })
   drag(session, 0, 1)
   session.advance(8)
   return session
 }
 
-/** EASY_LEVEL with a full third node of yours, which has types to choose from. */
-const CHOICE_LEVEL: Level = {
-  ...EASY_LEVEL,
+/** EASY_MAP with a full third node of yours, which has types to choose from. */
+const CHOICE_MAP: GameMap = {
+  ...EASY_MAP,
   nodes: [
-    ...EASY_LEVEL.nodes,
+    ...EASY_MAP.nodes,
     {
       column: 1,
       row: 0,
@@ -134,7 +134,7 @@ const CHOICE_LEVEL: Level = {
 
 /** A session in which you are choosing the type of the third node. */
 function choosing(): Session {
-  const session = createSession({ level: CHOICE_LEVEL })
+  const session = createSession({ map: CHOICE_MAP })
   tap(session, 2)
   session.upgrade()
   return session
@@ -147,12 +147,12 @@ function cannonOf(session: Session): NodeType {
 }
 
 /**
- * A level in which your node 2 can link. It is next to your main node 0, and to the node 1 of the
+ * A map in which your node 2 can link. It is next to your main node 0, and to the node 1 of the
  * computer.
  */
-const LINK_LEVEL: Level = {
+const LINK_MAP: GameMap = {
   nodes: [
-    ...EASY_LEVEL.nodes,
+    ...EASY_MAP.nodes,
     { column: 1, row: 0, main: false, type: { ...PRODUCING, link: true }, owner: YOU, energy: 5 },
   ],
   paths: [
@@ -163,7 +163,7 @@ const LINK_LEVEL: Level = {
 
 /** A session in which the next press links your node 2. */
 function linking(): Session {
-  const session = createSession({ level: LINK_LEVEL })
+  const session = createSession({ map: LINK_MAP })
   tap(session, 2)
   session.toggleLink()
   return session
@@ -256,14 +256,14 @@ describe('energy grid session', () => {
   })
 
   it('selects another node of yours, and turns linking off', () => {
-    const level: Level = {
+    const map: GameMap = {
       nodes: [YOU, YOU].map((owner) => {
         const type = { ...PRODUCING, link: true }
         return { column: 0, row: 0, main: true, type, owner, energy: 1 }
       }),
       paths: [],
     }
-    const session = createSession({ level })
+    const session = createSession({ map })
     tap(session, 0)
     session.toggleLink()
     tap(session, 1)
@@ -305,7 +305,7 @@ describe('energy grid session', () => {
   })
 
   it('ends a drag when the choice of a type opens', () => {
-    const session = createSession({ level: CHOICE_LEVEL })
+    const session = createSession({ map: CHOICE_MAP })
     session.press(2)
     session.upgrade()
 
@@ -321,7 +321,7 @@ describe('energy grid session', () => {
 
   it('ends the drag and the selection when the node is lost', () => {
     const node = { column: 0, row: 0, type: IDLE }
-    const level: Level = {
+    const map: GameMap = {
       nodes: [
         { ...node, main: true, owner: YOU, energy: 5 },
         { ...node, main: false, owner: YOU, energy: 1 },
@@ -329,7 +329,7 @@ describe('energy grid session', () => {
       ],
       paths: [[1, 2]],
     }
-    const session = createSession({ level })
+    const session = createSession({ map })
     session.press(1)
     // Lets the computer make a move.
     const game = session.state.game as Game
@@ -342,7 +342,7 @@ describe('energy grid session', () => {
 
   it('ends a drag when the game ends', () => {
     const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
-    const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
+    const session = createSession({ map: { ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] } })
     drag(session, 0, 1)
     session.press(2)
     session.advance(32)
@@ -364,7 +364,7 @@ describe('energy grid session', () => {
   })
 
   it('closes no ring while the node has too little energy', () => {
-    const session = createSession({ level: EMPTYING_LEVEL })
+    const session = createSession({ map: EMPTYING_MAP })
     drag(session, 0, 1)
     session.advance(5)
     hold(session, 0)
@@ -410,7 +410,7 @@ describe('energy grid session', () => {
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
-    const session = createSession({ level: EMPTYING_LEVEL })
+    const session = createSession({ map: EMPTYING_MAP })
     drag(session, 0, 1)
     hold(session, 0)
     session.dragTo(1)
@@ -522,7 +522,7 @@ describe('energy grid session', () => {
 
   it('does not upgrade after the end', () => {
     const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
-    const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
+    const session = createSession({ map: { ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] } })
     drag(session, 0, 1)
     session.advance(8)
     tap(session, 2)
@@ -594,7 +594,7 @@ describe('energy grid session', () => {
   })
 
   it('opens no choice after the end', () => {
-    const session = createSession({ level: CHOICE_LEVEL })
+    const session = createSession({ map: CHOICE_MAP })
     drag(session, 0, 1)
     session.advance(8)
     tap(session, 2)
@@ -670,15 +670,15 @@ describe('energy grid session', () => {
   it('offers where balls met, also if the computer moves within a frame', () => {
     const type = { ...PRODUCING, capacity: 30 }
     const node = { column: 0, row: 0, main: true, type, energy: 10 }
-    const level: Level = {
+    const map: GameMap = {
       nodes: [
         { ...node, owner: YOU },
         { ...node, owner: COMPUTER },
       ],
       paths: [[0, 1]],
     }
-    const short = createSession({ level })
-    const long = createSession({ level })
+    const short = createSession({ map })
+    const long = createSession({ map })
     for (const session of [short, long]) {
       drag(session, 0, 1)
     }

@@ -4,7 +4,7 @@ import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
 import { type Difficulty, STRATEGIES } from './model/difficulty'
 import { Game, type ReadonlyGame } from './model/game'
-import { COMPUTER, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
+import { COMPUTER, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 
@@ -84,19 +84,19 @@ export interface Session {
 }
 
 export interface SessionOptions {
-  level?: Level
+  map?: GameMap
   difficulty?: Difficulty
   /** Called after each action, as the state may have changed. */
   onChange?: () => void
 }
 
 export function createSession({
-  level = LEVEL_1,
+  map = DIAMOND,
   difficulty = 'normal',
   onChange,
 }: SessionOptions = {}): Session {
   const strategy = STRATEGIES[difficulty]
-  let game = new Game(level)
+  let game = new Game(map)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
     mode: 'send',
@@ -113,7 +113,7 @@ export function createSession({
   let nextMove = strategy.moveEvery
 
   function start(): void {
-    game = new Game(level)
+    game = new Game(map)
     state.game = game
     endSelection()
     state.choosing = undefined

@@ -5,16 +5,16 @@ import { Game } from './game'
 import {
   COMPUTER,
   choicesOf,
-  LEVEL_1,
-  type LevelNode,
+  DIAMOND,
+  type MapNode,
   type NodeType,
   type Path,
   type Player,
   YOU,
-} from './level'
+} from './map'
 import type { EnergyNode } from './node'
 
-function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode {
+function node(owner: Player | null = null, energy = 0, capacity = 10): MapNode {
   const type: NodeType = {
     capacity,
     production: 0,
@@ -35,13 +35,13 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode
 }
 
 /** A node of the computer that can be upgraded. */
-function upgradable(energy: number): LevelNode {
+function upgradable(energy: number): MapNode {
   const start = node(COMPUTER, energy)
   return { ...start, type: { ...start.type, maxLevel: 5 } }
 }
 
 /** The node 0 of the computer, next to all the others. */
-function star(mine: LevelNode, ...others: LevelNode[]): Game {
+function star(mine: MapNode, ...others: MapNode[]): Game {
   const paths = others.map((_, index): Path => [0, index + 1])
   return new Game({ nodes: [mine, ...others], paths })
 }
@@ -417,18 +417,18 @@ describe('computer', () => {
   })
 
   it('makes the mirrored moves on the other side', () => {
-    // For each node of Level 1, the one at the same place on the other side.
+    // For each node of the diamond, the one at the same place on the other side.
     const mirror = [8, 6, 7, 3, 4, 5, 1, 2, 0]
     const owners = [COMPUTER, COMPUTER, null, null, null, null, null, null, YOU]
     // The same, seen from the other side.
     const swapped = [COMPUTER, null, null, null, null, null, YOU, null, YOU]
     const [game, mirrored] = [owners, swapped].map((list) => {
-      const nodes = LEVEL_1.nodes.map((start, index) => ({
+      const nodes = DIAMOND.nodes.map((start, index) => ({
         ...start,
         type: { ...start.type, maxLevel: 1 },
         owner: list[index] ?? null,
       }))
-      return new Game({ nodes, paths: LEVEL_1.paths })
+      return new Game({ nodes, paths: DIAMOND.paths })
     }) as [Game, Game]
 
     moveComputer(game, COMPUTER)
@@ -439,9 +439,9 @@ describe('computer', () => {
   })
 
   it.each(Object.entries(STRATEGIES))(
-    'wins Level 1 on %s against a player who does nothing',
+    'wins the diamond on %s against a player who does nothing',
     (_, strategy) => {
-      const game = new Game(LEVEL_1)
+      const game = new Game(DIAMOND)
 
       for (let seconds = 0; seconds < 120 && game.winner === null; seconds += strategy.moveEvery) {
         moveComputer(game, COMPUTER, strategy)
@@ -462,7 +462,7 @@ describe('computer', () => {
     }
 
     /** A full node that can still choose its type. */
-    function choosing(owner: Player, production = 0): LevelNode {
+    function choosing(owner: Player, production = 0): MapNode {
       const start = node(owner, 10)
       const type = { ...start.type, production, maxLevel: 2, boost: 1 }
       return { ...start, type: { ...type, choices: choicesOf(type) } }
@@ -564,7 +564,7 @@ describe('computer', () => {
 
     it.each([1, 2])('breaks strong shields from a main node at level %i', (mainLevel) => {
       // You have all but the upper three nodes, with shields in the middle, and do nothing.
-      const game = new Game(LEVEL_1)
+      const game = new Game(DIAMOND)
       function own(index: number, player: Player, level: number, kind: string): void {
         if (game.nodes[index]?.owner !== player) charge(game, index, player, 1000)
         charge(game, index, player, 1000)

@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
-import { LEVEL_1 } from '../model/level'
+import { DIAMOND } from '../model/map'
 import { layoutBoard, type Point } from './layout'
 import { setupEnergyGrid } from './page'
 
@@ -51,7 +51,7 @@ function visit(hash: string): void {
 }
 
 function textOf(selector: string): string | null {
-  return find(document, `[data-page="energy-grid-level"] ${selector}`).textContent
+  return find(document, `[data-page="energy-grid-game"] ${selector}`).textContent
 }
 
 function button(): HTMLElement {
@@ -80,7 +80,7 @@ function lose(): void {
 }
 
 function centerOf(node: number): Point {
-  const center = layoutBoard(LEVEL_1.nodes, SIZE.width, SIZE.height).centers[node]
+  const center = layoutBoard(DIAMOND.nodes, SIZE.width, SIZE.height).centers[node]
   if (!center) throw new Error(`Missing node: ${node}`)
   return center
 }
@@ -131,7 +131,7 @@ describe('energy grid view', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
     visit('#energy-grid')
-    visit('#energy-grid/level-1')
+    visit('#energy-grid/diamond')
     wait(0.1)
   })
 
@@ -142,10 +142,10 @@ describe('energy grid view', () => {
     expect(missing).toEqual([])
   })
 
-  it('leads from the start page to Level 1', () => {
+  it('leads from the start page to the diamond', () => {
     expect(document.querySelector('[data-page="start"] [href="#energy-grid"]')).not.toBeNull()
     expect(
-      document.querySelector('[data-page="energy-grid"] [href="#energy-grid/level-1"]'),
+      document.querySelector('[data-page="energy-grid"] [href="#energy-grid/diamond"]'),
     ).not.toBeNull()
   })
 
@@ -216,7 +216,7 @@ describe('energy grid view', () => {
     const small = new DOMRect(SIZE.left, SIZE.top, 120, 200)
     drag(8, 6)
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(small)
-    const center = layoutBoard(LEVEL_1.nodes, small.width, small.height).centers[8] as Point
+    const center = layoutBoard(DIAMOND.nodes, small.width, small.height).centers[8] as Point
     pointer('pointerdown', { x: center.x + 20, y: center.y })
     pointer('pointermove', { x: center.x + 26, y: center.y })
     pointer('pointerup', { x: center.x + 26, y: center.y })
@@ -227,9 +227,7 @@ describe('energy grid view', () => {
   })
 
   it('has no button to discharge', () => {
-    const buttons = [
-      ...document.querySelectorAll('[data-page="energy-grid-level"] .buttons button'),
-    ]
+    const buttons = [...document.querySelectorAll('[data-page="energy-grid-game"] .buttons button')]
 
     expect(buttons.map((each) => each.textContent)).toEqual(['Upgrade', 'Link', 'Pause'])
   })
@@ -311,7 +309,7 @@ describe('energy grid view', () => {
     expect(find<HTMLButtonElement>(document, '[data-upgrade]').disabled).toBe(false)
   })
 
-  it('closes the choice of a type when the level is left', () => {
+  it('closes the choice of a type when the map is left', () => {
     openTypeChoice()
     visit('#energy-grid')
 
@@ -420,25 +418,25 @@ describe('energy grid view', () => {
     expect(button().textContent).toBe('Pause')
   })
 
-  it('closes the result when the level is left', () => {
+  it('closes the result when the map is left', () => {
     lose()
     visit('#energy-grid')
 
     expect(dialog().open).toBe(false)
   })
 
-  it('stops the time when the level is left', () => {
+  it('stops the time when the map is left', () => {
     visit('#energy-grid')
 
     expect(frames.size).toBe(0)
   })
 
-  it('starts a new game each time the level is opened', () => {
+  it('starts a new game each time the map is opened', () => {
     wait(3)
     expect(numbers[8]).not.toBe('10')
 
     visit('#energy-grid')
-    visit('#energy-grid/level-1')
+    visit('#energy-grid/diamond')
     wait(0.1)
 
     expect(numbers[8]).toBe('10')

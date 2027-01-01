@@ -1,6 +1,6 @@
 // Where the nodes are on the board. Drawing and tapping both go by this.
 
-import type { LevelNode } from '../model/level'
+import type { MapNode } from '../model/map'
 
 /** In CSS pixels from the top left of the board. */
 export interface Point {
@@ -25,7 +25,7 @@ const STRETCH = 1.4
 const MARGIN_X = 1.2
 const MARGIN_Y = 1.4
 
-export function layoutBoard(nodes: readonly LevelNode[], width: number, height: number): Layout {
+export function layoutBoard(nodes: readonly MapNode[], width: number, height: number): Layout {
   const columns = Math.max(...nodes.map((node) => node.column))
   const rows = Math.max(...nodes.map((node) => node.row))
   const roomX = width / (columns + MARGIN_X)
@@ -41,6 +41,6 @@ export function layoutBoard(nodes: readonly LevelNode[], width: number, height: 
   return { centers, unit }
 }
 
-export function radiusOf(node: LevelNode, unit: number): number {
+export function radiusOf(node: MapNode, unit: number): number {
   return unit * (node.main ? 0.38 : 0.3)
 }

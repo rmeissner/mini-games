@@ -2,7 +2,7 @@
 // board behind it cannot be used while it is open.
 
 import { find } from '../../../dom'
-import type { NodeType } from '../model/level'
+import type { NodeType } from '../model/map'
 import type { Session, SessionState } from '../session'
 import { SIGNS } from './signs'
 

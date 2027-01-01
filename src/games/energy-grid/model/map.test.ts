@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { COMPUTER, choicesOf, LEVEL_1, type LevelNode, type Path, YOU } from './level'
+import { COMPUTER, choicesOf, DIAMOND, type MapNode, type Path, YOU } from './map'
 
-const { nodes, paths } = LEVEL_1
+const { nodes, paths } = DIAMOND
 
 /** The index of the node at the same place on the other side of the board. */
 function mirrored(index: number): number {
-  const node = nodes[index] as LevelNode
+  const node = nodes[index] as MapNode
   const lastRow = Math.max(...nodes.map((other) => other.row))
   return nodes.findIndex(
     (other) => other.column === node.column && other.row === lastRow - node.row,
@@ -16,7 +16,7 @@ function sorted(list: readonly Path[]): string[] {
   return list.map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`).sort()
 }
 
-describe('level 1', () => {
+describe('the diamond', () => {
   it('has paths only between its nodes, and none twice', () => {
     for (const [a, b] of paths) {
       expect(nodes[a]).toBeDefined()
@@ -67,7 +67,7 @@ describe('level 1', () => {
   })
 
   it('offers a defense node first, and the others without armor', () => {
-    const base = (nodes[1] as LevelNode).type
+    const base = (nodes[1] as MapNode).type
 
     expect(choicesOf(base)).toEqual([
       { ...base, kind: 'defense', choices: [] },

@@ -3,7 +3,7 @@
 
 import { find } from '../../../dom'
 import { formatTime } from '../../../time'
-import { YOU } from '../model/level'
+import { YOU } from '../model/map'
 import type { SessionState } from '../session'
 
 /** Opens the dialog while the result is to be shown, and closes it otherwise. */

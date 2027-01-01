@@ -1,7 +1,7 @@
 // Draws the board on the canvas. It only reads the state of the session. This file
 // decides the order, and each thing has its own file for how it looks, e.g. draw-node.ts.
 
-import { YOU } from '../model/level'
+import { YOU } from '../model/map'
 import { canUse, type SessionState, selectedNode, targetOf } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import {

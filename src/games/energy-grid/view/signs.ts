@@ -1,7 +1,7 @@
 // How each type that a node can become is shown: its sign, its name and what it does. The pop-up
 // and the board draw the same sign.
 
-import type { NodeKind } from '../model/level'
+import type { NodeKind } from '../model/map'
 
 interface Sign {
   readonly name: string

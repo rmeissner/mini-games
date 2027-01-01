@@ -3,7 +3,7 @@
 
 import type { Meeting } from '../model/ball'
 import type { ReadonlyGame } from '../model/game'
-import type { Player } from '../model/level'
+import type { Player } from '../model/map'
 import type { SessionState } from '../session'
 
 const SPARK_SECONDS = 0.25

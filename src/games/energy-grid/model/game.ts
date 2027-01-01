@@ -1,7 +1,7 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
 import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
-import { type Level, type NodeType, type Path, type Player, YOU } from './level'
+import { type GameMap, type NodeType, type Path, type Player, YOU } from './map'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
@@ -27,9 +27,9 @@ export class Game {
   private readonly grid: readonly EnergyNode[]
   private readonly state: GameState
 
-  constructor(level: Level) {
-    this.paths = level.paths
-    this.grid = level.nodes.map((start, index) => new EnergyNode(start, index))
+  constructor(map: GameMap) {
+    this.paths = map.paths
+    this.grid = map.nodes.map((start, index) => new EnergyNode(start, index))
     const players = this.grid.flatMap((main) =>
       main.main && main.owner !== null ? [{ player: main.owner, main }] : [],
     )

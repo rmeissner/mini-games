@@ -12,7 +12,7 @@ export interface Strategy {
   readonly usesRoutes: boolean
 }
 
-/** In simulated games on Level 1, each one wins at least 7 of 10 against the one before. */
+/** In simulated games on the diamond, each one wins at least 7 of 10 against the one before. */
 export const STRATEGIES: Readonly<Record<Difficulty, Strategy>> = {
   easy: { moveEvery: 4, saveUntilLevel: 2, usesRoutes: false },
   normal: { moveEvery: 2, saveUntilLevel: 2, usesRoutes: true },

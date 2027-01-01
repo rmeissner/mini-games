@@ -4,13 +4,13 @@ import { Game } from './game'
 import {
   COMPUTER,
   choicesOf,
-  LEVEL_1,
-  type LevelNode,
+  DIAMOND,
+  type MapNode,
   type NodeType,
   type Path,
   type Player,
   YOU,
-} from './level'
+} from './map'
 import type { EnergyNode } from './node'
 import { STEP } from './step'
 
@@ -30,7 +30,7 @@ const TYPE: NodeType = {
   choices: [],
 }
 
-function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
+function node(owner: Player | null, energy = 0, changes: Partial<MapNode> = {}): MapNode {
   const start = { column: 0, row: 0, main: false, type: TYPE }
   return { ...start, owner, energy, ...changes }
 }
@@ -200,8 +200,8 @@ describe('game', () => {
   })
 
   it('does not depend on how the time is split', () => {
-    const whole = new Game(LEVEL_1)
-    const split = new Game(LEVEL_1)
+    const whole = new Game(DIAMOND)
+    const split = new Game(DIAMOND)
     whole.setRoute(YOU, 8, [6])
     split.setRoute(YOU, 8, [6])
 
@@ -213,9 +213,9 @@ describe('game', () => {
   })
 
   it('stays mirrored while both sides do the mirrored moves', () => {
-    // For each node of Level 1, the one at the same place on the other side.
+    // For each node of the diamond, the one at the same place on the other side.
     const mirror = [8, 6, 7, 3, 4, 5, 1, 2, 0]
-    const match = new Game(LEVEL_1)
+    const match = new Game(DIAMOND)
 
     for (const [from, to] of [
       [8, 6],

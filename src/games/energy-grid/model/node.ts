@@ -2,7 +2,7 @@
 // know where energy comes from.
 
 import { BALL_SPEED, Ball } from './ball'
-import type { LevelNode, NodeType, Player } from './level'
+import type { MapNode, NodeType, Player } from './map'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
 
@@ -26,7 +26,7 @@ interface NodeState {
   wait: number
 }
 
-export class EnergyNode implements LevelNode {
+export class EnergyNode implements MapNode {
   /** Its place in the list of nodes. */
   readonly index: number
   readonly column: number
@@ -36,7 +36,7 @@ export class EnergyNode implements LevelNode {
   private readonly basicType: NodeType
   private readonly state: NodeState
 
-  constructor(start: LevelNode, index: number) {
+  constructor(start: MapNode, index: number) {
     this.index = index
     this.column = start.column
     this.row = start.row
