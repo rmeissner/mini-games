@@ -107,6 +107,9 @@ export class Game {
   }
 }
 
+/** A game for those who only read it, e.g. the view. Only the session makes moves. */
+export type ReadonlyGame = Omit<Game, 'setFlow' | 'advance'>
+
 /**
  * Balls that arrive at a node together first cancel each other out, so that their order does not
  * matter. Returns what the strongest player has left, or null if that is nothing.
