@@ -27,9 +27,11 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
   - `model/`: the game logic, plain TypeScript without DOM access
   - `session.ts`: the state of play and the actions of the player, without DOM access
   - `view/`: connects the session to the page. It changes a game only through the session. Input calls the session, the session reports the change, and one `render` draws the state, so nothing is read from the page to tell what is open. The exceptions are the focus, which follows a change, and the running time, which an interval updates.
+  - A game in real time, e.g. Energy Grid, runs in frames: in each one, the view tells the session how much time has passed, and draws the state on a canvas. The model moves forward in fixed steps, so the result does not depend on how fast the device draws. Effects that do not matter for the rules, e.g. sparks, are kept in `view/`.
   - Dependencies go one way: view → session → model, never the reverse. `view/` may also import types and reading functions from `model/`.
 - `src/router.ts`: shows the page of `index.html` that belongs to the URL hash. A page is a section with `data-page` and an `<h1 tabindex="-1">`; links to a parent page have `data-back`.
 - `src/dom.ts`: DOM helpers that every game can use
+- `src/time.ts`: how a time is shown, the same in every game
 - `src/pwa.ts`: service worker registration and update prompt
 - `src/style.css`: global styles; styles of a game are in its folder
 - `src/theme.css`: the colors of the app; colors that only a game needs are in the `theme.css` of its folder
