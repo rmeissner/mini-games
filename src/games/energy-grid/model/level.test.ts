@@ -66,12 +66,13 @@ describe('level 1', () => {
     }
   })
 
-  it('offers a defense node first, and a cannon without armor', () => {
+  it('offers a defense node first, and the others without armor', () => {
     const base = (nodes[1] as LevelNode).type
 
     expect(choicesOf(base)).toEqual([
       { ...base, kind: 'defense', choices: [] },
       { ...base, kind: 'cannon', armor: 0, dischargeSpeed: 3, choices: [] },
+      { ...base, kind: 'shield', armor: 0, production: 0, shield: true, choices: [] },
     ])
   })
 })

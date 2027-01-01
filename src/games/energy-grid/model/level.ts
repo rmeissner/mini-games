@@ -7,7 +7,7 @@ export const YOU: Player = 0
 export const COMPUTER: Player = 1
 
 /** What a node is, e.g. to show its sign and name. Nodes without a choice stay basic. */
-export type NodeKind = 'basic' | 'defense' | 'cannon'
+export type NodeKind = 'basic' | 'defense' | 'cannon' | 'shield'
 
 /** What can differ between kinds of nodes. */
 export interface NodeType {
@@ -29,6 +29,11 @@ export interface NodeType {
   readonly armor: number
   /** How many times as fast as an ordinary ball a discharge flies. */
   readonly dischargeSpeed: number
+  /**
+   * Whether it divides the damage by its level, and takes the energy of others' balls with a charge
+   * of up to its level as its own.
+   */
+  readonly shield: boolean
   /** What it can become with the first upgrade. Empty if it stays as it is. */
   readonly choices: readonly NodeType[]
 }
@@ -63,6 +68,7 @@ export function choicesOf(base: NodeType): readonly NodeType[] {
   return [
     { ...chosen, kind: 'defense' },
     { ...chosen, kind: 'cannon', armor: 0, dischargeSpeed: 3 },
+    { ...chosen, kind: 'shield', armor: 0, production: 0, shield: true },
   ]
 }
 
@@ -76,6 +82,7 @@ const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
   boost: 1,
   armor: 0.2,
   dischargeSpeed: 1,
+  shield: false,
   choices: [],
 }
 

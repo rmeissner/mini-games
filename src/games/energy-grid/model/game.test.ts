@@ -23,6 +23,7 @@ const TYPE: NodeType = {
   upgradeCost: 1,
   kind: 'basic',
   dischargeSpeed: 1,
+  shield: false,
   choices: [],
 }
 
@@ -267,6 +268,40 @@ describe('game', () => {
     // A third of the 5 seconds that a stream takes.
     upgrading.advance(1.7)
     expect(upgrading.nodes[1]).toMatchObject({ owner: YOU })
+  })
+
+  describe('with a shield of level 2', () => {
+    /** Your shield is node 1, and all others belong to the computer and send balls of 1. */
+    function shielded(energy: number): Game {
+      const center = node(YOU, 10, { type: { ...TYPE, choices: choicesOf(TYPE) } })
+      const nodes = [center, ...[1, 2, 3].map(() => node(COMPUTER, 10))]
+      // Both need a main node to be in the game.
+      const mains = [node(YOU, 10, { main: true }), node(COMPUTER, 10, { main: true })]
+      const paths = [1, 2, 3].map((from): Path => [from, 0])
+      const started = new Game({ nodes: [...nodes, ...mains], paths })
+      started.upgrade(YOU, 0, center.type.choices[2])
+      ;(started.nodes[0] as EnergyNode).receive(YOU, energy)
+      return started
+    }
+
+    it('is charged by weak balls, also by many that arrive together', () => {
+      const attacked = shielded(4)
+      for (const from of [1, 2, 3]) attacked.setFlow(COMPUTER, from, 0)
+
+      // The first ball of each arrives.
+      attacked.advance(5.1)
+
+      expect(attacked.nodes[0]).toMatchObject({ owner: YOU, energy: 7 })
+    })
+
+    it('takes half of the damage of a stronger ball', () => {
+      const attacked = shielded(12)
+      attacked.discharge(COMPUTER, 1, 0)
+
+      attacked.advance(5.1)
+
+      expect(attacked.nodes[0]).toMatchObject({ owner: YOU, energy: 7 })
+    })
   })
 
   it('does not upgrade once it is over', () => {

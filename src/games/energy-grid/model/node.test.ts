@@ -20,6 +20,7 @@ function node(
     upgradeCost: 1,
     kind: 'basic',
     dischargeSpeed: 1,
+    shield: false,
     choices: [],
     ...changes,
   }
@@ -28,7 +29,7 @@ function node(
 
 const BASIC = node().type
 const CHOICES = choicesOf(BASIC)
-const [DEFENSE, CANNON] = CHOICES as [NodeType, NodeType]
+const [DEFENSE, CANNON, SHIELD] = CHOICES as [NodeType, NodeType, NodeType]
 
 /** A full node of player 0 that can become a defense node or a cannon. */
 function choosingNode(choices = CHOICES): EnergyNode {
@@ -321,5 +322,42 @@ describe('node', () => {
 
     expect(cannon.nextBall()?.speed).toBe(BALL_SPEED)
     expect(cannon.discharge(1)?.speed).toBe(BALL_SPEED * 3)
+  })
+
+  it('produces nothing as a shield', () => {
+    const shield = choosingNode()
+    shield.upgrade(SHIELD)
+
+    shield.produce(10)
+
+    expect(shield).toMatchObject({ production: 0, energy: 0 })
+  })
+
+  it.each([2, 3, 4, 5])('blocks or weakens balls by its level as a shield of level %i', (level) => {
+    const shield = choosingNode()
+    shield.upgrade(SHIELD)
+    while (shield.level < level) {
+      shield.receive(0, shield.capacity)
+      shield.upgrade()
+    }
+
+    expect(shield.ownerOf({ player: 1, energy: level })).toBe(0)
+    expect(shield.ownerOf({ player: 1, energy: level + 0.1 })).toBe(1)
+    expect(shield.ownerOf({ player: 0, energy: 1 })).toBe(0)
+
+    // Of a stronger one, only a share arrives.
+    shield.receive(0, 10)
+    shield.receive(1, 10)
+    expect(shield.energy).toBeCloseTo(10 - 10 / level)
+  })
+
+  it('has no shield as another type, or once it is lost', () => {
+    const lost = choosingNode()
+    lost.upgrade(SHIELD)
+    lost.receive(1, 5)
+
+    expect(lost.owner).toBeNull()
+    expect(lost.ownerOf({ player: 1, energy: 1 })).toBe(1)
+    expect(node(0, 10).ownerOf({ player: 1, energy: 1 })).toBe(1)
   })
 })

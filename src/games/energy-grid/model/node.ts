@@ -67,7 +67,8 @@ export class EnergyNode implements LevelNode {
 
   /** The share of the energy of an attack that the node loses. The rest is held off. */
   get damage(): number {
-    return (1 - this.type.armor) ** (this.level - 1)
+    const armored = (1 - this.type.armor) ** (this.level - 1)
+    return this.type.shield ? armored / this.level : armored
   }
 
   get owner(): Player | null {
@@ -157,6 +158,17 @@ export class EnergyNode implements LevelNode {
     this.state.energy = this.capacity * (1 - this.type.upgradeCost)
     this.state.level += 1
     this.state.type = choice ?? choices[0] ?? this.type
+  }
+
+  /**
+   * Whose energy a ball is when it arrives. A shield divides the energy of others by its level, and
+   * makes balls its own that would have no more than 1 left. An ordinary ball has the charge of the
+   * level of its node, so this stops streams of nodes up to the level of the shield.
+   */
+  ownerOf({ player, energy }: Pick<Ball, 'player' | 'energy'>): Player {
+    const { owner } = this
+    const isBlocked = this.type.shield && energy < this.level + ROUNDING
+    return isBlocked && owner !== null ? owner : player
   }
 
   /**

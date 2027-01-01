@@ -31,7 +31,7 @@ Capacity, cost and the 5 levels are the same for all. Every tower starts at leve
 
 - A shield of level 2 blocks each ball of others with a charge of up to 2, level 3 up to 3, and so on. An ordinary ball has the charge of the level of its tower, so a shield stops the streams of towers up to its own level.
 - A blocked ball charges the shield with its energy, up to its capacity.
-- A stronger ball, e.g. a discharge, does its full damage. So a shield is broken by discharges.
+- A stronger ball, e.g. a discharge, is weakened: to half at level 2, a third at level 3, and so on.
 - Your own balls always charge it. As it produces nothing, this is the only other way to fill it, e.g. for an upgrade.
 
 **Link**
@@ -172,7 +172,7 @@ Covers the pop-up with defense and cannon, the pause, and the signs on the board
 ### Phase 3: Shield Tower
 
 - **Files:** `model/level.ts`, `model/node.ts`, `model/game.ts`, `view/draw-node.ts`, `index.html` and tests
-- **Tests:** the limit at each level, blocked energy charges it, many small balls at once are blocked, a stronger ball does full damage, own balls are never blocked, and it produces nothing
+- **Tests:** the limit at each level, blocked energy charges it, many small balls at once are blocked, a stronger ball is weakened, own balls are never blocked, and it produces nothing
 - **Depends on:** 2
 
 ### Phase 4: Link Rules
