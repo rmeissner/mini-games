@@ -20,6 +20,7 @@ const type: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  link: false,
   choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }

@@ -11,6 +11,7 @@ import {
   YOU,
 } from './level'
 import type { EnergyNode } from './node'
+import { STEP } from './step'
 
 const TYPE: NodeType = {
   capacity: 10,
@@ -24,6 +25,7 @@ const TYPE: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  link: false,
   choices: [],
 }
 
@@ -301,6 +303,116 @@ describe('game', () => {
       attacked.advance(5.1)
 
       expect(attacked.nodes[0]).toMatchObject({ owner: YOU, energy: 7 })
+    })
+  })
+
+  describe('with links', () => {
+    const LINK: NodeType = { ...TYPE, link: true }
+
+    /**
+     * Nodes 0, 1 and 2 are yours, where 0 and 1 can link, and have a path to each other and to 2.
+     * Node 3 of the computer has a path to all of them. 4 and 5 are the main nodes, far away.
+     */
+    function linked(changes: Partial<NodeType> = {}): Game {
+      const own = [node(YOU, 10, { type: LINK }), node(YOU, 10, { type: LINK })]
+      const target = node(YOU, 10, { type: { ...TYPE, ...changes } })
+      const mains = [node(YOU, 10, { main: true }), node(COMPUTER, 10, { main: true })]
+      const paths: Path[] = [
+        [0, 1],
+        [0, 2],
+        [1, 2],
+        [0, 3],
+        [1, 3],
+        [2, 3],
+      ]
+      const started = new Game({ nodes: [...own, target, node(COMPUTER, 10), ...mains], paths })
+      started.upgrade(YOU, 0)
+      started.upgrade(YOU, 1)
+      return started
+    }
+
+    it('makes a node stronger in all its values', () => {
+      const linking = linked({ production: 1 })
+      linking.setLink(YOU, 0, 2)
+      linking.advance(STEP)
+
+      expect(linking.nodes[0]?.linkedTo).toBe(2)
+      expect(linking.nodes[2]).toMatchObject({ capacity: 20, production: 2, damage: 0.5 })
+      // A ball has the energy of half a second.
+      linking.setFlow(YOU, 2, 3)
+      linking.advance(STEP)
+      expect(linking.balls).toMatchObject([{ energy: 2 }])
+    })
+
+    it('adds up links, by the level of each', () => {
+      const linking = linked()
+      ;(linking.nodes[1] as EnergyNode).receive(YOU, 20)
+      linking.upgrade(YOU, 1)
+      linking.setLink(YOU, 0, 2)
+      linking.setLink(YOU, 1, 2)
+      linking.advance(STEP)
+
+      // 1 more for level 2, and 2 more for level 3.
+      expect(linking.nodes[2]?.capacity).toBe(40)
+    })
+
+    it.each([
+      ['a node that cannot link', YOU, 2, 0],
+      ['a node of another player', COMPUTER, 0, 2],
+      ['a target of another player', YOU, 0, 3],
+      ['a target without a path', YOU, 0, 4],
+      ['a target that links itself', YOU, 0, 1],
+      ['a target that does not exist', YOU, 0, 9],
+    ])('does not link with %s', (_, player, from, to) => {
+      const linking = linked()
+
+      linking.setLink(player, from, to)
+
+      expect(linking.nodes[from]?.linkedTo).toBeNull()
+    })
+
+    it('loses the energy that does not fit anymore when a link ends', () => {
+      const linking = linked()
+      linking.setLink(YOU, 0, 2)
+      linking.advance(STEP)
+      ;(linking.nodes[2] as EnergyNode).receive(YOU, 20)
+      expect(linking.nodes[2]?.energy).toBe(20)
+
+      linking.setLink(YOU, 0, null)
+      linking.advance(STEP)
+
+      expect(linking.nodes[2]).toMatchObject({ capacity: 10, energy: 10 })
+    })
+
+    it('ends the link when the linking node is lost', () => {
+      const linking = linked()
+      linking.setLink(YOU, 0, 2)
+      linking.discharge(COMPUTER, 3, 0)
+      linking.advance(5.1)
+
+      expect(linking.nodes[0]).toMatchObject({ owner: COMPUTER, linkedTo: null })
+      expect(linking.nodes[2]?.capacity).toBe(10)
+    })
+
+    it('ends the link when the linked node is lost, at its first capacity', () => {
+      const linking = linked()
+      linking.setLink(YOU, 0, 2)
+      linking.advance(STEP)
+      ;(linking.nodes[2] as EnergyNode).receive(COMPUTER, 100)
+      linking.advance(STEP)
+
+      expect(linking.nodes[0]?.linkedTo).toBeNull()
+      expect(linking.nodes[2]).toMatchObject({ owner: COMPUTER, capacity: 10, energy: 5 })
+    })
+
+    it('ends the link when the linked node becomes one that links', () => {
+      const linking = linked({ choices: [LINK] })
+      linking.setLink(YOU, 0, 2)
+      linking.upgrade(YOU, 2)
+      linking.advance(STEP)
+
+      expect(linking.nodes[2]?.type.link).toBe(true)
+      expect(linking.nodes[0]?.linkedTo).toBeNull()
     })
   })
 

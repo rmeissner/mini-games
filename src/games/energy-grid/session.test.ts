@@ -22,6 +22,7 @@ const PRODUCING: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  link: false,
   choices: [],
 }
 const IDLE: NodeType = { ...PRODUCING, production: 0 }

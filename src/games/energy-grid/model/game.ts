@@ -74,6 +74,15 @@ export class Game {
   }
 
   /**
+   * Links a node of the player to another one of theirs next to it, which makes that one stronger,
+   * or ends the link with null. A move that is not allowed is ignored.
+   */
+  setLink(player: Player, from: number, to: number | null): void {
+    const node = this.usableNode(player, from)
+    if (node && (to === null || this.canLink(node, to))) node.linkTo(to)
+  }
+
+  /**
    * Uses up energy of a full node of the player to raise its level. The choice is what it becomes,
    * see `EnergyNode.upgrade`. A move that is not allowed is ignored.
    */
@@ -100,7 +109,15 @@ export class Game {
     return this.winner === null && node?.owner === player ? node : undefined
   }
 
+  /** A node that links cannot be linked itself, so that there are no chains or circles. */
+  private canLink(from: EnergyNode, to: number): boolean {
+    const target = this.grid[to]
+    if (!from.type.link || !target || target.type.link) return false
+    return target.owner === from.owner && this.hasPath(from.index, to)
+  }
+
   private step(): readonly Meeting[] {
+    this.applyLinks()
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
     const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
@@ -108,6 +125,25 @@ export class Game {
     this.deliver(balls.filter((ball) => ball.hasArrived))
     this.judge()
     return meetings
+  }
+
+  /**
+   * Tells each node how strong its links make it, as a node does not know the others. A link adds
+   * as much as its level is above 1, so several of them add up instead of multiplying.
+   */
+  private applyLinks(): void {
+    const strengths = this.grid.map(() => 1)
+    for (const node of this.grid) {
+      const { linkedTo } = node
+      if (linkedTo === null) continue
+      // The other node may be lost, or link itself by now.
+      if (this.canLink(node, linkedTo))
+        strengths[linkedTo] = (strengths[linkedTo] ?? 1) + node.level - 1
+      else node.linkTo(null)
+    }
+    this.grid.forEach((node, index) => {
+      node.strengthen(strengths[index] ?? 1)
+    })
   }
 
   /** Hands the energy of arrived balls to their nodes. */
@@ -132,7 +168,7 @@ export class Game {
 }
 
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
-export type ReadonlyGame = Omit<Game, 'setFlow' | 'discharge' | 'upgrade' | 'advance'>
+export type ReadonlyGame = Omit<Game, 'setFlow' | 'setLink' | 'discharge' | 'upgrade' | 'advance'>
 
 /** Energy that arrives at a node, and whose it is. */
 interface Arrival {
