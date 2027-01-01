@@ -10,7 +10,15 @@ const RIGHT = 7
 const FAR = 1
 const THEIR_MAIN = 0
 
-const PRODUCING: NodeType = { capacity: 10, production: 1, sending: 2, kept: 0.5 }
+const PRODUCING: NodeType = {
+  capacity: 10,
+  production: 1,
+  sending: 2,
+  kept: 0.5,
+  maxLevel: 5,
+  boost: 0.2,
+  armor: 0.1,
+}
 const IDLE: NodeType = { ...PRODUCING, production: 0 }
 
 /** A level that you win by sending from your node 0 to the node 1 of the computer. */

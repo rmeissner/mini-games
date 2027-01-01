@@ -9,7 +9,16 @@ function node(
   changes: Partial<NodeType> = {},
 ): EnergyNode {
   const place = { column: 0, row: 0, main: false }
-  const type = { capacity: 10, production: 0.5, sending: 2, kept: 0.5, ...changes }
+  const type = {
+    capacity: 10,
+    production: 0.5,
+    sending: 2,
+    kept: 0.5,
+    maxLevel: 5,
+    boost: 0.2,
+    armor: 0.1,
+    ...changes,
+  }
   return new EnergyNode({ ...place, type, owner, energy }, 3)
 }
 
@@ -18,6 +27,17 @@ function chargedNode(player: Player, energy: number): EnergyNode {
   const charged = node()
   charged.receive(player, energy)
   return charged
+}
+
+/** A node of player 0 that has been upgraded to the level, and then got the energy. */
+function upgradedNode(level: number, energy = 0): EnergyNode {
+  const upgraded = node(0)
+  while (upgraded.level < level) {
+    upgraded.receive(0, upgraded.capacity)
+    upgraded.upgrade()
+  }
+  upgraded.receive(0, energy)
+  return upgraded
 }
 
 describe('node', () => {
@@ -154,5 +174,71 @@ describe('node', () => {
     for (const ball of balls) captured.receive(1, ball)
 
     expect(captured).toMatchObject({ owner: 1, charger: null, energy: 4 })
+  })
+
+  it.each([
+    [1, 10, 0.5, 1, 1],
+    [2, 20, 0.6, 1.2, 0.9],
+    [3, 30, 0.7, 1.4, 0.81],
+    [4, 40, 0.8, 1.6, 0.729],
+    [5, 50, 0.9, 1.8, 0.6561],
+  ])('has the values of level %i', (level, capacity, production, ball, damage) => {
+    const attacked = upgradedNode(level, capacity)
+    expect(attacked).toMatchObject({ level, capacity, energy: capacity })
+    expect(attacked.production).toBeCloseTo(production)
+
+    attacked.receive(1, 10)
+    expect(attacked.energy).toBeCloseTo(capacity - 10 * damage)
+
+    const sending = upgradedNode(level, 2)
+    sending.sendTo(1)
+    expect(sending.nextBall()?.energy).toBeCloseTo(ball)
+  })
+
+  it('uses up all energy for an upgrade, and keeps its flow', () => {
+    const upgraded = node(0, 10)
+    upgraded.sendTo(1)
+
+    upgraded.upgrade()
+
+    expect(upgraded).toMatchObject({ level: 2, energy: 0, flow: 1 })
+  })
+
+  it.each([
+    ['a node that is not full', node(0, 9.9)],
+    ['a neutral node', chargedNode(0, 9)],
+    ['a node at the highest level', upgradedNode(5, 50)],
+  ])('does not upgrade %s', (_, other) => {
+    const before = structuredClone(other)
+
+    expect(other.canUpgrade).toBe(false)
+    other.upgrade()
+
+    expect(other).toEqual(before)
+  })
+
+  it('stays owned when an attack is just what its armor can take', () => {
+    const attacked = upgradedNode(3, 30)
+
+    attacked.receive(1, 30 / 0.81)
+
+    expect(attacked).toMatchObject({ owner: 0, level: 3, energy: 0 })
+  })
+
+  it('is back at level 1 after a loss, and charged with the rest of the attack', () => {
+    const attacked = upgradedNode(3, 30)
+
+    attacked.receive(1, 40)
+
+    expect(attacked).toMatchObject({ owner: null, charger: 1, level: 1, capacity: 10 })
+    expect(attacked.energy).toBeCloseTo(40 - 30 / 0.81)
+  })
+
+  it('is at level 1 after one ball that empties and captures it', () => {
+    const attacked = upgradedNode(3, 30)
+
+    attacked.receive(1, 60)
+
+    expect(attacked).toMatchObject({ owner: 1, level: 1, energy: 5 })
   })
 })

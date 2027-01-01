@@ -10,7 +10,15 @@ import {
   YOU,
 } from './level'
 
-const TYPE: NodeType = { capacity: 10, production: 0, sending: 2, kept: 0.5 }
+const TYPE: NodeType = {
+  capacity: 10,
+  production: 0,
+  sending: 2,
+  kept: 0.5,
+  maxLevel: 5,
+  boost: 0.2,
+  armor: 0.1,
+}
 
 function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
   const start = { column: 0, row: 0, main: false, type: TYPE }
@@ -228,6 +236,26 @@ describe('game', () => {
       )
       expect(mirrored.sort()).toEqual(balls.sort())
     }
+  })
+
+  it('upgrades only a node of the player', () => {
+    const upgrading = game()
+
+    upgrading.upgrade(COMPUTER, 0)
+    expect(upgrading.nodes[0]).toMatchObject({ level: 1, energy: 10 })
+    upgrading.upgrade(YOU, 0)
+    expect(upgrading.nodes[0]).toMatchObject({ level: 2, energy: 0 })
+  })
+
+  it('does not upgrade once it is over', () => {
+    const over = game(node(YOU, 10), node(YOU, 10), node(COMPUTER))
+    over.discharge(YOU, 0, 2)
+    over.advance(5)
+    expect(over.winner).toBe(YOU)
+
+    over.upgrade(YOU, 1)
+
+    expect(over.nodes[1]).toMatchObject({ level: 1, energy: 10 })
   })
 
   it('discharges all energy as one ball, and keeps the empty node', () => {
