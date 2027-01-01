@@ -72,26 +72,45 @@ export class Ball implements BallStart {
 /** A ball for those who only read it. Only the game moves its balls. */
 export type ReadonlyBall = Omit<Ball, 'move' | 'cancelOut'>
 
+/** A place where balls of different players met and cancelled each other out. */
+export interface Meeting {
+  /** The path, as in a ball. */
+  readonly from: number
+  readonly to: number
+  /** How far from `from` towards `to`, from 0 to 1. */
+  readonly progress: number
+}
+
 /**
- * Moves the balls by the given time, and returns those that are left. Balls that met on the way
- * have lost energy, and those without any are gone.
+ * Moves the balls by the given time. Returns those that are left, and where balls met on the way.
+ * Balls that met have lost energy, and those without any are gone.
  */
-export function moveBalls(balls: readonly Ball[], seconds: number): Ball[] {
-  for (const [first, second] of findMeetings(balls, seconds)) first.cancelOut(second)
+export function moveBalls(
+  balls: readonly Ball[],
+  seconds: number,
+): { balls: Ball[]; meetings: Meeting[] } {
+  const meetings: Meeting[] = []
+  for (const { time, first, second } of findMeetings(balls, seconds)) {
+    // An earlier meeting may have used one of them up.
+    if (first.energy === 0 || second.energy === 0) continue
+    first.cancelOut(second)
+    const { from, to, progress, speed } = first
+    meetings.push({ from, to, progress: progress + speed * time })
+  }
   for (const ball of balls) ball.move(seconds)
-  return balls.filter((ball) => ball.energy > 0)
+  return { balls: balls.filter((ball) => ball.energy > 0), meetings }
 }
 
 /** The pairs of balls that meet within the given time, the earliest first. */
-function findMeetings(balls: readonly Ball[], seconds: number): [Ball, Ball][] {
-  const found: { time: number; pair: [Ball, Ball] }[] = []
+function findMeetings(balls: readonly Ball[], seconds: number) {
+  const found: { time: number; first: Ball; second: Ball }[] = []
   balls.forEach((first, index) => {
     for (const second of balls.slice(index + 1)) {
       const time = meetingTime(first, second)
-      if (time !== null && time <= seconds + ROUNDING) found.push({ time, pair: [first, second] })
+      if (time !== null && time <= seconds + ROUNDING) found.push({ time, first, second })
     }
   })
-  return found.sort((a, b) => a.time - b.time).map(({ pair }) => pair)
+  return found.sort((a, b) => a.time - b.time)
 }
 
 /**

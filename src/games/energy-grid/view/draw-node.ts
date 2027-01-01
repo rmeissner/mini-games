@@ -2,6 +2,7 @@
 
 import { COMPUTER } from '../model/level'
 import type { ReadonlyNode } from '../model/node'
+import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, type Pen } from './pen'
 
@@ -13,6 +14,21 @@ export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void 
   // outline. A wider blur could be cut off at the edge of the board.
   const radius = radiusOf(node, unit) * 0.86
   glow(context, colorsOf(pen, node.owner).outline, center, radius, unit * 0.17)
+}
+
+/** A ring in the color of the new owner that grows and fades. */
+export function drawPulse(pen: Pen, { node, owner, age }: Pulse): void {
+  const { context, colors, game, unit } = pen
+  const changed = game.nodes[node]
+  if (!changed) return
+  const radius = radiusOf(changed, unit) + unit * (0.04 + 0.2 * age)
+  context.save()
+  context.globalAlpha = 1 - age
+  context.strokeStyle = owner === null ? colors.neutral : colorsOf(pen, owner).outline
+  context.lineWidth = unit * 0.05
+  traceShape(pen, changed.main, centerOf(pen, node), radius)
+  context.stroke()
+  context.restore()
 }
 
 /** Main nodes are hexagons, all others are circles. */

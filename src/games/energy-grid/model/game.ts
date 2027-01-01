@@ -1,6 +1,6 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
-import { type Ball, moveBalls, type ReadonlyBall } from './ball'
+import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
 import { type Level, type Path, type Player, YOU } from './level'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
@@ -64,15 +64,17 @@ export class Game {
     this.usableNode(player, from)?.sendTo(to)
   }
 
-  /** Moves the game forward by the given time. */
-  advance(seconds: number): void {
+  /** Moves the game forward by the given time, and returns where balls met in that time. */
+  advance(seconds: number): readonly Meeting[] {
     const { state } = this
-    if (state.winner !== null) return
+    const meetings: Meeting[] = []
+    if (state.winner !== null) return meetings
     state.rest += seconds
     while (state.winner === null && state.rest > STEP - ROUNDING) {
       state.rest -= STEP
-      this.step()
+      meetings.push(...this.step())
     }
+    return meetings
   }
 
   /** The node, if the player can make a move with it now. */
@@ -81,13 +83,14 @@ export class Game {
     return this.winner === null && node?.owner === player ? node : undefined
   }
 
-  private step(): void {
+  private step(): readonly Meeting[] {
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
-    const balls = moveBalls([...this.state.balls, ...sent], STEP)
+    const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
     this.state.balls = balls.filter((ball) => !ball.hasArrived)
     this.deliver(balls.filter((ball) => ball.hasArrived))
     this.judge()
+    return meetings
   }
 
   /** Hands the energy of arrived balls to their nodes. */

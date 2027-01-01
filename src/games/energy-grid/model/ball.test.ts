@@ -14,43 +14,53 @@ function oncoming(player: Player, progress: number, changes: Partial<BallStart> 
 
 describe('balls', () => {
   it('move on with their speed', () => {
-    expect(moveBalls([ball(0, 0.1)], 2)).toEqual([ball(0, 0.5)])
+    expect(moveBalls([ball(0, 0.1)], 2)).toEqual({ balls: [ball(0, 0.5)], meetings: [] })
+  })
+
+  it('report the place where they met, once', () => {
+    // The second of player 1 finds the ball of player 0 used up.
+    const balls = [ball(0, 0.2), oncoming(1, 0.4), oncoming(1, 0.4)]
+
+    const first = moveBalls(balls, 1)
+
+    expect(first.meetings).toEqual([{ from: 0, to: 1, progress: 0.4 }])
+    expect(moveBalls(first.balls, 1).meetings).toEqual([])
   })
 
   it('are both gone when equal ones of different players meet', () => {
-    expect(moveBalls([ball(0, 0.4), oncoming(1, 0.4)], 1)).toEqual([])
+    expect(moveBalls([ball(0, 0.4), oncoming(1, 0.4)], 1).balls).toEqual([])
   })
 
   it('leave the stronger one with what is left', () => {
-    const balls = moveBalls([ball(0, 0.4), oncoming(1, 0.4, { energy: 3 })], 1)
+    const { balls } = moveBalls([ball(0, 0.4), oncoming(1, 0.4, { energy: 3 })], 1)
 
     expect(balls).toMatchObject([{ player: 1, energy: 2 }])
   })
 
   it('pass each other if they belong to the same player', () => {
-    expect(moveBalls([ball(0, 0.4), oncoming(0, 0.4)], 1)).toHaveLength(2)
+    expect(moveBalls([ball(0, 0.4), oncoming(0, 0.4)], 1).balls).toHaveLength(2)
   })
 
   it('do not meet on different paths', () => {
-    expect(moveBalls([ball(0, 0.4), oncoming(1, 0.4, { from: 2 })], 1)).toHaveLength(2)
+    expect(moveBalls([ball(0, 0.4), oncoming(1, 0.4, { from: 2 })], 1).balls).toHaveLength(2)
   })
 
   it('meet when a faster one catches up', () => {
-    expect(moveBalls([ball(0, 0.1, { speed: 0.6 }), ball(1, 0.3)], 1)).toEqual([])
+    expect(moveBalls([ball(0, 0.1, { speed: 0.6 }), ball(1, 0.3)], 1).balls).toEqual([])
   })
 
   // At this speed, the ball passes the whole path twice within the step.
   it.each([oncoming(1, 0), ball(1, 0.5)])('cannot slip through each other when fast', (other) => {
-    expect(moveBalls([ball(0, 0, { speed: 120 }), other], 1 / 60)).toEqual([])
+    expect(moveBalls([ball(0, 0, { speed: 120 }), other], 1 / 60).balls).toEqual([])
   })
 
   it('do not meet beyond the end of the path', () => {
-    expect(moveBalls([ball(0, 0.5, { speed: 1 }), ball(1, 0.95)], 1)).toHaveLength(2)
+    expect(moveBalls([ball(0, 0.5, { speed: 1 }), ball(1, 0.95)], 1).balls).toHaveLength(2)
   })
 
   it('meet when they reach each other just at the end of a step', () => {
     let balls = [ball(0, 0), oncoming(1, 0)]
-    for (let step = 0; step < 150; step++) balls = moveBalls(balls, 1 / 60)
+    for (let step = 0; step < 150; step++) balls = moveBalls(balls, 1 / 60).balls
 
     expect(balls).toEqual([])
   })
@@ -61,7 +71,7 @@ describe('balls', () => {
     }
     const left = [{ player: 1, energy: 2, from: 1 }]
 
-    expect(moveBalls(threeBalls(), 2)).toMatchObject(left)
-    expect(moveBalls(threeBalls().toReversed(), 2)).toMatchObject(left)
+    expect(moveBalls(threeBalls(), 2).balls).toMatchObject(left)
+    expect(moveBalls(threeBalls().toReversed(), 2).balls).toMatchObject(left)
   })
 })
