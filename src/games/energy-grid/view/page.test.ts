@@ -160,6 +160,19 @@ describe('energy grid view', () => {
     expect(Number(numbers[6])).toBeGreaterThan(0)
   })
 
+  it('drags a route over each node that a fast finger crosses', () => {
+    const vibrate = vi.fn()
+    // Captures the node below your main node.
+    drag(8, 6)
+    wait(16)
+    vi.stubGlobal('navigator', { vibrate })
+    // The three nodes are on one line, so one move of the finger crosses the one in the middle.
+    drag(8, 3)
+
+    // Once at the node in the middle, and once at the end of the route.
+    expect(vibrate).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     ['taps on your node and then a neighbour', () => [8, 6].forEach(tap)],
     ['a drag with another mouse button', () => drag(8, 6, { button: 2 })],

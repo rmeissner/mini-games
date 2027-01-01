@@ -22,7 +22,10 @@ export type Mode = 'send' | 'link'
 export interface Drag {
   /** One of your nodes, where the drag started. */
   readonly from: number
-  /** The nodes that it has reached, without `from`: for now at most one next to it. */
+  /**
+   * The nodes that it has reached so far, without `from`. They stay while the finger is elsewhere,
+   * so that it can go on from there.
+   */
   readonly route: readonly number[]
   /** What letting go does now. The view previews exactly this. */
   readonly action: 'send' | 'discharge' | 'store' | 'none'
@@ -124,15 +127,39 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     onChange?.()
   }
 
-  /** The drag from its node to what is below the finger now. */
-  function aim({ from, charge }: Pick<Drag, 'from' | 'charge'>): Drag {
+  /** The drag with what letting go does now, as this and the owners of nodes may have changed. */
+  function aim(drag: Drag): Drag {
+    const route = passable(drag.route)
+    return { ...drag, route, action: actionOf(drag, route) }
+  }
+
+  /** A route ends at the first node on it that is not yours, as the drag cannot go on behind it. */
+  function passable(route: readonly number[]): readonly number[] {
+    const end = route.findIndex((node) => game.nodes[node]?.owner !== YOU)
+    return end < 0 ? route : route.slice(0, end + 1)
+  }
+
+  function actionOf({ from, charge }: Drag, route: readonly number[]): Drag['action'] {
     const charged = charge === 1
     // A charged drag into empty space does nothing, so that a discharge can be cancelled.
-    if (over === null) return { from, charge, route: [], action: charged ? 'none' : 'store' }
-    if (!game.hasPath(from, over)) return { from, charge, route: [], action: 'none' }
-    if (!charged) return { from, charge, route: [over], action: 'send' }
-    const action = game.nodes[from]?.canDischarge ? 'discharge' : 'none'
-    return { from, charge, route: [over], action }
+    if (over === null) return charged ? 'none' : 'store'
+    // E.g. on the start, or on a node that the route cannot reach.
+    if (over !== route.at(-1)) return 'none'
+    if (!charged) return 'send'
+    return game.nodes[from]?.canDischarge ? 'discharge' : 'none'
+  }
+
+  /** The route once the finger has reached a node, or an empty place with null. */
+  function routeTo({ from, route }: Drag, node: number | null): readonly number[] {
+    if (node === null) return route
+    if (node === from) return []
+    const index = route.indexOf(node)
+    if (index >= 0) return route.slice(0, index + 1)
+    // Goes on from the last node that can, which drops what is behind it.
+    const kept = [from, ...route].findLastIndex(
+      (stop) => game.nodes[stop]?.owner === YOU && game.hasPath(stop, node),
+    )
+    return kept < 0 ? route : [...route.slice(0, kept), node]
   }
 
   function press(node: number | null): void {
@@ -162,11 +189,10 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     const { drag } = state
     if (!drag) return
     over = node
-    if (node !== drag.from) {
-      hasLeft = true
-      // A ring that is not closed yet opens again.
-      if (drag.charge < 1) state.drag = { ...drag, charge: 0 }
-    }
+    if (node !== drag.from) hasLeft = true
+    // A ring that is not closed yet opens again once the finger leaves the node.
+    const charge = node === drag.from || drag.charge === 1 ? drag.charge : 0
+    state.drag = { ...drag, charge, route: routeTo(drag, node) }
     // Linking takes a press, so a drag sends.
     if (state.mode === 'link') state.mode = 'send'
     changed()
@@ -177,8 +203,9 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     if (!drag) return
     state.drag = undefined
     const { from, route, action } = drag
-    // To store, the route is empty, which stops the node.
-    if (action === 'send' || action === 'store') game.setRoute(YOU, from, route)
+    // To store, the node gets an empty route, which stops it.
+    if (action === 'store') game.setRoute(YOU, from, [])
+    else if (action === 'send') game.setRoute(YOU, from, route)
     else if (action === 'discharge') game.discharge(YOU, from, route)
     changed()
   }
@@ -318,6 +345,11 @@ export function canUse(
   other: number,
 ): boolean {
   return mode === 'link' ? game.canLink(selected, other) : game.hasPath(selected, other)
+}
+
+/** The node that letting go would send or discharge to, if any. */
+export function targetOf({ action, route }: Drag): number | undefined {
+  return action === 'send' || action === 'discharge' ? route.at(-1) : undefined
 }
 
 /** The node that is selected, if any. */
