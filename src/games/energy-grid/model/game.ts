@@ -94,7 +94,7 @@ export class Game {
   }
 
   /**
-   * Uses up energy of a full node of the player to raise its level. The choice is what it becomes,
+   * Uses up energy of a node of the player to raise its level. The choice is what it becomes,
    * see `EnergyNode.upgrade`. A move that is not allowed is ignored.
    */
   upgrade(player: Player, index: number, choice?: NodeType): void {

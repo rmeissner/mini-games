@@ -77,7 +77,7 @@ function isBlocked(game: ReadonlyGame, player: Player, from: number, to: number)
   return game.nodes[to]?.ownerOf({ player, energy }) !== player
 }
 
-/** Whether a node should get full to be upgraded. Not under attack, as it would then be empty. */
+/** Whether a node should collect energy to be upgraded. Not under attack, as it would then be empty. */
 function isSaving(game: ReadonlyGame, player: Player, index: number): boolean {
   const node = game.nodes[index]
   if (node === undefined || attackOn(game, player, index).length > 0) return false

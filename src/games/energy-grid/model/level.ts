@@ -21,7 +21,7 @@ export interface NodeType {
   /** The share of the capacity that it keeps when it is captured. */
   readonly kept: number
   readonly maxLevel: number
-  /** The share of the capacity that an upgrade uses up. */
+  /** The share of the capacity that an upgrade needs and uses up. */
   readonly upgradeCost: number
   /** The share of the level 1 production and sending that each further level adds. */
   readonly boost: number

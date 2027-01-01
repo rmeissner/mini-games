@@ -105,9 +105,14 @@ export class EnergyNode implements LevelNode {
     return this.energy > this.ballEnergy - ROUNDING
   }
 
-  /** Whether it can be upgraded, which needs an owned node that is full. */
+  /** Whether it can be upgraded, which needs an owned node with the energy for it. */
   get canUpgrade(): boolean {
-    return this.owner !== null && this.energy === this.capacity && this.level < this.type.maxLevel
+    if (this.owner === null || this.level === this.type.maxLevel) return false
+    return this.energy > this.costOfUpgrade - ROUNDING
+  }
+
+  private get costOfUpgrade(): number {
+    return this.capacity * this.type.upgradeCost
   }
 
   /** The energy of an ordinary ball: what it can send in the time between two balls. */
@@ -177,7 +182,7 @@ export class EnergyNode implements LevelNode {
   upgrade(choice?: NodeType): void {
     const { choices } = this.type
     if (!this.canUpgrade || (choice && !choices.includes(choice))) return
-    this.state.energy = this.capacity * (1 - this.type.upgradeCost)
+    this.state.energy = Math.max(0, this.energy - this.costOfUpgrade)
     this.state.level += 1
     this.state.type = choice ?? choices[0] ?? this.type
   }
