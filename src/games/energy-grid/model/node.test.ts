@@ -21,6 +21,7 @@ function node(
     kind: 'basic',
     dischargeSpeed: 1,
     shield: false,
+    link: false,
     choices: [],
     ...changes,
   }

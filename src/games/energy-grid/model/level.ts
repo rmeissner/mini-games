@@ -34,6 +34,8 @@ export interface NodeType {
    * of up to its level as its own.
    */
   readonly shield: boolean
+  /** Whether it can be linked to a node next to it, to make that one stronger. */
+  readonly link: boolean
   /** What it can become with the first upgrade. Empty if it stays as it is. */
   readonly choices: readonly NodeType[]
 }
@@ -83,6 +85,7 @@ const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
   armor: 0.2,
   dischargeSpeed: 1,
   shield: false,
+  link: false,
   choices: [],
 }
 

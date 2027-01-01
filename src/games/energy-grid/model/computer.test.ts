@@ -26,6 +26,7 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode
     kind: 'basic',
     dischargeSpeed: 1,
     shield: false,
+    link: false,
     choices: [],
   }
   return { column: 0, row: 0, main: false, type, owner, energy }
