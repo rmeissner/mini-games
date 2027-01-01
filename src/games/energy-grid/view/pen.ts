@@ -20,6 +20,26 @@ export interface Colors {
   readonly computer: PlayerColors
 }
 
+/**
+ * How a route looks that letting go does not send along: half transparent, and narrower than one to
+ * a target, in units.
+ */
+export const FAINT_ROUTE = { alpha: 0.5, width: 0.12 }
+
+/** What is marked for the selected node. */
+export interface Marks {
+  /** The selected node, followed by the route that is shown. */
+  readonly stops: readonly number[]
+  /** Where the route can go on from. */
+  readonly end: number
+  /** The nodes that it can go on to. */
+  readonly choices: readonly number[]
+  /** The node that letting go would send or discharge to. */
+  readonly target: number | undefined
+  /** Whether the ring of the drag is closed, so that it discharges. */
+  readonly charged: boolean
+}
+
 /** What all drawing functions need. */
 export interface Pen extends Layout {
   readonly context: CanvasRenderingContext2D

@@ -1,7 +1,8 @@
 // Draws the board on the canvas. It only reads the state of the session. This file
 // decides the order, and each thing has its own file for how it looks, e.g. draw-node.ts.
 
-import type { SessionState } from '../session'
+import { YOU } from '../model/level'
+import { canUse, type SessionState, selectedNode, targetOf } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import {
   drawBadge,
@@ -9,14 +10,15 @@ import {
   drawMainGlow,
   drawNode,
   drawPulse,
+  drawRouteEnd,
   drawSelection,
   drawStopSign,
 } from './draw-node'
-import { drawArrow, drawFingerLine, drawLinks, drawPaths } from './draw-path'
+import { drawArrow, drawFingerLine, drawLinks, drawPaths, drawRoute } from './draw-path'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard, type Point } from './layout'
-import { type Colors, centerOf } from './pen'
+import { type Colors, centerOf, type Marks } from './pen'
 
 export function drawBoard(
   canvas: HTMLCanvasElement,
@@ -38,14 +40,18 @@ export function drawBoard(
     return
   }
 
-  const { game, selected, mode, drag } = state
-  // The node that letting go would send or discharge to.
-  const sends = drag?.action === 'send' || drag?.action === 'discharge'
-  const target = sends ? drag.route.at(-1) : undefined
+  const { game, drag } = state
+  const marks = marksOf(state)
   const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
-  drawPaths(pen, selected, mode, target)
+  drawPaths(pen, marks)
+  if (marks) {
+    drawRoute(pen, marks)
+    drawRouteEnd(pen, marks)
+  }
   // Below the nodes, so that it starts at the edge of its node.
-  if (drag && target === undefined) drawFingerLine(pen, drag.from, finger)
+  if (drag && marks?.target === undefined) {
+    drawFingerLine(pen, marks?.stops.at(-1) ?? drag.from, finger)
+  }
   game.nodes.forEach((node, index) => {
     if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
   })
@@ -62,7 +68,7 @@ export function drawBoard(
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
-  if (selected !== undefined) drawSelection(pen, selected, mode, target, drag?.charge === 1)
+  if (marks) drawSelection(pen, marks)
   // Above the rings of the selection, as these would cross out the signs.
   game.nodes.forEach((node, index) => {
     drawBadge(pen, node, centerOf(pen, index))
@@ -70,6 +76,25 @@ export function drawBoard(
   if (drag?.action === 'store') drawStopSign(pen, drag.from)
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const spark of effects.sparks) drawSpark(pen, spark)
+}
+
+/**
+ * The route of a drag, or without one that of the selected node, and where it can go on. While
+ * linking, no route is shown.
+ */
+function marksOf(state: SessionState): Marks | undefined {
+  const { game, selected, mode, drag } = state
+  if (selected === undefined) return undefined
+  const route = mode === 'link' ? [] : (drag?.route ?? selectedNode(state)?.route ?? [])
+  const stops = [selected, ...route]
+  // A drag goes on from the last of its nodes that is yours.
+  const own = drag && stops.findLast((stop) => game.nodes[stop]?.owner === YOU)
+  const end = own ?? selected
+  const choices = game.nodes.flatMap(({ index }) =>
+    !stops.includes(index) && canUse(state, end, index) ? [index] : [],
+  )
+  const target = drag && targetOf(drag)
+  return { stops, end, choices, target, charged: drag?.charge === 1 }
 }
 
 function drawPaused(

@@ -1,32 +1,51 @@
 // How paths look, with the links on them, and the arrows that show where the nodes send to.
 
-import { canUse, type Mode } from '../session'
 import type { Point } from './layout'
-import { centerOf, colorsOf, type Pen, pointTowards, radiusAt } from './pen'
+import {
+  centerOf,
+  colorsOf,
+  FAINT_ROUTE,
+  type Marks,
+  type Pen,
+  pointTowards,
+  radiusAt,
+} from './pen'
 
-/**
- * The paths, with those marked that the selected node can use in the current mode. The one to the
- * target of a drag is much wider.
- */
-export function drawPaths(
-  pen: Pen,
-  selected: number | undefined,
-  mode: Mode,
-  target: number | undefined,
-): void {
+/** The paths, with those marked that lead to a node that can come next. */
+export function drawPaths(pen: Pen, marks: Marks | undefined): void {
   const { context, colors, game, unit } = pen
+  context.lineWidth = unit * 0.05
   for (const [a, b] of game.paths) {
-    const other = a === selected ? b : a
-    const isSelected = a === selected || b === selected
-    const marked = isSelected && canUse({ game, mode }, selected, other)
+    const marked =
+      marks !== undefined &&
+      ((a === marks.end && marks.choices.includes(b)) ||
+        (b === marks.end && marks.choices.includes(a)))
     context.strokeStyle = marked ? colors.selection : colors.path
-    context.lineWidth = unit * (marked && other === target ? 0.13 : 0.05)
-    const start = centerOf(pen, a)
-    const end = centerOf(pen, b)
-    context.beginPath()
-    context.moveTo(start.x, start.y)
-    context.lineTo(end.x, end.y)
+    tracePath(pen, [a, b])
     context.stroke()
+  }
+}
+
+/** The route over its paths. To the target of a drag it is much wider, and else faint. */
+export function drawRoute(pen: Pen, { stops, target }: Marks): void {
+  if (stops.length < 2) return
+  const { context, colors, unit } = pen
+  context.save()
+  context.globalAlpha = target === undefined ? FAINT_ROUTE.alpha : 1
+  context.strokeStyle = colors.selection
+  context.lineWidth = unit * (target === undefined ? FAINT_ROUTE.width : 0.13)
+  context.lineJoin = 'round'
+  // In one stroke, so that the corners are not darker.
+  tracePath(pen, stops)
+  context.stroke()
+  context.restore()
+}
+
+function tracePath(pen: Pen, stops: readonly number[]): void {
+  pen.context.beginPath()
+  for (const stop of stops) {
+    const { x, y } = centerOf(pen, stop)
+    pen.context.lineTo(x, y)
   }
 }
 
