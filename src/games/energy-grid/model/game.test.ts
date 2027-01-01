@@ -10,7 +10,7 @@ import {
   YOU,
 } from './level'
 
-const TYPE: NodeType = { capacity: 10, production: 0, sending: 2 }
+const TYPE: NodeType = { capacity: 10, production: 0, sending: 2, kept: 0.5 }
 
 function node(owner: Player | null, energy = 0, changes: Partial<LevelNode> = {}): LevelNode {
   const start = { column: 0, row: 0, main: false, type: TYPE }
@@ -258,7 +258,24 @@ describe('game', () => {
     sending.discharge(YOU, 0, 1)
     sending.advance(5)
 
-    expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 10 })
+    expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 5 })
+  })
+
+  it('cannot take one empty node after the other with discharges', () => {
+    const yours = node(YOU, 10, { main: true })
+    const theirs = node(COMPUTER, 0, { main: true })
+    const paths = [
+      [0, 1],
+      [1, 2],
+    ] as const
+    const chain = new Game({ nodes: [yours, node(null), node(null), theirs], paths })
+    chain.discharge(YOU, 0, 1)
+    chain.advance(5)
+
+    chain.discharge(YOU, 1, 2)
+    chain.advance(5)
+
+    expect(chain.nodes[2]).toMatchObject({ owner: null, charger: YOU, energy: 5 })
   })
 
   it.each([

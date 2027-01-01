@@ -14,6 +14,8 @@ export interface NodeType {
   readonly production: number
   /** The most energy per second that it can send. */
   readonly sending: number
+  /** The share of the capacity that it keeps when it is captured. */
+  readonly kept: number
 }
 
 /** A node as it is at the start of a level. */
@@ -37,9 +39,9 @@ export interface Level {
   readonly paths: readonly Path[]
 }
 
-const MAIN: NodeType = { capacity: 30, production: 1, sending: 2 }
-const OUTER: NodeType = { capacity: 10, production: 0.5, sending: 2 }
-const CENTER: NodeType = { capacity: 20, production: 1, sending: 2 }
+const MAIN: NodeType = { capacity: 30, production: 1, sending: 2, kept: 0.5 }
+const OUTER: NodeType = { capacity: 10, production: 0.5, sending: 2, kept: 0.5 }
+const CENTER: NodeType = { capacity: 20, production: 1, sending: 2, kept: 0.5 }
 
 function mainNode(column: number, row: number, owner: Player): LevelNode {
   return { column, row, main: true, type: MAIN, owner, energy: 15 }
