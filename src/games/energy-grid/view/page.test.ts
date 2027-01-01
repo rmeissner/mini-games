@@ -331,6 +331,24 @@ describe('energy grid view', () => {
     expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
   })
 
+  it('slows the time while the finger is down on your node', () => {
+    pointer('pointerdown', centerOf(8))
+    wait(10)
+    expect(textOf('[role="timer"]')).toBe('0:02')
+
+    pointer('pointerup', centerOf(8))
+    wait(3)
+    expect(textOf('[role="timer"]')).toBe('0:05')
+  })
+
+  it('vibrates once as a drag reaches a neighbour', () => {
+    const vibrate = vi.fn()
+    vi.stubGlobal('navigator', { vibrate })
+    drag(8, 6)
+
+    expect(vibrate.mock.calls).toEqual([[10]])
+  })
+
   it('covers the board while paused', () => {
     wait(3)
     button().click()

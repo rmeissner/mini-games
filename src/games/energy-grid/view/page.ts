@@ -13,6 +13,7 @@ import { listenForDrags } from './input'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { createTypeChoice } from './type-choice'
+import { createVibration } from './vibration'
 
 /** The addresses of the pages. */
 const LEVELS_HASH = '#energy-grid'
@@ -35,6 +36,7 @@ export function setupEnergyGrid(): Page[] {
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
+  const vibrate = createVibration()
   const glow = createGlow()
   // Read when the level opens.
   let colors: Colors | undefined
@@ -43,6 +45,7 @@ export function setupEnergyGrid(): Page[] {
 
   function render(): void {
     effects.follow(session.state)
+    vibrate(session.state)
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
