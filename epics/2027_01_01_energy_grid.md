@@ -2,7 +2,7 @@
 
 Component: new game in `src/games/energy-grid/`, plus its pages in `index.html` and its link on the start page.
 
-PR strategy: merge each
+PR strategy: stacked. A phase starts once Codex has reviewed the one before, and its PR targets the branch of that one.
 
 ---
 

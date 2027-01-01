@@ -1,0 +1,121 @@
+// The balls of energy on the paths: how they move, and how they cancel each other out.
+
+import type { Player } from './level'
+import { ROUNDING } from './rounding'
+
+/** In paths per second. */
+const BALL_SPEED = 1 / 5
+
+/** What a ball is when it starts. */
+export interface BallStart {
+  readonly player: Player
+  /** The nodes at the ends of its path, by their index. */
+  readonly from: number
+  readonly to: number
+  readonly energy: number
+  /** In paths per second. */
+  readonly speed?: number
+  /** How far it has come, from 0 at the start to 1 at the end. */
+  readonly progress?: number
+}
+
+/** All that changes on the way. Plain data, so it is easy to store. */
+interface BallState {
+  energy: number
+  progress: number
+}
+
+export class Ball implements BallStart {
+  readonly player: Player
+  readonly from: number
+  readonly to: number
+  readonly speed: number
+  private readonly state: BallState
+
+  constructor({ player, from, to, energy, speed = BALL_SPEED, progress = 0 }: BallStart) {
+    this.player = player
+    this.from = from
+    this.to = to
+    this.speed = speed
+    this.state = { energy, progress }
+  }
+
+  get energy(): number {
+    return this.state.energy
+  }
+
+  get progress(): number {
+    return this.state.progress
+  }
+
+  get hasArrived(): boolean {
+    return this.progress >= 1 - ROUNDING
+  }
+
+  move(seconds: number): void {
+    this.state.progress += this.speed * seconds
+  }
+
+  /** Takes the energy of the weaker ball from both. */
+  cancelOut(other: Ball): void {
+    const energy = Math.min(this.energy, other.energy)
+    this.weaken(energy)
+    other.weaken(energy)
+  }
+
+  private weaken(energy: number): void {
+    const rest = this.energy - energy
+    this.state.energy = rest > ROUNDING ? rest : 0
+  }
+}
+
+/** A ball for those who only read it. Only the game moves its balls. */
+export type ReadonlyBall = Omit<Ball, 'move' | 'cancelOut'>
+
+/**
+ * Moves the balls by the given time, and returns those that are left. Balls that met on the way
+ * have lost energy, and those without any are gone.
+ */
+export function moveBalls(balls: readonly Ball[], seconds: number): Ball[] {
+  for (const [first, second] of findMeetings(balls, seconds)) first.cancelOut(second)
+  for (const ball of balls) ball.move(seconds)
+  return balls.filter((ball) => ball.energy > 0)
+}
+
+/** The pairs of balls that meet within the given time, the earliest first. */
+function findMeetings(balls: readonly Ball[], seconds: number): [Ball, Ball][] {
+  const found: { time: number; pair: [Ball, Ball] }[] = []
+  balls.forEach((first, index) => {
+    for (const second of balls.slice(index + 1)) {
+      const time = meetingTime(first, second)
+      if (time !== null && time <= seconds + ROUNDING) found.push({ time, pair: [first, second] })
+    }
+  })
+  return found.sort((a, b) => a.time - b.time).map(({ pair }) => pair)
+}
+
+/**
+ * In how many seconds two balls meet, or null if they never do.
+ *
+ * Seen from the start of the first ball, both are points on a line from 0 to 1 that move with a
+ * constant velocity. A second ball from the other end is at 1 - progress, with a negative velocity.
+ * The gap between the points closes with the difference of the velocities, so they meet after
+ * gap / difference seconds. This covers balls from opposite ends as well as a ball that catches up
+ * with another. As the time is calculated, and the positions are not only compared after each step,
+ * no ball can jump over another, however fast it is.
+ */
+function meetingTime(first: Ball, second: Ball): number | null {
+  if (first.player === second.player) return null
+  const sameWay = first.from === second.from && first.to === second.to
+  const otherWay = first.from === second.to && first.to === second.from
+  if (!sameWay && !otherWay) return null
+  const position = sameWay ? second.progress : 1 - second.progress
+  const velocity = sameWay ? second.speed : -second.speed
+  const difference = first.speed - velocity
+  // Both move alike, so the gap stays.
+  if (difference === 0) return null
+  const time = (position - first.progress) / difference
+  const onPath = first.progress + first.speed * time <= 1 + ROUNDING
+  // A time just below 0 is a meeting at the very end of the last step, off by rounding.
+  return time >= -ROUNDING && onPath ? time : null
+}

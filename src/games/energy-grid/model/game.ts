@@ -1,0 +1,122 @@
+// A game: its nodes and balls, the moves of the players, and who wins.
+
+import { type Ball, moveBalls, type ReadonlyBall } from './ball'
+import { type Level, type Path, type Player, YOU } from './level'
+import { EnergyNode, type ReadonlyNode } from './node'
+import { ROUNDING } from './rounding'
+
+/** The game moves forward in steps of this many seconds. */
+const STEP = 1 / 60
+
+/** A player who is still in the game, with their main node. */
+interface Contender {
+  readonly player: Player
+  readonly main: EnergyNode
+}
+
+/** All that changes during a game, besides the nodes. */
+interface GameState {
+  balls: readonly Ball[]
+  players: readonly Contender[]
+  winner: Player | null
+  /** The seconds that have passed but do not fill a step yet. */
+  rest: number
+}
+
+export class Game {
+  readonly paths: readonly Path[]
+  /** The nodes for the game itself. Others get them from `nodes`, where they can only read. */
+  private readonly grid: readonly EnergyNode[]
+  private readonly state: GameState
+
+  constructor(level: Level) {
+    this.paths = level.paths
+    this.grid = level.nodes.map((start, index) => new EnergyNode(start, index))
+    const players = this.grid.flatMap((main) =>
+      main.main && main.owner !== null ? [{ player: main.owner, main }] : [],
+    )
+    this.state = { balls: [], players, winner: null, rest: 0 }
+  }
+
+  get nodes(): readonly ReadonlyNode[] {
+    return this.grid
+  }
+
+  get balls(): readonly ReadonlyBall[] {
+    return this.state.balls
+  }
+
+  /** null while the game is running. */
+  get winner(): Player | null {
+    return this.state.winner
+  }
+
+  hasPath(from: number, to: number): boolean {
+    return this.paths.some(([a, b]) => (a === from && b === to) || (a === to && b === from))
+  }
+
+  /**
+   * Lets a node of the player send along the path to another node, or stop with null. A move that
+   * is not allowed is ignored.
+   */
+  setFlow(player: Player, from: number, to: number | null): void {
+    if (to !== null && !this.hasPath(from, to)) return
+    this.usableNode(player, from)?.sendTo(to)
+  }
+
+  /** Moves the game forward by the given time. */
+  advance(seconds: number): void {
+    const { state } = this
+    if (state.winner !== null) return
+    state.rest += seconds
+    while (state.winner === null && state.rest > STEP - ROUNDING) {
+      state.rest -= STEP
+      this.step()
+    }
+  }
+
+  /** The node, if the player can make a move with it now. */
+  private usableNode(player: Player, index: number): EnergyNode | undefined {
+    const node = this.grid[index]
+    return this.winner === null && node?.owner === player ? node : undefined
+  }
+
+  private step(): void {
+    for (const node of this.grid) node.produce(STEP)
+    const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
+    const balls = moveBalls([...this.state.balls, ...sent], STEP)
+    this.state.balls = balls.filter((ball) => !ball.hasArrived)
+    this.deliver(balls.filter((ball) => ball.hasArrived))
+    this.judge()
+  }
+
+  /** Hands the energy of arrived balls to their nodes. */
+  private deliver(arrived: readonly Ball[]): void {
+    for (const node of this.grid) {
+      const attack = surplus(arrived.filter((ball) => ball.to === node.index))
+      if (attack !== null) node.receive(attack.player, attack.energy)
+    }
+  }
+
+  /** A player is out once their main node is not theirs anymore. The last one left wins. */
+  private judge(): void {
+    const { state } = this
+    state.players = state.players.filter(({ player, main }) => main.owner === player)
+    // If the last ones fell at the same moment, you win.
+    if (state.players.length < 2) state.winner = state.players[0]?.player ?? YOU
+  }
+}
+
+/**
+ * Balls that arrive at a node together first cancel each other out, so that their order does not
+ * matter. Returns what the strongest player has left, or null if that is nothing.
+ */
+function surplus(balls: readonly Ball[]): { player: Player; energy: number } | null {
+  const totals = new Map<Player, number>()
+  for (const { player, energy } of balls) totals.set(player, (totals.get(player) ?? 0) + energy)
+  const [strongest, ...others] = [...totals].sort(([, a], [, b]) => b - a)
+  if (strongest === undefined) return null
+  const [player, total] = strongest
+  const energy = others.reduce((left, [, other]) => left - other, total)
+  return energy > ROUNDING ? { player, energy } : null
+}

@@ -1,17 +1,27 @@
-// What a node holds, and what happens when it produces or receives energy. A node does not
+// What a node holds, and what happens when it produces, sends or receives energy. A node does not
 // know where energy comes from.
 
+import { Ball } from './ball'
 import type { LevelNode, Player } from './level'
 import { ROUNDING } from './rounding'
+
+/** A node that sends gives off a ball of this energy, at most once in this many steps. */
+const BALL_ENERGY = 1
+const SEND_STEPS = 30
 
 /** All that changes during a game. Plain data, so it is easy to store. */
 interface NodeState {
   owner: Player | null
   energy: number
   charger: Player | null
+  flow: number | null
+  /** The steps until it can send the next ball. */
+  wait: number
 }
 
 export class EnergyNode implements LevelNode {
+  /** Its place in the list of nodes. */
+  readonly index: number
   readonly column: number
   readonly row: number
   readonly main: boolean
@@ -19,13 +29,14 @@ export class EnergyNode implements LevelNode {
   readonly production: number
   private readonly state: NodeState
 
-  constructor(start: LevelNode) {
+  constructor(start: LevelNode, index: number) {
+    this.index = index
     this.column = start.column
     this.row = start.row
     this.main = start.main
     this.capacity = start.capacity
     this.production = start.production
-    this.state = { owner: start.owner, energy: start.energy, charger: null }
+    this.state = { owner: start.owner, energy: start.energy, charger: null, flow: null, wait: 0 }
   }
 
   get owner(): Player | null {
@@ -41,15 +52,38 @@ export class EnergyNode implements LevelNode {
     return this.state.charger
   }
 
+  /** The index of the node that it sends to, or null. */
+  get flow(): number | null {
+    return this.state.flow
+  }
+
   /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */
   produce(seconds: number): void {
     if (this.owner !== null) this.fill(this.production * seconds)
   }
 
+  /** Lets the node send to the node with this index, or stop with null. */
+  sendTo(to: number | null): void {
+    this.state.flow = to
+  }
+
+  /**
+   * The ball that a sending node gives off in this step, or null if it has to wait or has too
+   * little energy. Called once per step, as this also counts down the wait.
+   */
+  nextBall(): Ball | null {
+    const { state } = this
+    state.wait = Math.max(0, state.wait - 1)
+    if (state.owner === null || state.flow === null || state.wait > 0) return null
+    if (!this.take(BALL_ENERGY)) return null
+    state.wait = SEND_STEPS
+    return new Ball({ player: state.owner, from: this.index, to: state.flow, energy: BALL_ENERGY })
+  }
+
   /**
    * Energy of a player arrives at the node. It adds to energy of the same player, and cancels out
-   * energy of others first. An owned node becomes neutral only if more arrives than it holds. A
-   * neutral node that gets full belongs to the player who filled it.
+   * energy of others first. An owned node becomes neutral only if more arrives than it holds, and
+   * then stops sending. A neutral node that gets full belongs to the player who filled it.
    */
   receive(player: Player, amount: number): void {
     const { state } = this
@@ -60,12 +94,21 @@ export class EnergyNode implements LevelNode {
     const rest = state.charger === player ? amount : this.cancel(amount)
     if (rest === 0) return
     state.owner = null
+    state.flow = null
     state.charger = player
     this.fill(rest)
     if (state.energy === this.capacity) {
       state.owner = player
       state.charger = null
     }
+  }
+
+  /** Takes energy out to send it away. false, and nothing happens, if the node has too little. */
+  private take(amount: number): boolean {
+    const rest = this.energy - amount
+    if (rest < -ROUNDING) return false
+    this.state.energy = rest > ROUNDING ? rest : 0
+    return true
   }
 
   /** Adds energy up to the capacity. What does not fit is lost. */
@@ -87,3 +130,6 @@ export class EnergyNode implements LevelNode {
     return 0
   }
 }
+
+/** A node for those who only read it. Only the game changes its nodes. */
+export type ReadonlyNode = Omit<EnergyNode, 'produce' | 'sendTo' | 'nextBall' | 'receive'>
