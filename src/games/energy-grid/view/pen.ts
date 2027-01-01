@@ -2,6 +2,7 @@
 
 import type { ReadonlyGame } from '../model/game'
 import { type Player, YOU } from '../model/level'
+import type { DrawGlow } from './glow'
 import { type Layout, type Point, radiusOf } from './layout'
 
 interface PlayerColors {
@@ -24,6 +25,7 @@ export interface Pen extends Layout {
   readonly context: CanvasRenderingContext2D
   readonly colors: Colors
   readonly game: ReadonlyGame
+  readonly glow: DrawGlow
 }
 
 /** Reads the colors of the themes. The canvas cannot use CSS variables itself. */

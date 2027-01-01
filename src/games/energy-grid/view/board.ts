@@ -3,12 +3,18 @@
 
 import type { SessionState } from '../session'
 import { drawBall } from './draw-ball'
-import { drawNode, drawSelection } from './draw-node'
+import { drawMainGlow, drawNode, drawSelection } from './draw-node'
 import { drawArrow, drawPaths } from './draw-path'
+import type { DrawGlow } from './glow'
 import { layoutBoard } from './layout'
 import { type Colors, centerOf } from './pen'
 
-export function drawBoard(canvas: HTMLCanvasElement, colors: Colors, state: SessionState): void {
+export function drawBoard(
+  canvas: HTMLCanvasElement,
+  colors: Colors,
+  state: SessionState,
+  glow: DrawGlow,
+): void {
   const context = canvas.getContext('2d')
   const { width, height } = canvas.getBoundingClientRect()
   // A hidden board has no size.
@@ -22,8 +28,11 @@ export function drawBoard(canvas: HTMLCanvasElement, colors: Colors, state: Sess
   }
 
   const { game, selected } = state
-  const pen = { context, colors, game, ...layoutBoard(game.nodes, width, height) }
+  const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
   drawPaths(pen, selected)
+  game.nodes.forEach((node, index) => {
+    if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
+  })
   // Below the nodes, so that no ball covers a number.
   for (const ball of game.balls) drawBall(pen, ball)
   game.nodes.forEach((node, index) => {

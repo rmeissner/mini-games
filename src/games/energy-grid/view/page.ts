@@ -7,6 +7,7 @@ import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
 import { createSession, type Session, type SessionState } from '../session'
 import { drawBoard } from './board'
+import { createGlow } from './glow'
 import { listenForTaps } from './input'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
@@ -26,13 +27,14 @@ export function setupEnergyGrid(): Page[] {
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const dialog = find<HTMLDialogElement>(page, 'dialog')
   const session = createSession({ onChange: render })
+  const glow = createGlow()
   // Read when the level opens.
   let colors: Colors | undefined
   /** Stops the time. Set only while the level is open. */
   let stop: (() => void) | undefined
 
   function render(): void {
-    if (colors) drawBoard(canvas, colors, session.state)
+    if (colors) drawBoard(canvas, colors, session.state, glow)
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
     renderResult(dialog, session.state)

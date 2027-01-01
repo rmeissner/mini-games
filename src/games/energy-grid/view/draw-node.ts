@@ -5,6 +5,16 @@ import type { ReadonlyNode } from '../model/node'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, type Pen } from './pen'
 
+/** A main node glows in the color of its owner. */
+export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void {
+  const { context, unit, glow } = pen
+  if (node.owner === null) return
+  // The disc of the glow stays inside the hexagon, so that it does not show in the gaps of a dashed
+  // outline. A wider blur could be cut off at the edge of the board.
+  const radius = radiusOf(node, unit) * 0.86
+  glow(context, colorsOf(pen, node.owner).outline, center, radius, unit * 0.17)
+}
+
 /** Main nodes are hexagons, all others are circles. */
 function traceShape({ context }: Pen, main: boolean, { x, y }: Point, radius: number): void {
   context.beginPath()
@@ -58,10 +68,23 @@ function drawOutline(pen: Pen, node: ReadonlyNode, center: Point, radius: number
   context.save()
   context.strokeStyle = node.owner === null ? colors.neutral : colorsOf(pen, node.owner).outline
   context.lineWidth = unit * (node.owner === null ? 0.025 : 0.05)
-  if ((node.owner ?? node.charger) === COMPUTER) context.setLineDash([unit * 0.1, unit * 0.05])
+  if ((node.owner ?? node.charger) === COMPUTER) {
+    // A hexagon has sides as long as its radius.
+    setDashes(pen, node.main ? radius : 2 * Math.PI * radius)
+  }
   traceShape(pen, node.main, center, radius)
   context.stroke()
   context.restore()
+}
+
+/**
+ * Dashes that fit into the length a whole number of times, with the middle of one at its start. So
+ * all corners of a hexagon look the same, and a circle has no seam.
+ */
+function setDashes({ context, unit }: Pen, length: number): void {
+  const period = length / Math.max(1, Math.round(length / (unit * 0.15)))
+  context.setLineDash([(period * 2) / 3, period / 3])
+  context.lineDashOffset = period / 3
 }
 
 /** A strong ring around the selected node, and a thin one around those that it can send to. */
