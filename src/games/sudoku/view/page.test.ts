@@ -92,6 +92,17 @@ function hintText(): (string | null)[] | null {
   )
 }
 
+/** Opens the hint and agrees to get help. Before that, a free check is used if it has to be. */
+function openHint(): void {
+  vi.stubGlobal('confirm', () => true)
+  const button = find('[data-hint]')
+  if (button.textContent !== 'Hint') {
+    button.click()
+    find('[data-close-hint]').click()
+  }
+  button.click()
+}
+
 /** The labels of the buttons that the hint offers. */
 function hintActions(): (string | null)[] {
   return [...document.querySelectorAll('.hint button:not([hidden])')].map(
@@ -319,7 +330,7 @@ describe('sudoku view', () => {
   })
 
   it('shows the next number in a hint, until it is closed or the board changes', () => {
-    find('[data-hint]').click()
+    openHint()
 
     const [title, step] = hintText() ?? []
     const [, row, column, digit] = title?.match(/^Row (\d), column (\d) is (\d)$/) ?? []
@@ -338,7 +349,7 @@ describe('sudoku view', () => {
     expect(cell(index).textContent).toBe('')
     expect(document.activeElement).toBe(cell(index))
 
-    find('[data-hint]').click()
+    openHint()
     press(String(digit))
     expect(cell(index).textContent).toBe(digit)
     expect(hintText()).toBeNull()
@@ -352,7 +363,7 @@ describe('sudoku view', () => {
     tap(3)
     cell(1).click()
 
-    find('[data-hint]').click()
+    openHint()
     expect(hintText()).toEqual(['Step 1 of 2', 'Naked triple: 1, 2 and 8 in the middle left box'])
     expect(cellsWith('hint-pattern')).toEqual([36, 45, 46])
     expect(cellsWith('hint-affected')).toEqual([27, 28, 29, 37, 38])
@@ -382,11 +393,58 @@ describe('sudoku view', () => {
     expect(cell(27).ariaLabel).toBe('Row 4, column 1: empty, notes 3')
   })
 
+  it('offers three free checks, each until the next change of a number, and else hints', () => {
+    const button = find('[data-hint]')
+    expect(button.textContent).toBe('Check (3)')
+    button.click()
+    expect(hintText()).toEqual(['No mistakes so far'])
+    expect(hintActions()).toEqual(['Close'])
+    expect(document.activeElement).toBe(find('[data-close-hint]'))
+    find('[data-close-hint]').click()
+    expect(button.textContent).toBe('Hint')
+
+    cell(2).click()
+    tap(1)
+    expect(button.textContent).toBe('Check (2)')
+    button.click()
+    expect(hintText()).toEqual(['1 number is wrong'])
+    expect(hintActions()).toEqual(['Show mistakes', 'Close'])
+    openApp()
+    expect(find('[data-hint]').textContent).toBe('Hint')
+
+    cell(2).click()
+    tap(4)
+    find('[data-hint]').click()
+    cell(3).click()
+    tap(1)
+    expect(find('[data-hint]').textContent).toBe('Hint')
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('asks once before help ends the chance of a best time', () => {
+    const button = find('[data-hint]')
+    button.click()
+    find('[data-close-hint]').click()
+
+    confirm.mockReturnValue(false)
+    button.click()
+    expect(hintText()).toBeNull()
+    expect(confirm).toHaveBeenCalledOnce()
+
+    confirm.mockReturnValue(true)
+    button.click()
+    expect(hintText()).not.toBeNull()
+    find('[data-close-hint]').click()
+    button.click()
+    expect(hintText()).not.toBeNull()
+    expect(confirm).toHaveBeenCalledTimes(2)
+  })
+
   it('gives no hint while a number is wrong', () => {
     cell(2).click()
     tap(1)
 
-    find('[data-hint]').click()
+    openHint()
 
     expect(hintText()).toEqual(['1 number is wrong. Correct it first.'])
     expect(hintActions()).toEqual(['Show mistakes', 'Close'])
@@ -399,7 +457,7 @@ describe('sudoku view', () => {
     tap(1)
     cell(3).click()
     tap(1)
-    find('[data-hint]').click()
+    openHint()
 
     find('[data-show-mistakes]').click()
     expect(cellsWith('wrong')).toEqual([2, 3])
@@ -409,7 +467,7 @@ describe('sudoku view', () => {
     // They stay after closing the hint, which then offers to undo them right away.
     find('[data-close-hint]').click()
     expect(cellsWith('wrong')).toEqual([2, 3])
-    find('[data-hint]').click()
+    openHint()
     expect(hintActions()).toEqual(['Undo mistakes', 'Close'])
     find('[data-close-hint]').click()
 
@@ -418,7 +476,7 @@ describe('sudoku view', () => {
     tap(8)
     expect(cellsWith('wrong')).toEqual([])
     expect(status()).toBe('')
-    find('[data-hint]').click()
+    openHint()
     expect(hintActions()).toEqual(['Show mistakes', 'Close'])
   })
 
@@ -429,7 +487,7 @@ describe('sudoku view', () => {
     tap(1)
     cell(5).click()
     tap(8)
-    find('[data-hint]').click()
+    openHint()
     find('[data-show-mistakes]').click()
 
     find('[data-reset]').click()
@@ -443,7 +501,7 @@ describe('sudoku view', () => {
     fillBoard({ 2: 9 })
     find('[data-close]').click()
 
-    find('[data-hint]').click()
+    openHint()
 
     expect(hintActions()).toEqual(['Undo mistakes', 'Close'])
   })
@@ -814,7 +872,7 @@ describe('sudoku timer', () => {
   })
 
   it('sets no best time when a hint was used, also after opening again', () => {
-    find('[data-hint]').click()
+    openHint()
     openApp()
 
     solveAfter(10)
@@ -826,7 +884,7 @@ describe('sudoku timer', () => {
   it('sets no best time when mistakes were shown', () => {
     cell(2).click()
     tap(1)
-    find('[data-hint]').click()
+    openHint()
     find('[data-show-mistakes]').click()
     find('[data-reset]').click()
 

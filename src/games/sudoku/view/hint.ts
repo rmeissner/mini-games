@@ -59,11 +59,12 @@ export function createHintPanel(panel: HTMLElement): HintPanel {
   return { showMistakes, undoMistakes, closeButton, back, forward, render }
 }
 
-/** The next number once the last step is reached, or why none can be given. */
-function titleOf({ next, step, mistakes }: Advice): string {
+/** The outcome of a check, the next number at the last step, or why none can be given. */
+function titleOf({ next, isCheck, step, mistakes }: Advice): string {
   if (next && step < next.steps.length - 1) return `Step ${step + 1} of ${next.steps.length}`
   if (next) return `${positionOf(next.cell)} is ${next.digit}`
-  if (mistakes === 0) return 'No hint found'
+  if (mistakes === 0) return isCheck ? 'No mistakes so far' : 'No hint found'
+  if (isCheck) return mistakes === 1 ? '1 number is wrong' : `${mistakes} numbers are wrong`
   if (mistakes === 1) return '1 number is wrong. Correct it first.'
   return `${mistakes} numbers are wrong. Correct them first.`
 }

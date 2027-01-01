@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PUZZLE } from '../test-utils'
 import { conflictsOf } from './board'
 import {
+  canCheck,
   createGame,
   erase,
   type Game,
@@ -10,6 +11,7 @@ import {
   toggleNote,
   undo,
   undoMistakes,
+  useCheck,
 } from './game'
 
 /** A game with the solution filled in, except for the given wrong entries. */
@@ -207,6 +209,34 @@ describe('game', () => {
     // Taking back the entry of the wrong number removes its mark with it.
     while (game.values[2] !== 0) undo(game)
     expect(game.wrong).toEqual([])
+  })
+
+  it('has three free checks, and none to use while the numbers stay the same', () => {
+    const game = createGame(PUZZLE)
+    useCheck(game)
+    expect(canCheck(game)).toBe(false)
+    toggleNote(game, 5, 2)
+    undo(game)
+    useCheck(game)
+    expect(game.checksLeft).toBe(2)
+
+    setCell(game, 2, 1)
+    useCheck(game)
+    undo(game)
+    useCheck(game)
+    expect(game.checksLeft).toBe(0)
+    setCell(game, 2, 1)
+    expect(canCheck(game)).toBe(false)
+  })
+
+  it('needs no free check right after the final check', () => {
+    const game = createGame(PUZZLE)
+    PUZZLE.solution.forEach((digit, cell) => {
+      setCell(game, cell, cell === 2 ? 1 : digit)
+    })
+    expect(canCheck(game)).toBe(false)
+    erase(game, 2)
+    expect(canCheck(game)).toBe(true)
   })
 
   it('can set no best time once helped, not even after undoing', () => {

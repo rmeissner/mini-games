@@ -16,7 +16,7 @@ function playedGame(): Game {
 
 /** The saved data of a played game, with some of it replaced. */
 function savedWith(changes: object): string {
-  return JSON.stringify({ version: 3, ...playedGame(), ...changes })
+  return JSON.stringify({ version: 4, ...playedGame(), ...changes })
 }
 
 /** A board or other list of cells with one of them replaced. */
@@ -49,18 +49,25 @@ describe('storage', () => {
   })
 
   it('continues a game saved without notes, undo and time, which sets no best time', () => {
-    const { notes, history, time, timed, ...old } = playedGame()
+    const { notes, history, time, timed, checksLeft, checked, ...old } = playedGame()
     localStorage.setItem('sudoku-game', JSON.stringify({ version: 1, ...old }))
 
     const added = { notes: createGame(PUZZLE).notes, history: [], time: 0, timed: false }
-    expect(loadGame()).toEqual({ ...old, ...added })
+    expect(loadGame()).toEqual({ ...old, ...added, checksLeft: 3, checked: false })
   })
 
   it('continues a game saved without time, which sets no best time', () => {
-    const { time, timed, ...old } = playedGame()
+    const { time, timed, checksLeft, checked, ...old } = playedGame()
     localStorage.setItem('sudoku-game', JSON.stringify({ version: 2, ...old }))
 
-    expect(loadGame()).toEqual({ ...old, time: 0, timed: false })
+    expect(loadGame()).toEqual({ ...old, time: 0, timed: false, checksLeft: 3, checked: false })
+  })
+
+  it('continues a game saved without free checks, which then has all of them', () => {
+    const { checksLeft, checked, ...old } = playedGame()
+    localStorage.setItem('sudoku-game', JSON.stringify({ version: 3, ...old }))
+
+    expect(loadGame()).toEqual({ ...old, checksLeft: 3, checked: false })
   })
 
   it('replaces a best time only with a faster one of the same difficulty', () => {
@@ -126,6 +133,9 @@ describe('storage', () => {
     ['a missing time', savedWith({ time: undefined })],
     ['a negative time', savedWith({ time: -1 })],
     ['a missing time flag', savedWith({ timed: undefined })],
+    ['too many free checks', savedWith({ checksLeft: 4 })],
+    ['missing free checks', savedWith({ checksLeft: undefined })],
+    ['a missing check flag', savedWith({ checked: undefined })],
     ['a change that is no list', savedWith({ history: [2] })],
     ['a short change', savedWith({ history: [[2, 0, 0]] })],
     ['a change on a clue', savedWith({ history: [[0, 0, 0, false]] })],

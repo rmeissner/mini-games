@@ -4,6 +4,9 @@
 import { type Board, bitOf, CELLS } from './board'
 import type { Puzzle } from './puzzle'
 
+/** How often the player can check a game for mistakes that still counts for the best time. */
+export const FREE_CHECKS = 3
+
 export interface Game extends Puzzle {
   /** The board as the player sees it: the clues and the entered numbers. */
   readonly values: Board
@@ -21,6 +24,10 @@ export interface Game extends Puzzle {
   readonly time: number
   /** Whether it can be a best time: counted from the start, and played without help. */
   readonly timed: boolean
+  /** How many free checks are left. */
+  readonly checksLeft: number
+  /** Whether the numbers were checked and not changed since. Checking again would tell nothing. */
+  readonly checked: boolean
 }
 
 /**
@@ -35,7 +42,18 @@ export type Change = readonly [cell: number, value: number, notes: number, marke
 export function createGame(puzzle: Puzzle): Game {
   const notes = CELLS.map(() => 0)
   const values = puzzle.clues
-  return { ...puzzle, values, notes, wrong: [], solved: false, history: [], time: 0, timed: true }
+  return {
+    ...puzzle,
+    values,
+    notes,
+    wrong: [],
+    solved: false,
+    history: [],
+    time: 0,
+    timed: true,
+    checksLeft: FREE_CHECKS,
+    checked: false,
+  }
 }
 
 export function isClue(game: Game, cell: number): boolean {
@@ -48,6 +66,18 @@ export function isClue(game: Game, cell: number): boolean {
  */
 export function markHelped(game: WritableGame): void {
   game.timed = false
+}
+
+/** Whether a free check can be used now. */
+export function canCheck(game: Game): boolean {
+  return game.checksLeft > 0 && !game.checked
+}
+
+/** Uses up one of the free checks. What it finds is up to `mistakesOf`. */
+export function useCheck(game: WritableGame): void {
+  if (!canCheck(game)) return
+  game.checksLeft -= 1
+  game.checked = true
 }
 
 /** Notes down the time played up to now, in milliseconds. */
@@ -81,6 +111,7 @@ export function undo(game: WritableGame): void {
   if (!change) return
   game.history = game.history.slice(0, -1)
   const [cell, value, notes, marked] = change
+  if (value !== game.values[cell]) game.checked = false
   game.values = game.values.with(cell, value)
   game.notes = game.notes.with(cell, notes)
   unmark(game, cell)
@@ -109,6 +140,7 @@ function changeCell(game: WritableGame, cell: number, value: number, notes: numb
   const before = game.values[cell] ?? 0
   const noted = game.notes[cell] ?? 0
   if (game.solved || isClue(game, cell) || (value === before && notes === noted)) return
+  if (value !== before) game.checked = false
   game.history = [...game.history, [cell, before, noted, game.wrong.includes(cell)]]
   game.values = game.values.with(cell, value)
   game.notes = game.notes.with(cell, notes)
@@ -124,6 +156,7 @@ function check(game: WritableGame): void {
   if (game.values.includes(0)) return
   game.wrong = mistakesOf(game)
   game.solved = game.wrong.length === 0
+  game.checked = true
   // A solved game is finished, so there is nothing left to undo.
   if (game.solved) game.history = []
 }
