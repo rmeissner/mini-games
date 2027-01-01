@@ -84,12 +84,12 @@ taps, keys ---> session ---- uses ----> model (level, game, computer)
 - **Balls are part of the game, not of the drawing.** Each one is an entry in the state of the game, with its player, its path, its direction and how far it has come. The view only draws them where they are. So later mechanics can act on a single ball: a shield can stop it, and a cannon can shoot at it or send a different kind of ball. None of this is prepared beyond the list of balls itself.
 - **Nodes and balls are separate files.** A node only knows that energy of a player arrives, and not where from. So it does not need to change when something else than a path delivers energy.
 - **The computer plays by the same rules.** It reads the game and calls the same function as you to set a flow.
-- **The board is an SVG.** It stays sharp in every size, takes its colors from the theme, and its nodes can be tapped, focused and tested like buttons. Nodes and paths are created once per level, and only their attributes change while playing. Balls reuse their elements, as there can be about 50 of them at once, and up to 150 at most.
+- **The board is an SVG.** It stays sharp in every size, takes its colors from the theme, and its nodes can be tapped, focused and tested like buttons. Nodes and paths are created once per level, and only their attributes change while playing. Balls reuse their elements, as there can be up to 54 of them at once in Level 1.
 - **The game is not saved.** A level takes a few minutes. Leaving the page ends it.
 
 ### Alternatives Considered
 
-- **Canvas** instead of SVG: faster with thousands of moving objects, but this game has at most about 150. It would need its own tap detection, color handling and accessibility. As the view only draws the state, the balls can move to a canvas later if they become too many.
+- **Canvas** instead of SVG: faster with thousands of moving objects, but this game has less than 100. It would need its own tap detection, color handling and accessibility. As the view only draws the state, the balls can move to a canvas later if they become too many.
 - **A game engine:** adds a lot of weight for circles that move along lines.
 - **Energy that arrives at once**, with an animation that only looks like movement: simpler, but nothing could happen to the energy on its way. Shields and cannons would then mean rewriting the rules.
 - **Turns:** decided against, the game is in real time.
@@ -99,7 +99,7 @@ taps, keys ---> session ---- uses ----> model (level, game, computer)
 ## User Flow
 
 1. The start page lists "Energy Grid" next to "Sudoku".
-2. Its page explains the rules in a few sentences and offers "Level 1".
+2. Its page lists the levels, for now only "Level 1".
 3. The level starts at once. Tap one of your nodes to select it. Its possible paths are highlighted.
 4. Tap a connected node to send energy there. Tap it again with the same node selected to stop.
 5. Pause stops the time and covers the board. This also happens when the app goes to the background.
@@ -114,13 +114,13 @@ With a keyboard, nodes are reached with Tab and chosen with Enter or Space.
 | ‹ Mini Games              |   | ‹ Back   Level 1    0:42  |
 |        Energy Grid        |   |                           |
 |                           |   |            (50)           |
-| Send energy along the     |   |           /    \          |
-| paths, charge nodes to    |   |        (12)    (20)       |
-| own them, and drain the   |   |        /  \    /  \       |
-| main node of the other    |   |     (0)    (30)   (4)     |
-| player.                   |   |        \  /    \  /       |
+| [        Level 1        ] |   |           /    \          |
+|                           |   |        (12)    (20)       |
+|                           |   |        /  \    /  \       |
+|                           |   |     (0)    (30)   (4)     |
+|                           |   |        \  /    \  /       |
 |                           |   |        (20)    (8)        |
-| [        Level 1        ] |   |           \    /          |
+|                           |   |           \    /          |
 |                           |   |            (31)           |
 |                           |   |                           |
 |                           |   | [          Pause        ] |
@@ -204,7 +204,7 @@ Covers the computer playing, the time, pause, result and "Play again".
 Covers how the board looks: glowing balls, nodes that fill up with their color, a glow for main nodes, a spark where balls cancel out, and a short pulse when a node is captured. Reduced motion is respected.
 
 - **Files:** `view/board.ts`, `view/energy-grid.css`, `theme.css`
-- **Tests:** mostly looked at in the browser, in three screen sizes, with screenshots in the PR. Also that it runs smoothly with 150 balls.
+- **Tests:** mostly looked at in the browser, in three screen sizes, with screenshots in the PR. Also that it runs smoothly with the most balls possible.
 - **Depends on:** 4. **Can run in parallel with** 5, which changes other parts of the view.
 
 ### Phase 7: Remove the Plan
