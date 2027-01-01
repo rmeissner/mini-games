@@ -4,9 +4,7 @@ import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
 import { type Level, type Path, type Player, YOU } from './level'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
-
-/** The game moves forward in steps of this many seconds. */
-const STEP = 1 / 60
+import { STEP } from './step'
 
 /** A player who is still in the game, with their main node. */
 interface Contender {

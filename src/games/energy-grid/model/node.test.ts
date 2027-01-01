@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { Ball } from './ball'
-import type { Player } from './level'
+import type { NodeType, Player } from './level'
 import { EnergyNode } from './node'
 
-function node(owner: Player | null = null, energy = 0): EnergyNode {
+function node(
+  owner: Player | null = null,
+  energy = 0,
+  changes: Partial<NodeType> = {},
+): EnergyNode {
   const place = { column: 0, row: 0, main: false }
-  return new EnergyNode({ ...place, capacity: 10, production: 0.5, owner, energy }, 3)
+  const type = { capacity: 10, production: 0.5, sending: 2, ...changes }
+  return new EnergyNode({ ...place, type, owner, energy }, 3)
 }
 
 /** A neutral node that holds energy of a player. */
@@ -53,6 +58,20 @@ describe('node', () => {
 
     expect(sending.energy).toBe(0)
     for (let step = 0; step < 60; step++) expect(sending.nextBall()).toBeNull()
+  })
+
+  it('sends and discharges by what its type can send', () => {
+    const weak = node(0, 1)
+    const strong = node(0, 1, { sending: 3 })
+    expect([weak.canDischarge, strong.canDischarge]).toEqual([true, false])
+
+    for (const sending of [weak, strong]) {
+      sending.receive(0, 4)
+      sending.sendTo(1)
+    }
+
+    expect(weak.nextBall()?.energy).toBe(1)
+    expect(strong.nextBall()?.energy).toBe(1.5)
   })
 
   it('collects energy of its owner, and loses what does not fit', () => {
