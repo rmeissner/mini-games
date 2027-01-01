@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { moveComputer } from './computer'
+import { type Difficulty, STRATEGIES } from './difficulty'
 import { Game } from './game'
 import {
   COMPUTER,
@@ -278,6 +279,29 @@ describe('computer', () => {
     expect(game.nodes[0]?.level).toBe(level)
   })
 
+  it.each<[string, Difficulty, boolean, number | null]>([
+    ['sends from level 2 on normal', 'normal', false, 1],
+    ['saves for level 3 on hard', 'hard', false, null],
+    ['sends from a main node at level 2 on hard', 'hard', true, 1],
+  ])('%s', (_, difficulty, main, flow) => {
+    const game = star({ ...upgradable(10), main }, node(null, 0, 30))
+    game.upgrade(COMPUTER, 0)
+    charge(game, 0, COMPUTER, 15)
+
+    moveComputer(game, COMPUTER, STRATEGIES[difficulty])
+
+    expect(game.nodes[0]?.flow).toBe(flow)
+    expect(game.nodes[0]?.level).toBe(2)
+  })
+
+  it('sends from behind the front only to the next node on easy', () => {
+    const game = line(null, COMPUTER)
+
+    moveComputer(game, COMPUTER, STRATEGIES.easy)
+
+    expect(routesOf(game)).toEqual([[], [0], [1], [2]])
+  })
+
   it('sends from inner nodes the shortest way to the front', () => {
     // A chain 0 - 1 - 2 - 3 - 4, and a longer way from 0 over 5, 6 and 7 to 3.
     const game = new Game({
@@ -414,16 +438,19 @@ describe('computer', () => {
     expect([mirrored.nodes[8]?.flow, mirrored.nodes[6]?.flow]).toEqual([mirror[2], mirror[3]])
   })
 
-  it('wins Level 1 against a player who does nothing', () => {
-    const game = new Game(LEVEL_1)
+  it.each(Object.entries(STRATEGIES))(
+    'wins Level 1 on %s against a player who does nothing',
+    (_, strategy) => {
+      const game = new Game(LEVEL_1)
 
-    for (let seconds = 0; seconds < 120 && game.winner === null; seconds += 2) {
-      moveComputer(game, COMPUTER)
-      game.advance(2)
-    }
+      for (let seconds = 0; seconds < 120 && game.winner === null; seconds += strategy.moveEvery) {
+        moveComputer(game, COMPUTER, strategy)
+        game.advance(strategy.moveEvery)
+      }
 
-    expect(game.winner).toBe(COMPUTER)
-  })
+      expect(game.winner).toBe(COMPUTER)
+    },
+  )
 
   describe('with types of nodes', () => {
     /** A full node of a player that is upgraded to this kind, and then holds the given energy. */

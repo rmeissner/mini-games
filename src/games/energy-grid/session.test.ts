@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Difficulty } from './model/difficulty'
 import type { Game } from './model/game'
 import { COMPUTER, choicesOf, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
 import { createSession, type Session } from './session'
@@ -636,14 +637,18 @@ describe('energy grid session', () => {
     expect(session.state.time).toBeCloseTo(4)
   })
 
-  it('lets the computer move every 2 seconds', () => {
-    const session = createSession()
+  it.each<[Difficulty | undefined, number]>([
+    ['easy', 4],
+    [undefined, 2],
+    ['extreme', 1],
+  ])('lets the computer move on %s every %i seconds', (difficulty, seconds) => {
+    const session = createSession({ difficulty })
     const game = session.state.game as Game
 
     // The computer stops its node, as it saves energy for an upgrade.
     for (let move = 0; move < 2; move++) {
       game.setRoute(COMPUTER, THEIR_MAIN, [1])
-      session.advance(1.9)
+      session.advance(seconds - 0.1)
       expect(game.nodes[THEIR_MAIN]?.flow).toBe(1)
 
       session.advance(0.1)
