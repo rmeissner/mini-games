@@ -2,7 +2,7 @@
 
 import type { ReadonlyGame } from '../model/game'
 import { type Player, YOU } from '../model/level'
-import type { Layout, Point } from './layout'
+import { type Layout, type Point, radiusOf } from './layout'
 
 interface PlayerColors {
   readonly outline: string
@@ -14,6 +14,7 @@ export interface Colors {
   readonly text: string
   readonly path: string
   readonly neutral: string
+  readonly selection: string
   readonly you: PlayerColors
   readonly computer: PlayerColors
 }
@@ -36,6 +37,7 @@ export function readColors(element: Element): Colors {
     text: read('--color-text'),
     path: read('--energy-grid-path'),
     neutral: read('--color-border'),
+    selection: read('--color-accent-text'),
     you: { outline: read('--energy-grid-you'), fill: read('--energy-grid-you-fill') },
     computer: {
       outline: read('--energy-grid-computer'),
@@ -50,4 +52,17 @@ export function colorsOf({ colors }: Pen, player: Player): PlayerColors {
 
 export function centerOf({ centers }: Pen, node: number): Point {
   return centers[node] ?? { x: 0, y: 0 }
+}
+
+/** The point on the way from one node to another, this far from the center of the first one. */
+export function pointTowards(pen: Pen, from: number, to: number, distance: number): Point {
+  const start = centerOf(pen, from)
+  const end = centerOf(pen, to)
+  const share = distance / Math.hypot(end.x - start.x, end.y - start.y)
+  return { x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share }
+}
+
+export function radiusAt({ game, unit }: Pen, index: number): number {
+  const node = game.nodes[index]
+  return node ? radiusOf(node, unit) : 0
 }

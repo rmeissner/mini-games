@@ -1,4 +1,4 @@
-// Where the nodes are on the board.
+// Where the nodes are on the board. Drawing and tapping both go by this.
 
 import type { LevelNode } from '../model/level'
 

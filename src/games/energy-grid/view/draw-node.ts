@@ -1,9 +1,9 @@
-// How nodes look, with their energy and outline.
+// How nodes look, with all that is drawn around them.
 
 import { COMPUTER } from '../model/level'
 import type { ReadonlyNode } from '../model/node'
 import { type Point, radiusOf } from './layout'
-import { colorsOf, type Pen } from './pen'
+import { centerOf, colorsOf, type Pen } from './pen'
 
 /** Main nodes are hexagons, all others are circles. */
 function traceShape({ context }: Pen, main: boolean, { x, y }: Point, radius: number): void {
@@ -62,4 +62,16 @@ function drawOutline(pen: Pen, node: ReadonlyNode, center: Point, radius: number
   traceShape(pen, node.main, center, radius)
   context.stroke()
   context.restore()
+}
+
+/** A strong ring around the selected node, and a thin one around those that it can send to. */
+export function drawSelection(pen: Pen, selected: number): void {
+  const { context, colors, game, unit } = pen
+  context.strokeStyle = colors.selection
+  game.nodes.forEach((node, index) => {
+    if (index !== selected && !game.hasPath(selected, index)) return
+    context.lineWidth = unit * (index === selected ? 0.07 : 0.025)
+    traceShape(pen, node.main, centerOf(pen, index), radiusOf(node, unit) + unit * 0.09)
+    context.stroke()
+  })
 }
