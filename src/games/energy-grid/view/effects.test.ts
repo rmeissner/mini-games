@@ -19,6 +19,7 @@ const type: NodeType = {
   upgradeCost: 1,
   kind: 'basic',
   dischargeSpeed: 1,
+  shield: false,
   choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }

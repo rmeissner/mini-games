@@ -113,7 +113,11 @@ export class Game {
   /** Hands the energy of arrived balls to their nodes. */
   private deliver(arrived: readonly Ball[]): void {
     for (const node of this.grid) {
-      const attack = surplus(arrived.filter((ball) => ball.to === node.index))
+      // Each ball on its own, as a shield stops many weak balls, but not a strong one.
+      const energies = arrived
+        .filter((ball) => ball.to === node.index)
+        .map((ball) => ({ player: node.ownerOf(ball), energy: ball.energy }))
+      const attack = surplus(energies)
       if (attack !== null) node.receive(attack.player, attack.energy)
     }
   }
@@ -130,13 +134,19 @@ export class Game {
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
 export type ReadonlyGame = Omit<Game, 'setFlow' | 'discharge' | 'upgrade' | 'advance'>
 
+/** Energy that arrives at a node, and whose it is. */
+interface Arrival {
+  readonly player: Player
+  readonly energy: number
+}
+
 /**
- * Balls that arrive at a node together first cancel each other out, so that their order does not
- * matter. Returns what the strongest player has left, or null if that is nothing.
+ * What arrives at a node together first cancels each other out, so that the order does not matter.
+ * Returns what the strongest player has left, or null if that is nothing.
  */
-function surplus(balls: readonly Ball[]): { player: Player; energy: number } | null {
+function surplus(arrivals: readonly Arrival[]): Arrival | null {
   const totals = new Map<Player, number>()
-  for (const { player, energy } of balls) totals.set(player, (totals.get(player) ?? 0) + energy)
+  for (const { player, energy } of arrivals) totals.set(player, (totals.get(player) ?? 0) + energy)
   const [strongest, ...others] = [...totals].sort(([, a], [, b]) => b - a)
   if (strongest === undefined) return null
   const [player, total] = strongest

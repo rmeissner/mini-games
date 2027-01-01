@@ -203,7 +203,7 @@ describe('energy grid view', () => {
 
     expect(typeChoice().open).toBe(true)
     const offered = [...typeChoice().querySelectorAll('[data-type] span')]
-    expect(offered.map((name) => name.textContent)).toEqual(['Defense', 'Cannon'])
+    expect(offered.map((name) => name.textContent)).toEqual(['Defense', 'Cannon', 'Shield'])
     expect(textOf('[role="timer"]')).toBe(time)
   })
 
