@@ -3,11 +3,13 @@ import { PUZZLE } from '../test-utils'
 import { ALL_DIGITS, conflictsOf } from './board'
 import {
   canCheck,
-  canClear,
-  clear,
+  clearNotes,
+  clearNumbers,
   createGame,
   erase,
   type Game,
+  hasNotes,
+  hasNumbers,
   markHelped,
   setCell,
   toggleNote,
@@ -149,7 +151,7 @@ describe('game', () => {
 
   it('notes numbers on empty cells only, and keeps them under an entered number', () => {
     const game = createGame(PUZZLE)
-    clear(game)
+    clearNotes(game)
 
     toggleNote(game, 0, 1)
     toggleNote(game, 2, 4)
@@ -195,7 +197,8 @@ describe('game', () => {
 
   it('keeps no change for an action that changes nothing', () => {
     const game = createGame(PUZZLE)
-    clear(game)
+    clearNotes(game)
+    const { history } = game
 
     setCell(game, 0, 9)
     erase(game, 0)
@@ -203,7 +206,7 @@ describe('game', () => {
     setCell(game, 2, 0)
     toggleNote(game, 0, 1)
 
-    expect(game.history).toEqual([])
+    expect(game.history).toBe(history)
   })
 
   it('brings back the mark of a failed check along with the wrong number', () => {
@@ -245,24 +248,57 @@ describe('game', () => {
     expect(canCheck(game)).toBe(true)
   })
 
-  it('removes all numbers and notes but the clues, for good', () => {
+  it('removes all numbers but the clues, and shows the notes again', () => {
+    const game = createGame(PUZZLE)
+    expect(hasNumbers(game)).toBe(false)
+    toggleNote(game, 2, 9)
+    const before = structuredClone(game)
+    setCell(game, 2, 9)
+    setCell(game, 3, 6)
+    useCheck(game)
+
+    clearNumbers(game)
+
+    expect([game.values, game.notes]).toEqual([before.values, before.notes])
+    expect(hasNumbers(game)).toBe(false)
+    expect(canCheck(game)).toBe(true)
+  })
+
+  it('removes all notes, and keeps the numbers with their marks', () => {
     const game = filledGame({ 2: 9 })
-    expect(canClear(game)).toBe(true)
+    erase(game, 3)
+    const { values, wrong } = game
 
-    clear(game)
+    clearNotes(game)
 
-    expect(canClear(game)).toBe(false)
-    expect(game.values).toEqual(PUZZLE.clues)
-    expect(game.notes.every((notes) => notes === 0)).toBe(true)
-    expect([game.wrong, game.history, game.checked]).toEqual([[], [], false])
-    expect(canClear(filledGame())).toBe(false)
+    expect(hasNotes(game)).toBe(false)
+    expect([game.values, game.wrong]).toEqual([values, wrong])
+    // The mistake can still be undone.
+    undoMistakes(game)
+    expect(game.values[2]).toBe(0)
+    expect(game.wrong).toEqual([])
+  })
+
+  it('takes back a removal one cell at a time', () => {
+    const game = createGame(PUZZLE)
+    const { notes } = game
+    clearNotes(game)
+    while (game.history.length > 0) undo(game)
+    expect(game.notes).toEqual(notes)
+  })
+
+  it('removes nothing from a solved game', () => {
+    const game = filledGame()
+    expect([hasNumbers(game), hasNotes(game)]).toEqual([false, false])
+    clearNumbers(game)
+    expect(game.values).toEqual(PUZZLE.solution)
   })
 
   it('brings back no free check by removing only notes', () => {
     const game = createGame(PUZZLE)
     useCheck(game)
 
-    clear(game)
+    clearNotes(game)
 
     expect(canCheck(game)).toBe(false)
   })

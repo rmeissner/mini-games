@@ -604,7 +604,7 @@ describe('sudoku view', () => {
     expect(cell(2).textContent).toBe('12356789')
   })
 
-  it('removes all numbers and notes when Erase is held, after asking', () => {
+  it('removes all numbers, or all notes in notes mode, when Erase is held', () => {
     vi.useFakeTimers()
     const erase = find('[data-erase]')
     function hold(): void {
@@ -618,16 +618,21 @@ describe('sudoku view', () => {
 
     confirm.mockReturnValue(false)
     hold()
+    expect(confirm).toHaveBeenLastCalledWith('Remove all numbers you entered?')
     expect(cell(2).textContent).toBe('4')
 
     confirm.mockReturnValue(true)
     hold()
-    expect([2, 3, 0].map((index) => cell(index).textContent)).toEqual(['', '', '5'])
-    expect(undoButton().disabled).toBe(true)
+    expect([2, 3, 0].map((index) => cell(index).textContent)).toEqual([ALL_NOTES, ALL_NOTES, '5'])
 
-    // Nothing is left to ask about.
+    // No numbers are left to ask about, but there are notes.
     hold()
     expect(confirm).toHaveBeenCalledTimes(2)
+    tap(4)
+    find('[data-notes]').click()
+    hold()
+    expect(confirm).toHaveBeenLastCalledWith('Remove all notes?')
+    expect([2, 3, 0].map((index) => cell(index).textContent)).toEqual(['4', '', '5'])
     vi.useRealTimers()
   })
 

@@ -106,24 +106,24 @@ export function erase(game: Game, cell: number): void {
   changeCell(game, cell, 0, game.values[cell] === 0 ? 0 : (game.notes[cell] ?? 0))
 }
 
-/** Whether there is anything to remove for `clear`. */
-export function canClear(game: Game): boolean {
-  return !game.solved && CELLS.some((cell) => !isClue(game, cell) && !isEmpty(game, cell))
+/** Whether the player has entered any numbers that `clearNumbers` can remove. */
+export function hasNumbers(game: Game): boolean {
+  return !game.solved && game.values.some((value, cell) => value !== game.clues[cell])
 }
 
-/** Removes all entered numbers and all notes. This cannot be undone. */
-export function clear(game: WritableGame): void {
-  if (!canClear(game)) return
-  if (game.values.some((value, cell) => value !== game.clues[cell])) game.checked = false
-  game.values = game.clues
-  game.notes = CELLS.map(() => 0)
-  game.wrong = []
-  game.history = []
+/** Whether there are any notes that `clearNotes` can remove. */
+export function hasNotes(game: Game): boolean {
+  return !game.solved && game.notes.some((notes) => notes !== 0)
 }
 
-/** Whether the cell has neither a number nor notes. */
-function isEmpty(game: Game, cell: number): boolean {
-  return game.values[cell] === 0 && game.notes[cell] === 0
+/** Removes all entered numbers, which shows the notes of their cells again. */
+export function clearNumbers(game: Game): void {
+  for (const cell of CELLS) changeCell(game, cell, 0, game.notes[cell] ?? 0)
+}
+
+/** Removes all notes, also those hidden by a number. */
+export function clearNotes(game: Game): void {
+  for (const cell of CELLS) changeCell(game, cell, game.values[cell] ?? 0, 0)
 }
 
 /** Takes back the latest change, including the removal of a mark. */
@@ -132,9 +132,12 @@ export function undo(game: WritableGame): void {
   if (!change) return
   game.history = game.history.slice(0, -1)
   const [cell, value, notes, marked] = change
-  if (value !== game.values[cell]) game.checked = false
+  const sameValue = value === game.values[cell]
   game.values = game.values.with(cell, value)
   game.notes = game.notes.with(cell, notes)
+  // A mark belongs to the number, so it stays if only the notes change.
+  if (sameValue) return
+  game.checked = false
   unmark(game, cell)
   if (marked) game.wrong = [...game.wrong, cell]
 }
@@ -161,10 +164,11 @@ function changeCell(game: WritableGame, cell: number, value: number, notes: numb
   const before = game.values[cell] ?? 0
   const noted = game.notes[cell] ?? 0
   if (game.solved || isClue(game, cell) || (value === before && notes === noted)) return
-  if (value !== before) game.checked = false
   game.history = [...game.history, [cell, before, noted, game.wrong.includes(cell)]]
   game.values = game.values.with(cell, value)
   game.notes = game.notes.with(cell, notes)
+  if (value === before) return
+  game.checked = false
   unmark(game, cell)
 }
 

@@ -73,7 +73,7 @@ export interface Session {
    */
   enter(digit: number): void
   erase(): void
-  /** Removes all entered numbers and all notes, for good. */
+  /** Removes all notes in notes mode, or else all entered numbers. */
   clear(): void
   toggleNoting(): void
   undo(): void
@@ -175,7 +175,8 @@ export function createSession({ now, confirmHelp, onChange }: SessionOptions = {
 
   function clear(): void {
     if (!state.game) return
-    rules.clear(state.game)
+    if (state.noting) rules.clearNotes(state.game)
+    else rules.clearNumbers(state.game)
     boardChanged()
     save()
   }

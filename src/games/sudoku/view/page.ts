@@ -5,9 +5,9 @@ import './sudoku.css'
 import { createButton, find, onLongPress } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIGITS } from '../model/board'
-import { canCheck, canClear, type Game } from '../model/game'
+import { canCheck, type Game, hasNotes, hasNumbers } from '../model/game'
 import { formatTime } from '../model/timer'
-import { createSession, type Session } from '../session'
+import { createSession, type Session, type SessionState } from '../session'
 import { type BoardView, createBoard, neighbour } from './board'
 import { createHintPanel, type HintPanel } from './hint'
 import { createResultScreen, type ResultScreen } from './result'
@@ -83,7 +83,7 @@ export function setupSudoku(): Page[] {
   })
   screen.erase.addEventListener('click', () => session.erase())
   onLongPress(screen.erase, () => {
-    if (mayClear(session.state.game)) session.clear()
+    if (mayClear(session.state)) session.clear()
   })
   screen.notes.addEventListener('click', () => session.toggleNoting())
   screen.undo.addEventListener('click', () => undoLast(screen, session))
@@ -182,10 +182,10 @@ function mayReplace(game: Game | undefined): boolean {
   return untouched || confirm('Start a new game? The one in progress will be lost.')
 }
 
-/** Asks before all entries are removed, if there are any. */
-function mayClear(game: Game | undefined): boolean {
-  if (!game || !canClear(game)) return false
-  return confirm('Remove all your numbers and notes? This cannot be undone.')
+/** Asks before all notes or all numbers are removed, if there are any. */
+function mayClear({ game, noting }: SessionState): boolean {
+  if (!game || !(noting ? hasNotes(game) : hasNumbers(game))) return false
+  return confirm(noting ? 'Remove all notes?' : 'Remove all numbers you entered?')
 }
 
 /** The shown time is brought up to date regularly while the time runs. */
