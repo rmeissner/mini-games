@@ -2,9 +2,10 @@
 // decides the order, and each thing has its own file for how it looks, e.g. draw-node.ts.
 
 import type { SessionState } from '../session'
-import { drawBall } from './draw-ball'
-import { drawMainGlow, drawNode, drawSelection } from './draw-node'
+import { drawBall, drawSpark } from './draw-ball'
+import { drawMainGlow, drawNode, drawPulse, drawSelection } from './draw-node'
 import { drawArrow, drawPaths } from './draw-path'
+import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard } from './layout'
 import { type Colors, centerOf } from './pen'
@@ -13,6 +14,7 @@ export function drawBoard(
   canvas: HTMLCanvasElement,
   colors: Colors,
   state: SessionState,
+  effects: EffectsState,
   glow: DrawGlow,
 ): void {
   const context = canvas.getContext('2d')
@@ -38,10 +40,13 @@ export function drawBoard(
   game.nodes.forEach((node, index) => {
     drawNode(pen, node, centerOf(pen, index))
   })
+  for (const pulse of effects.pulses) drawPulse(pen, pulse)
   for (const { index, flow } of game.nodes) {
     if (flow !== null) drawArrow(pen, index, flow)
   }
   if (selected !== undefined) drawSelection(pen, selected)
+  // On top, as balls often meet next to a node. They are too small to reach its number.
+  for (const spark of effects.sparks) drawSpark(pen, spark)
 }
 
 function drawPaused(

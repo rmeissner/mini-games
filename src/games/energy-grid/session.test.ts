@@ -160,6 +160,33 @@ describe('energy grid session', () => {
     expect(short.state.time).toBeCloseTo(long.state.time)
   })
 
+  it('offers where balls met, also if the computer moves within a frame', () => {
+    const node = { column: 0, row: 0, main: true, capacity: 30, production: 1, energy: 10 }
+    const level: Level = {
+      nodes: [
+        { ...node, owner: YOU },
+        { ...node, owner: COMPUTER },
+      ],
+      paths: [[0, 1]],
+    }
+    const short = createSession({ level })
+    const long = createSession({ level })
+    for (const session of [short, long]) {
+      session.tap(0)
+      session.tap(1)
+    }
+
+    const meetings = []
+    for (let frame = 0; frame < 100; frame++) {
+      short.advance(0.1)
+      meetings.push(...short.state.meetings)
+    }
+    long.advance(10)
+
+    expect(meetings.length).toBeGreaterThan(1)
+    expect(long.state.meetings).toEqual(meetings)
+  })
+
   it('stands still while paused, and goes on after that', () => {
     const session = tapped(YOUR_MAIN)
     session.pause()

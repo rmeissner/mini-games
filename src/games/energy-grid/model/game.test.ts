@@ -105,6 +105,19 @@ describe('game', () => {
     expect(unchanged.nodes.map(({ flow }) => flow)).toEqual([null, null, null, null])
   })
 
+  it('returns where balls met, each place once', () => {
+    const match = game()
+    match.setFlow(YOU, 0, 2)
+    match.setFlow(COMPUTER, 2, 0)
+
+    // Each side sends its 10 balls, which all meet.
+    const meetings = match.advance(15)
+
+    expect(meetings).toHaveLength(10)
+    expect(meetings[0]?.progress).toBeCloseTo(0.5)
+    expect(match.advance(1)).toEqual([])
+  })
+
   it('stops a lost node from sending, but not the balls that are on their way', () => {
     const attacked = game(node(YOU), node(YOU, 5))
     attacked.setFlow(YOU, 1, 0)

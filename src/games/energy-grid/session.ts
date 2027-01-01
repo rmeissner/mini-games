@@ -1,5 +1,6 @@
 // The state of play, and the actions of the player. The view calls these and only reads the state.
 
+import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
 import { Game, type ReadonlyGame } from './model/game'
 import { COMPUTER, LEVEL_1, type Level, YOU } from './model/level'
@@ -17,6 +18,8 @@ export interface SessionState {
   readonly paused: boolean
   /** Whether the result of the finished game is to be shown. */
   readonly resultOpen: boolean
+  /** Where balls met in the last advance. Each advance has a new list. */
+  readonly meetings: readonly Meeting[]
 }
 
 export interface Session {
@@ -46,6 +49,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     time: 0,
     paused: false,
     resultOpen: false,
+    meetings: [],
   }
   /** The game time of the next move of the computer. */
   let nextMove = COMPUTER_EVERY
@@ -57,6 +61,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     state.time = 0
     state.paused = false
     state.resultOpen = false
+    state.meetings = []
     nextMove = COMPUTER_EVERY
     onChange?.()
   }
@@ -82,7 +87,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function advance(seconds: number): void {
     if (state.paused || game.winner !== null) return
-    run(seconds)
+    state.meetings = run(seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) state.selected = undefined
     if (game.winner !== null) state.resultOpen = true
@@ -91,13 +96,14 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   /**
    * Runs the game in parts that end when the computer moves, so that it moves at the same game
-   * time, however long the frames are.
+   * time, however long the frames are. Returns where balls met in all parts.
    */
-  function run(seconds: number): void {
+  function run(seconds: number): Meeting[] {
+    const meetings: Meeting[] = []
     let left = seconds
     while (left > 0 && game.winner === null) {
       const part = Math.min(left, nextMove - state.time)
-      game.advance(part)
+      meetings.push(...game.advance(part))
       state.time += part
       left -= part
       // Adding fractions is not exact, so the time may be just short of the move.
@@ -106,6 +112,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
         nextMove += COMPUTER_EVERY
       }
     }
+    return meetings
   }
 
   function pause(): void {

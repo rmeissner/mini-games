@@ -7,6 +7,7 @@ import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
 import { createSession, type Session, type SessionState } from '../session'
 import { drawBoard } from './board'
+import { createEffects } from './effects'
 import { createGlow } from './glow'
 import { listenForTaps } from './input'
 import { type Colors, readColors } from './pen'
@@ -27,6 +28,7 @@ export function setupEnergyGrid(): Page[] {
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const dialog = find<HTMLDialogElement>(page, 'dialog')
   const session = createSession({ onChange: render })
+  const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const glow = createGlow()
   // Read when the level opens.
   let colors: Colors | undefined
@@ -34,10 +36,18 @@ export function setupEnergyGrid(): Page[] {
   let stop: (() => void) | undefined
 
   function render(): void {
-    if (colors) drawBoard(canvas, colors, session.state, glow)
+    effects.follow(session.state)
+    if (colors) drawBoard(canvas, colors, session.state, effects.state, glow)
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
     renderResult(dialog, session.state)
+  }
+
+  function showFrame(seconds: number): void {
+    const fading = effects.pass(seconds, session.state.paused)
+    session.advance(seconds)
+    // Once the game is over, the session reports nothing, but the effects still fade.
+    if (fading && session.state.game.winner !== null) render()
   }
 
   /** Starts a new game when the level is opened, and stops it when it is left. */
@@ -47,7 +57,7 @@ export function setupEnergyGrid(): Page[] {
     if (open) {
       colors = readColors(canvas)
       session.start()
-      stop = runFrames(session.advance)
+      stop = runFrames(showFrame)
     } else {
       stop?.()
       stop = undefined
