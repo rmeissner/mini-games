@@ -19,12 +19,15 @@ const SAVE_UNTIL_LEVEL = 2
 /**
  * Decides for each node of the player whether it discharges or upgrades, and where it sends to, or
  * that it stops. A node that saves for an upgrade does not send, but still discharges if that takes
- * a node, as growing is worth more.
+ * a node, as growing is worth more. A node that has the energy for an upgrade always gets it, even if
+ * it did not save for that.
  */
 export function moveComputer(game: Game, player: Player): void {
   setLinks(game, player)
   const targets = targetsOf(game, player)
   const steps = stepsToFront(game, player, targets)
+  const others = withoutStuck(game, player, targets)
+  const stepsToOthers = stepsToFront(game, player, others)
   game.nodes.forEach((node, index) => {
     if (node.owner !== player) return
     const target = targets.get(index)
@@ -35,9 +38,16 @@ export function moveComputer(game: Game, player: Player): void {
       return
     }
     if (discharged) return
-    if (saving) game.upgrade(player, index, chooseType(game, player, index))
+    // Also under attack, as a full node would lose what it still gets.
+    game.upgrade(player, index, chooseType(game, player, index))
     if (isInDanger(game, player, index)) game.setRoute(player, index, [])
-    else sendUnlessBlocked(game, player, index, routeOf(game, index, targets, steps))
+    else {
+      const route = routeOf(game, index, targets, steps)
+      const useful = isStuck(game, player, index, route)
+        ? routeOf(game, index, others, stepsToOthers)
+        : route
+      sendUnlessBlocked(game, player, index, useful)
+    }
   })
 }
 
@@ -208,6 +218,34 @@ function targetsOf(game: ReadonlyGame, player: Player): Map<number, number> {
     change = [from, free]
   }
   return change === null ? targets : targets.set(...change)
+}
+
+/**
+ * The targets without those of stuck nodes. These help the others instead, as if they were behind
+ * the front.
+ */
+function withoutStuck(
+  game: ReadonlyGame,
+  player: Player,
+  targets: ReadonlyMap<number, number>,
+): Map<number, number> {
+  return new Map([...targets].filter(([from, target]) => !isStuck(game, player, from, [target])))
+}
+
+/**
+ * Whether the route of a node leads to a shield that blocks its balls, and the last own node on the
+ * way, which could collect them for a discharge, is full and still has too little.
+ */
+function isStuck(
+  game: ReadonlyGame,
+  player: Player,
+  from: number,
+  route: readonly number[],
+): boolean {
+  const end = route.at(-1)
+  const front = route.at(-2) ?? from
+  if (end === undefined || !game.nodes[front]?.isFull) return false
+  return isBlocked(game, player, from, end)
 }
 
 /** Whether a node is neutral, and no other player has energy in it or on the way to it. */
