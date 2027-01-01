@@ -29,4 +29,10 @@ export const SIGNS: Readonly<Record<Exclude<NodeKind, 'basic'>, Sign>> = {
     // A tower inside a ring.
     path: 'M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22Zm0 3.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 1 1 0-15ZM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z',
   },
+  link: {
+    name: 'Link',
+    description: 'Boosts a neighbor, no armor',
+    // Two joined rings.
+    path: 'M8 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15Zm0 3.5a4 4 0 1 1 0 8 4 4 0 1 1 0-8ZM16 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15Zm0 3.5a4 4 0 1 1 0 8 4 4 0 1 1 0-8Z',
+  },
 }

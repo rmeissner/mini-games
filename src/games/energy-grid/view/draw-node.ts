@@ -2,6 +2,7 @@
 
 import { COMPUTER, YOU } from '../model/level'
 import type { ReadonlyNode } from '../model/node'
+import { canUse, type Mode } from '../session'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, type Pen } from './pen'
@@ -173,14 +174,15 @@ function setDashes({ context, unit }: Pen, length: number): void {
 
 /**
  * A strong ring around the selected node, and a thin one around those that it can send to. While
- * discharging, these get a strong broken ring instead, like a target.
+ * discharging, these get a strong broken ring instead, like a target. While linking, only those
+ * that it can be linked to get a ring.
  */
-export function drawSelection(pen: Pen, selected: number, discharging: boolean): void {
+export function drawSelection(pen: Pen, selected: number, mode: Mode): void {
   const { context, colors, game, unit } = pen
   context.strokeStyle = colors.selection
   game.nodes.forEach((node, index) => {
-    if (index !== selected && !game.hasPath(selected, index)) return
-    const isTarget = discharging && index !== selected
+    if (index !== selected && !canUse({ game, mode }, selected, index)) return
+    const isTarget = mode === 'discharge' && index !== selected
     const radius = radiusOf(node, unit) + unit * 0.09
     context.lineWidth = unit * (index === selected || isTarget ? 0.07 : 0.025)
     // A hexagon has sides as long as its radius.

@@ -84,6 +84,29 @@ function cannonOf(session: Session): NodeType {
   return cannon
 }
 
+/**
+ * A level in which your node 2 can link. It is next to your main node 0, and to the node 1 of the
+ * computer.
+ */
+const LINK_LEVEL: Level = {
+  nodes: [
+    ...EASY_LEVEL.nodes,
+    { column: 1, row: 0, main: false, type: { ...PRODUCING, link: true }, owner: YOU, energy: 5 },
+  ],
+  paths: [
+    [0, 2],
+    [1, 2],
+  ],
+}
+
+/** A session in which the next tap links your node 2. */
+function linking(): Session {
+  const session = createSession({ level: LINK_LEVEL })
+  session.tap(2)
+  session.toggleLink()
+  return session
+}
+
 /** A session in which your main node is about to be discharged. */
 function discharging(): Session {
   const session = tapped(YOUR_MAIN)
@@ -146,7 +169,7 @@ describe('energy grid session', () => {
     session.tap(1)
 
     expect(session.state.selected).toBe(1)
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
   })
 
   it.each([
@@ -186,15 +209,15 @@ describe('energy grid session', () => {
     session.advance(6)
 
     expect(session.state.selected).toBeUndefined()
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
   })
 
   it('turns discharging on and off again, and keeps the selection', () => {
     const session = discharging()
-    expect(session.state.discharging).toBe(true)
+    expect(session.state.mode).toBe('discharge')
 
     session.toggleDischarge()
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
     expect(session.state.selected).toBe(YOUR_MAIN)
   })
 
@@ -207,7 +230,7 @@ describe('energy grid session', () => {
     session.advance(5)
     session.toggleDischarge()
 
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
   })
 
   it('discharges into a connected node that is tapped next, only once', () => {
@@ -217,7 +240,7 @@ describe('energy grid session', () => {
     expect(session.state.game.balls).toMatchObject([{ energy: 15, to: LEFT }])
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
     expect(session.state.selected).toBeUndefined()
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
@@ -231,7 +254,7 @@ describe('energy grid session', () => {
     expect(session.state.game.balls).toHaveLength(balls)
     expect(session.state.game.nodes[0]?.flow).toBe(1)
     expect(session.state.selected).toBeUndefined()
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
   })
 
   it.each([
@@ -242,7 +265,7 @@ describe('energy grid session', () => {
     const session = discharging()
     session.tap(node)
 
-    expect(session.state.discharging).toBe(false)
+    expect(session.state.mode).toBe('send')
     expect(session.state.game.balls).toEqual([])
   })
 
@@ -252,8 +275,54 @@ describe('energy grid session', () => {
     const restarted = discharging()
     restarted.start()
 
-    expect(paused.state.discharging).toBe(false)
-    expect(restarted.state.discharging).toBe(false)
+    expect(paused.state.mode).toBe('send')
+    expect(restarted.state.mode).toBe('send')
+  })
+
+  it('turns linking on and off again, and keeps the selection', () => {
+    const session = linking()
+    expect(session.state.mode).toBe('link')
+
+    session.toggleLink()
+    expect(session.state).toMatchObject({ mode: 'send', selected: 2 })
+  })
+
+  it('cannot turn linking on for a node that cannot link', () => {
+    const session = tapped(YOUR_MAIN)
+    session.toggleLink()
+
+    expect(session.state.mode).toBe('send')
+  })
+
+  it('turns linking off when discharging is turned on, and the other way around', () => {
+    const session = linking()
+    session.toggleDischarge()
+    expect(session.state.mode).toBe('discharge')
+
+    session.toggleLink()
+    expect(session.state.mode).toBe('link')
+  })
+
+  it('links to a node that is tapped next, and ends the link the same way', () => {
+    const session = linking()
+    session.tap(0)
+
+    expect(session.state.game.nodes[2]).toMatchObject({ linkedTo: 0, flow: null })
+    expect(session.state).toMatchObject({ mode: 'send', selected: undefined })
+
+    session.tap(2)
+    session.toggleLink()
+    session.tap(0)
+
+    expect(session.state.game.nodes[2]?.linkedTo).toBeNull()
+  })
+
+  it('neither links nor sends with a tap on a node that cannot be linked', () => {
+    const session = linking()
+    session.tap(1)
+
+    expect(session.state.game.nodes[2]).toMatchObject({ linkedTo: null, flow: null })
+    expect(session.state).toMatchObject({ mode: 'send', selected: undefined })
   })
 
   it('upgrades the selected full node, and ends the selection', () => {

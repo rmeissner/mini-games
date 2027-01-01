@@ -36,7 +36,7 @@ const LEVEL: Level = {
 const PLACE = { from: 0, to: 1, progress: 0.5 }
 
 function stateOf(game: Game, meetings: SessionState['meetings'] = []): SessionState {
-  return { game, meetings, discharging: false, time: 0, paused: false, resultOpen: false }
+  return { game, meetings, mode: 'send', time: 0, paused: false, resultOpen: false }
 }
 
 /** Effects that have seen the start of a game, and then a place where balls met. */

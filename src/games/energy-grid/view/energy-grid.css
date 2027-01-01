@@ -9,35 +9,43 @@
   touch-action: manipulation;
 }
 
-/* The buttons below the board, equally wide. */
+/* The buttons below the board. */
 [data-page="energy-grid-level"] .buttons {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Wider for the longer words, so that none is cut off on a small phone. */
+  grid-template-columns: 1.25fr 1.1fr 0.75fr 1.25fr;
   gap: 0.5rem;
-  width: min(100%, 21rem);
+  width: min(100%, 24rem);
 }
 
 [data-page="energy-grid-level"] .buttons button {
   padding: 0;
+  font-size: 0.9375rem;
 }
 
 /* The moves with the selected node are outlined, which sets them apart from "Pause". */
-[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade]) {
+[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade], [data-link]) {
   border: 2px solid var(--color-accent-text);
   background: transparent;
   color: var(--color-accent-text);
 }
 
-/* Filled while discharging is on, so that it is seen at a glance. */
-[data-page="energy-grid-level"] [data-discharge][aria-pressed="true"] {
+/* Filled while discharging or linking is on, so that it is seen at a glance. */
+[data-page="energy-grid-level"] :is([data-discharge], [data-link])[aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-on-accent);
   /* Glows as if charged, which also sets it apart from "Pause". */
   box-shadow: 0 0 0.75rem 2px var(--color-accent-text);
 }
 
-[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade]):disabled {
+[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade], [data-link]):disabled {
   opacity: 0.4;
+}
+
+/* Keeps its place while hidden, so that the other buttons do not move. */
+[data-page="energy-grid-level"] [data-link][hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 /* The pop-up to choose a type: the sign next to the name and what the type does. */
