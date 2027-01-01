@@ -40,8 +40,9 @@ This is the only agent instructions file to edit; `CLAUDE.md` and `GEMINI.md` ju
 ## Conventions
 
 - Write named functions as `function` declarations; use arrow functions only for callbacks passed directly to a call and for returned closures.
-- State is kept in one of two ways. There are no classes.
-  - **State that is saved**, e.g. a game, is plain data: an interface with only `readonly` fields and lists. Only the functions next to it change it, e.g. `setCell(game, …)` in `game.ts`; all other files call these. So it is saved as JSON as it is, and works right after loading. `storage.ts` checks loaded data before it is used.
+- State is kept in one of three ways.
+  - **A simple game that is saved**, e.g. Sudoku, is plain data: an interface with only `readonly` fields and lists. Only the functions next to it change it, e.g. `setCell(game, …)` in `game.ts`; all other files call these. So it is saved as JSON as it is, and works right after loading. `storage.ts` checks loaded data before it is used.
+  - **The parts of a game that have their own behavior**, e.g. the nodes and balls of Energy Grid, are classes. What changes is in one private, plain `state` object, so it could be saved easily. Getters offer what others need, and only the methods of the class change it. Others get a type without those methods, e.g. `ReadonlyGame` for the view.
   - **State that is not saved**, e.g. a timer or a session, is hidden in a `create…` function, which returns the functions that use it. If others need to read the state, it is offered to them as `readonly`.
 - Colors belong in a `theme.css`, as variables named by their purpose. All other styles only use these variables. `theme-color` in `index.html` must equal `--color-background`. A second theme only sets these variables again, e.g. for `:root[data-theme="light"]`, in the same files; a toggle sets that attribute and `theme-color`.
 - Everything must work offline. Bundle or self-host assets; do not load them from CDNs.

@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import type { Player } from './level'
+import { EnergyNode } from './node'
+
+function node(owner: Player | null = null, energy = 0): EnergyNode {
+  return new EnergyNode({
+    column: 0,
+    row: 0,
+    main: false,
+    capacity: 10,
+    production: 0.5,
+    owner,
+    energy,
+  })
+}
+
+/** A neutral node that holds energy of a player. */
+function chargedNode(player: Player, energy: number): EnergyNode {
+  const charged = node()
+  charged.receive(player, energy)
+  return charged
+}
+
+describe('node', () => {
+  it('produces up to its capacity while it is owned', () => {
+    const owned = node(0)
+
+    owned.produce(4)
+    expect(owned.energy).toBe(2)
+    owned.produce(100)
+    expect(owned.energy).toBe(10)
+  })
+
+  it('gets exactly full from many small steps of production', () => {
+    const owned = node(0)
+
+    // 20 seconds in steps of 1/60 second, which is just enough to fill it.
+    for (let step = 0; step < 20 * 60; step++) owned.produce(1 / 60)
+
+    expect(owned.energy).toBe(10)
+  })
+
+  it('produces nothing while it is neutral', () => {
+    const neutral = chargedNode(0, 3)
+
+    neutral.produce(10)
+
+    expect(neutral.energy).toBe(3)
+  })
+
+  it('collects energy of its owner, and loses what does not fit', () => {
+    const owned = node(0, 8)
+
+    owned.receive(0, 5)
+
+    expect(owned).toMatchObject({ owner: 0, energy: 10 })
+  })
+
+  it('is charged while neutral, and belongs to who fills it', () => {
+    const neutral = chargedNode(2, 4)
+    expect(neutral).toMatchObject({ owner: null, charger: 2, energy: 4 })
+
+    neutral.receive(2, 7)
+
+    expect(neutral).toMatchObject({ owner: 2, charger: null, energy: 10 })
+  })
+
+  it('cancels energy of another player before it is charged', () => {
+    const neutral = chargedNode(0, 4)
+
+    neutral.receive(1, 1)
+    expect(neutral).toMatchObject({ charger: 0, energy: 3 })
+    neutral.receive(2, 5)
+    expect(neutral).toMatchObject({ owner: null, charger: 2, energy: 2 })
+  })
+
+  it('belongs to nobody once its energy is cancelled out', () => {
+    const neutral = chargedNode(0, 4)
+
+    neutral.receive(1, 4)
+
+    expect(neutral).toMatchObject({ owner: null, charger: null, energy: 0 })
+  })
+
+  it('stays owned when an attack takes only a part or all of its energy', () => {
+    const owned = node(0, 3)
+
+    owned.receive(1, 2)
+    expect(owned).toMatchObject({ owner: 0, energy: 1 })
+    owned.receive(1, 1)
+    expect(owned).toMatchObject({ owner: 0, charger: null, energy: 0 })
+  })
+
+  it('stays owned when the energy only differs by rounding', () => {
+    const owned = node(0)
+    // Ten times 0.1 is a bit less than 1.
+    for (let step = 0; step < 10; step++) owned.receive(0, 0.1)
+
+    owned.receive(1, 1)
+
+    expect(owned).toMatchObject({ owner: 0, energy: 0 })
+  })
+
+  it('becomes neutral and is charged with the rest of a stronger attack', () => {
+    const owned = node(0, 3)
+
+    owned.receive(1, 5)
+
+    expect(owned).toMatchObject({ owner: null, charger: 1, energy: 2 })
+  })
+
+  it('is taken at once by an attack that can also fill it', () => {
+    const owned = node(0, 3)
+
+    owned.receive(1, 20)
+
+    expect(owned).toMatchObject({ owner: 1, charger: null, energy: 10 })
+  })
+})
