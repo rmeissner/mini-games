@@ -166,6 +166,21 @@ describe('energy grid view', () => {
     expect(discharge.disabled).toBe(true)
   })
 
+  it('enables Upgrade for a selected node that is full, and upgrades it', () => {
+    const upgrade = find<HTMLButtonElement>(document, '[data-upgrade]')
+    tap(8)
+    expect(upgrade.disabled).toBe(true)
+
+    // Long enough to fill your main node.
+    wait(16)
+    expect(upgrade.disabled).toBe(false)
+    upgrade.click()
+
+    expect(upgrade.disabled).toBe(true)
+    // Yours is the last node.
+    expect(numbers.at(-1)).toBe('0')
+  })
+
   it('shows the time that the game has run', () => {
     wait(65)
 

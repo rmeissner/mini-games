@@ -1,6 +1,6 @@
 // How nodes look, with all that is drawn around them.
 
-import { COMPUTER } from '../model/level'
+import { COMPUTER, YOU } from '../model/level'
 import type { ReadonlyNode } from '../model/node'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
@@ -58,7 +58,44 @@ export function drawNode(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.font = `700 ${Math.max(14, radius * 0.7)}px system-ui, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText(String(Math.floor(node.energy)), center.x, center.y)
+  // Makes room for the dots below the number.
+  const lift = node.level > 1 ? radius * 0.1 : 0
+  context.fillText(String(Math.floor(node.energy)), center.x, center.y - lift)
+  if (node.level > 1) drawLevel(pen, node.level, center, radius)
+  if (node.owner === YOU && node.canUpgrade) drawUpgradeArrow(pen, center, radius)
+}
+
+/** As many dots as the level, in a row below the number. Level 1 has none. */
+function drawLevel({ context, colors }: Pen, level: number, center: Point, radius: number): void {
+  context.fillStyle = colors.text
+  context.beginPath()
+  for (let dot = 0; dot < level; dot++) {
+    const x = center.x + (dot - (level - 1) / 2) * radius * 0.23
+    const y = center.y + radius * 0.5
+    // Each dot is a shape of its own, without a line from the one before.
+    context.moveTo(x, y)
+    context.arc(x, y, Math.max(1.5, radius * 0.08), 0, 2 * Math.PI)
+  }
+  context.fill()
+}
+
+/** An arrow up above the number: the node can be upgraded. */
+function drawUpgradeArrow({ context, colors }: Pen, { x, y }: Point, radius: number): void {
+  const tip = y - radius * 0.8
+  const head = radius * 0.18
+  context.save()
+  context.strokeStyle = colors.selection
+  context.lineWidth = Math.max(2, radius * 0.1)
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  context.beginPath()
+  context.moveTo(x - head, tip + head)
+  context.lineTo(x, tip)
+  context.lineTo(x + head, tip + head)
+  context.moveTo(x, tip)
+  context.lineTo(x, y - radius * 0.54)
+  context.stroke()
+  context.restore()
 }
 
 /** Fills the node from the bottom, as far as it is full, with the color of whose energy it is. */

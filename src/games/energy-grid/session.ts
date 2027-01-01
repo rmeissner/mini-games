@@ -4,6 +4,7 @@ import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
 import { Game, type ReadonlyGame } from './model/game'
 import { COMPUTER, LEVEL_1, type Level, YOU } from './model/level'
+import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 
 /** The computer moves each time this many seconds of game time have passed. */
@@ -32,6 +33,8 @@ export interface Session {
   tap(node: number | null): void
   /** Turns discharging on, if the selected node has enough energy, or off again. */
   toggleDischarge(): void
+  /** Upgrades the selected node, if it can be. This ends the selection. */
+  upgrade(): void
   /** Moves the game forward by the given time, unless it is paused or over. */
   advance(seconds: number): void
   /** Stops the time and ends the selection, until resume is called. */
@@ -104,13 +107,16 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function toggleDischarge(): void {
     if (state.discharging) state.discharging = false
-    else if (canDischargeSelected()) state.discharging = true
+    else if (selectedNode(state)?.canDischarge) state.discharging = true
     onChange?.()
   }
 
-  function canDischargeSelected(): boolean {
-    const node = state.selected === undefined ? undefined : game.nodes[state.selected]
-    return node?.canDischarge === true
+  function upgrade(): void {
+    const { selected } = state
+    if (selected === undefined || !selectedNode(state)?.canUpgrade) return
+    game.upgrade(YOU, selected)
+    endSelection()
+    onChange?.()
   }
 
   function canSelect(node: number): boolean {
@@ -164,5 +170,10 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     onChange?.()
   }
 
-  return { state, start, tap, toggleDischarge, advance, pause, resume, closeResult }
+  return { state, start, tap, toggleDischarge, upgrade, advance, pause, resume, closeResult }
+}
+
+/** The node that is selected, if any. */
+export function selectedNode({ game, selected }: SessionState): ReadonlyNode | undefined {
+  return selected === undefined ? undefined : game.nodes[selected]
 }

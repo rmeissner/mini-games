@@ -12,7 +12,7 @@
 /* The buttons below the board, equally wide. */
 [data-page="energy-grid-level"] .buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
   width: min(100%, 21rem);
 }
@@ -21,13 +21,14 @@
   padding: 0;
 }
 
-/* Outlined while off and filled while on, so that it is seen at a glance. */
-[data-page="energy-grid-level"] [data-discharge] {
+/* The moves with the selected node are outlined, which sets them apart from "Pause". */
+[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade]) {
   border: 2px solid var(--color-accent-text);
   background: transparent;
   color: var(--color-accent-text);
 }
 
+/* Filled while discharging is on, so that it is seen at a glance. */
 [data-page="energy-grid-level"] [data-discharge][aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -35,7 +36,7 @@
   box-shadow: 0 0 0.75rem 2px var(--color-accent-text);
 }
 
-[data-page="energy-grid-level"] [data-discharge]:disabled {
+[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade]):disabled {
   opacity: 0.4;
 }
 

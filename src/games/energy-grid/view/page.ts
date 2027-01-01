@@ -5,7 +5,7 @@ import './energy-grid.css'
 import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
-import { createSession, type Session, type SessionState } from '../session'
+import { createSession, type Session, type SessionState, selectedNode } from '../session'
 import { drawBoard } from './board'
 import { createEffects } from './effects'
 import { createGlow } from './glow'
@@ -27,6 +27,7 @@ export function setupEnergyGrid(): Page[] {
   const time = find(page, '[role="timer"]')
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const discharge = find<HTMLButtonElement>(page, '[data-discharge]')
+  const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const dialog = find<HTMLDialogElement>(page, 'dialog')
   const session = createSession({ onChange: render })
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
@@ -42,6 +43,7 @@ export function setupEnergyGrid(): Page[] {
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
     renderDischarge(discharge, session.state)
+    renderUpgrade(upgrade, session.state)
     renderResult(dialog, session.state)
   }
 
@@ -70,6 +72,7 @@ export function setupEnergyGrid(): Page[] {
   listenForTaps(canvas, () => session.state.game.nodes, session.tap)
   button.addEventListener('click', () => pressButton(session))
   discharge.addEventListener('click', session.toggleDischarge)
+  upgrade.addEventListener('click', session.upgrade)
   find(dialog, '[data-play-again]').addEventListener('click', session.start)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)
@@ -90,11 +93,14 @@ export function setupEnergyGrid(): Page[] {
 
 /** Shows whether discharging is on, and whether the button can be used. */
 function renderDischarge(button: HTMLButtonElement, state: SessionState): void {
-  const { game, selected, discharging } = state
-  const node = selected === undefined ? undefined : game.nodes[selected]
+  const { discharging } = state
   // While on, it can always be turned off, also if the node has sent its energy meanwhile.
-  button.disabled = !discharging && !node?.canDischarge
+  button.disabled = !discharging && !selectedNode(state)?.canDischarge
   button.setAttribute('aria-pressed', String(discharging))
+}
+
+function renderUpgrade(button: HTMLButtonElement, state: SessionState): void {
+  button.disabled = !selectedNode(state)?.canUpgrade
 }
 
 /** What the pause button does now. */

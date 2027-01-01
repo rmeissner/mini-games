@@ -1,5 +1,5 @@
 // What happens on the board only for a moment: sparks where balls cancel out, and pulses around
-// nodes with a new owner. draw-ball.ts and draw-node.ts draw them.
+// nodes with a new owner or a higher level. draw-ball.ts and draw-node.ts draw them.
 
 import type { Meeting } from '../model/ball'
 import type { ReadonlyGame } from '../model/game'
@@ -44,6 +44,7 @@ export function createEffects(lessMotion: { readonly matches: boolean }): Effect
   // What was there at the last call.
   let game: ReadonlyGame | undefined
   let owners: readonly (Player | null)[] = []
+  let levels: readonly number[] = []
   let meetings: SessionState['meetings'] = []
 
   function follow(session: SessionState): void {
@@ -59,6 +60,7 @@ export function createEffects(lessMotion: { readonly matches: boolean }): Effect
     }
     game = session.game
     owners = session.game.nodes.map((node) => node.owner)
+    levels = session.game.nodes.map((node) => node.level)
     meetings = session.meetings
   }
 
@@ -67,8 +69,9 @@ export function createEffects(lessMotion: { readonly matches: boolean }): Effect
   }
 
   function addPulses({ nodes }: ReadonlyGame): void {
-    const changed = nodes.flatMap(({ owner }, node) =>
-      owner === owners[node] ? [] : [{ node, owner, age: 0 }],
+    // A node that falls back to level 1 has a new owner, so only a rise counts for the level.
+    const changed = nodes.flatMap(({ owner, level }, node) =>
+      owner !== owners[node] || level > (levels[node] ?? level) ? [{ node, owner, age: 0 }] : [],
     )
     state.pulses = [...state.pulses, ...changed]
   }
