@@ -237,7 +237,7 @@ describe('energy grid session', () => {
     const session = discharging()
     session.tap(LEFT)
 
-    expect(session.state.game.balls).toMatchObject([{ energy: 15, to: LEFT }])
+    expect(session.state.game.balls).toMatchObject([{ energy: 10, to: LEFT }])
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
     expect(session.state.selected).toBeUndefined()
     expect(session.state.mode).toBe('send')
@@ -338,12 +338,9 @@ describe('energy grid session', () => {
 
   it('does not upgrade a node with too little energy, and keeps it selected', () => {
     const session = tapped(YOUR_MAIN)
-    // The first upgrade uses up all its energy.
-    session.upgrade()
-    session.tap(YOUR_MAIN)
     session.upgrade()
 
-    expect(session.state.game.nodes[YOUR_MAIN]?.level).toBe(2)
+    expect(session.state.game.nodes[YOUR_MAIN]?.level).toBe(1)
     expect(session.state.selected).toBe(YOUR_MAIN)
   })
 
@@ -457,14 +454,14 @@ describe('energy grid session', () => {
     const session = createSession()
     const game = session.state.game as Game
 
-    // The computer sends to the first of two equal nodes.
+    // The computer stops its node, as it saves energy for an upgrade.
     for (let move = 0; move < 2; move++) {
-      game.setFlow(COMPUTER, THEIR_MAIN, 2)
+      game.setFlow(COMPUTER, THEIR_MAIN, 1)
       session.advance(1.9)
-      expect(game.nodes[THEIR_MAIN]?.flow).toBe(2)
+      expect(game.nodes[THEIR_MAIN]?.flow).toBe(1)
 
       session.advance(0.1)
-      expect(game.nodes[THEIR_MAIN]?.flow).toBe(1)
+      expect(game.nodes[THEIR_MAIN]?.flow).toBeNull()
     }
   })
 

@@ -25,7 +25,7 @@ export const SIGNS: Readonly<Record<Exclude<NodeKind, 'basic'>, Sign>> = {
   },
   shield: {
     name: 'Shield',
-    description: 'Blocks or weakens balls. No production',
+    description: 'Blocks or weakens balls. Half production',
     // A tower inside a ring.
     path: 'M12 1a11 11 0 1 0 0 22 11 11 0 1 0 0-22Zm0 3.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 1 1 0-15ZM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z',
   },

@@ -70,7 +70,7 @@ export function choicesOf(base: NodeType): readonly NodeType[] {
   return [
     { ...chosen, kind: 'defense' },
     { ...chosen, kind: 'cannon', armor: 0, dischargeSpeed: 3 },
-    { ...chosen, kind: 'shield', armor: 0, production: 0, shield: true },
+    { ...chosen, kind: 'shield', armor: 0, production: base.production / 2, shield: true },
     { ...chosen, kind: 'link', armor: 0, link: true },
   ]
 }
@@ -99,7 +99,7 @@ const OUTER = withChoices({ ...COMMON, capacity: 10, production: 1 })
 const CENTER = withChoices({ ...COMMON, capacity: 20, production: 2 })
 
 function mainNode(column: number, row: number, owner: Player): LevelNode {
-  return { column, row, main: true, type: MAIN, owner, energy: 15 }
+  return { column, row, main: true, type: MAIN, owner, energy: 10 }
 }
 
 function outerNode(column: number, row: number): LevelNode {

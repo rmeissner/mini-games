@@ -132,7 +132,7 @@ describe('energy grid view', () => {
   })
 
   it('shows the energy of all nodes at the start', () => {
-    expect(numbers).toEqual(['15', '5', '5', '5', '10', '5', '5', '5', '15'])
+    expect(numbers).toEqual(['10', '5', '5', '5', '10', '5', '5', '5', '10'])
   })
 
   it('sends energy when your node and then a neighbour are tapped', () => {
@@ -175,7 +175,7 @@ describe('energy grid view', () => {
 
     // The number of the ball, then those of the nodes, of which yours is the last.
     expect(numbers).toHaveLength(10)
-    expect(numbers[0]).toBe('15')
+    expect(numbers[0]).toBe('10')
     expect(numbers.at(-1)).toBe('0')
     expect(discharge.getAttribute('aria-pressed')).toBe('false')
     expect(discharge.disabled).toBe(true)
@@ -183,14 +183,15 @@ describe('energy grid view', () => {
 
   it('enables Upgrade for a selected node with enough energy, and upgrades it', () => {
     const upgrade = find<HTMLButtonElement>(document, '[data-upgrade]')
+    tap(8)
     expect(upgrade.disabled).toBe(true)
 
-    // Your main node starts half full, which is enough.
-    tap(8)
+    // Long enough for your main node to be half full, which is enough.
+    wait(3)
     expect(upgrade.disabled).toBe(false)
     upgrade.click()
     // Yours is the last node.
-    expect(numbers.at(-1)).toBe('0')
+    expect(Number(numbers.at(-1))).toBeLessThan(10)
 
     tap(8)
     expect(upgrade.disabled).toBe(true)
@@ -271,7 +272,7 @@ describe('energy grid view', () => {
     wait(75)
 
     // The game is over by then, so the time has stopped.
-    expect(textOf('[role="timer"]')).toMatch(/^0:4\d$/)
+    expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
   })
 
   it('covers the board while paused', () => {
@@ -284,8 +285,8 @@ describe('energy grid view', () => {
     expect(button().textContent).toBe('Continue')
 
     button().click()
-    // The nine nodes, and the discharge of the computer.
-    expect(numbers).toHaveLength(10)
+    // The nine nodes.
+    expect(numbers).toHaveLength(9)
     expect(button().textContent).toBe('Pause')
   })
 
@@ -305,7 +306,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 0:49')
+    expect(textOf('dialog p')).toBe('Time 0:51')
   })
 
   it.each([
@@ -321,7 +322,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(false)
     expect(textOf('[role="timer"]')).toBe('0:00')
-    expect(numbers[8]).toBe('15')
+    expect(numbers[8]).toBe('10')
     expect(button().textContent).toBe('Pause')
   })
 
@@ -340,12 +341,12 @@ describe('energy grid view', () => {
 
   it('starts a new game each time the level is opened', () => {
     wait(3)
-    expect(numbers[8]).not.toBe('15')
+    expect(numbers[8]).not.toBe('10')
 
     visit('#energy-grid')
     visit('#energy-grid/level-1')
     wait(0.1)
 
-    expect(numbers[8]).toBe('15')
+    expect(numbers[8]).toBe('10')
   })
 })
