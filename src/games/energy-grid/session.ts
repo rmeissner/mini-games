@@ -1,12 +1,22 @@
 // The state of play, and the actions of the player. The view calls these and only reads the state.
 
+import { moveComputer } from './model/computer'
 import { Game, type ReadonlyGame } from './model/game'
-import { LEVEL_1, type Level, YOU } from './model/level'
+import { COMPUTER, LEVEL_1, type Level, YOU } from './model/level'
+import { ROUNDING } from './model/rounding'
+
+/** The computer moves each time this many seconds of game time have passed. */
+const COMPUTER_EVERY = 2
 
 export interface SessionState {
   readonly game: ReadonlyGame
   /** One of your nodes, while you choose where it sends to. */
   readonly selected?: number
+  /** The seconds that the game has run, without pauses. */
+  readonly time: number
+  readonly paused: boolean
+  /** Whether the result of the finished game is to be shown. */
+  readonly resultOpen: boolean
 }
 
 export interface Session {
@@ -15,8 +25,12 @@ export interface Session {
   start(): void
   /** A node was tapped, given by its index, or an empty place with null. */
   tap(node: number | null): void
-  /** Moves the game forward by the given time. */
+  /** Moves the game forward by the given time, unless it is paused or over. */
   advance(seconds: number): void
+  /** Stops the time and ends the selection, until resume is called. */
+  pause(): void
+  resume(): void
+  closeResult(): void
 }
 
 export interface SessionOptions {
@@ -29,16 +43,26 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   let game = new Game(level)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
+    time: 0,
+    paused: false,
+    resultOpen: false,
   }
+  /** The game time of the next move of the computer. */
+  let nextMove = COMPUTER_EVERY
 
   function start(): void {
     game = new Game(level)
     state.game = game
     state.selected = undefined
+    state.time = 0
+    state.paused = false
+    state.resultOpen = false
+    nextMove = COMPUTER_EVERY
     onChange?.()
   }
 
   function tap(node: number | null): void {
+    if (state.paused) return
     const { selected } = state
     if (node === null || node === selected) state.selected = undefined
     else if (selected !== undefined && game.hasPath(selected, node)) send(selected, node)
@@ -57,11 +81,49 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   }
 
   function advance(seconds: number): void {
-    game.advance(seconds)
+    if (state.paused || game.winner !== null) return
+    run(seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) state.selected = undefined
+    if (game.winner !== null) state.resultOpen = true
     onChange?.()
   }
 
-  return { state, start, tap, advance }
+  /**
+   * Runs the game in parts that end when the computer moves, so that it moves at the same game
+   * time, however long the frames are.
+   */
+  function run(seconds: number): void {
+    let left = seconds
+    while (left > 0 && game.winner === null) {
+      const part = Math.min(left, nextMove - state.time)
+      game.advance(part)
+      state.time += part
+      left -= part
+      // Adding fractions is not exact, so the time may be just short of the move.
+      if (state.time > nextMove - ROUNDING) {
+        moveComputer(game, COMPUTER)
+        nextMove += COMPUTER_EVERY
+      }
+    }
+  }
+
+  function pause(): void {
+    if (game.winner !== null) return
+    state.paused = true
+    state.selected = undefined
+    onChange?.()
+  }
+
+  function resume(): void {
+    state.paused = false
+    onChange?.()
+  }
+
+  function closeResult(): void {
+    state.resultOpen = false
+    onChange?.()
+  }
+
+  return { state, start, tap, advance, pause, resume, closeResult }
 }
