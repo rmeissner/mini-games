@@ -347,7 +347,7 @@ describe('energy grid session', () => {
 
   it('shows that you lost when you do nothing', () => {
     const session = createSession()
-    session.advance(60)
+    session.advance(70)
 
     expect(session.state.game.winner).toBe(COMPUTER)
     expect(session.state.resultOpen).toBe(true)

@@ -1,35 +1,66 @@
-// The moves of the computer player. It reads the game and sets flows like a player does. It looks
-// only at the current state, without randomness, so the same situation gives the same moves.
+// The moves of the computer player. It reads the game, and sets flows and discharges like a player
+// does. It looks only at the current state, without randomness, so the same situation gives the
+// same moves.
 
+import { BALL_SPEED, type ReadonlyBall } from './ball'
 import type { Game, ReadonlyGame } from './game'
 import type { Player } from './level'
 import type { ReadonlyNode } from './node'
 
 /** With less energy than this, a node that is under attack stops sending to collect again. */
 const NEARLY_EMPTY = 3
+/** A discharge needs more than this on top of what takes the target, to be on the safe side. */
+const SPARE_ENERGY = 1
+/** How much of a node of others a discharge has to fill, as the stream after it fills the rest. */
+const FILLED_BY_DISCHARGE = 0.5
 
-/** Decides for each node of the player where it sends to, or that it stops. */
+/**
+ * Decides for each node of the player whether it discharges, and else where it sends to, or that it
+ * stops.
+ */
 export function moveComputer(game: Game, player: Player): void {
-  const steps = stepsToFront(game, player)
+  const targets = targetsOf(game, player)
+  const steps = stepsToFront(game, player, targets)
   game.nodes.forEach((node, index) => {
-    if (node.owner === player) game.setFlow(player, index, target(game, player, index, steps))
+    if (node.owner !== player) return
+    const target = targets.get(index)
+    if (target !== undefined && dischargeToTake(game, player, index, target)) return
+    const next = target ?? towardsFront(game, index, steps)
+    game.setFlow(player, index, isInDanger(game, player, index) ? null : next)
   })
 }
 
-/** Where a node of the player should send to, or null for nowhere. */
-function target(
-  game: ReadonlyGame,
-  player: Player,
-  from: number,
-  steps: ReadonlyMap<number, number>,
-): number | null {
-  if (isInDanger(game, player, from)) return null
-  return easiestToTake(game, player, from) ?? towardsFront(game, from, steps)
+/**
+ * Discharges a node if that takes the target, and then keeps sending there, as a stream is the best
+ * defence of an empty node. false, and nothing happens, if it does not.
+ */
+function dischargeToTake(game: Game, player: Player, from: number, to: number): boolean {
+  const node = game.nodes[from]
+  const goal = game.nodes[to]
+  if (node === undefined || goal === undefined) return false
+  const attack = attackOn(game, player, from)
+  // The empty node would be lost. Balls from the target are met by the discharge on the way.
+  if (attack.some((ball) => ball.from !== to)) return false
+  const needed = energyOf(attack) + energyToDischarge(game, player, goal)
+  if (node.energy <= needed + SPARE_ENERGY) return false
+  game.discharge(player, from, to)
+  // Only now, as a discharge clears the flow.
+  game.setFlow(player, from, to)
+  return true
 }
 
 function isInDanger(game: ReadonlyGame, player: Player, index: number): boolean {
-  const attacked = game.balls.some((ball) => ball.to === index && ball.player !== player)
+  const attacked = attackOn(game, player, index).length > 0
   return attacked && (game.nodes[index]?.energy ?? 0) < NEARLY_EMPTY
+}
+
+/** The balls of other players that are on their way to a node. */
+function attackOn(game: ReadonlyGame, player: Player, index: number): ReadonlyBall[] {
+  return game.balls.filter((ball) => ball.to === index && ball.player !== player)
+}
+
+function energyOf(balls: readonly ReadonlyBall[]): number {
+  return balls.reduce((total, ball) => total + ball.energy, 0)
 }
 
 /** The neighbors of a node, in the order of the nodes, so that it breaks ties. */
@@ -47,7 +78,7 @@ function easiestToTake(game: ReadonlyGame, player: Player, from: number): number
   for (const index of neighbors(game, from)) {
     const node = game.nodes[index]
     if (node === undefined || node.owner === player) continue
-    const needed = energyToTake(node, player)
+    const needed = energyToTake(game, player, node)
     if (needed < least) {
       easiest = index
       least = needed
@@ -58,23 +89,78 @@ function easiestToTake(game: ReadonlyGame, player: Player, from: number): number
 
 /**
  * Own energy in a neutral node already counts. Otherwise what the node holds has to be used up
- * first, and then it has to be filled. Emptying the main node of another player is enough to beat
- * them.
+ * first, and then it has to be filled. What others send to a neutral node is in the way too, as two
+ * players would else send to the same nodes forever. A node of others is back at level 1 once it is
+ * empty. Emptying the main node of another player is enough to beat them.
  */
-function energyToTake(node: ReadonlyNode, player: Player): number {
-  if (node.main && node.owner !== null) return node.energy
-  return node.charger === player ? node.capacity - node.energy : node.energy + node.capacity
+function energyToTake(game: ReadonlyGame, player: Player, node: ReadonlyNode): number {
+  if (node.owner === null) {
+    const inTheWay = energyOf(attackOn(game, player, node.index))
+    const own = node.charger === player
+    return inTheWay + (own ? node.capacity - node.energy : node.energy + node.capacity)
+  }
+  const emptying = node.energy / node.damage
+  return node.main ? emptying : emptying + node.type.capacity
+}
+
+/** Like `energyToTake`, but a node of others goes on producing until the discharge arrives. */
+function energyToDischarge(game: ReadonlyGame, player: Player, node: ReadonlyNode): number {
+  if (node.owner === null) return energyToTake(game, player, node)
+  const held = Math.min(node.capacity, node.energy + node.production / BALL_SPEED)
+  const emptying = held / node.damage
+  return node.main ? emptying : emptying + node.type.capacity * FILLED_BY_DISCHARGE
 }
 
 /**
- * For each node of the player, over how many paths through own nodes it is from the front: the own
- * nodes next to a node that is not owned.
+ * For each node of the player at the front, i.e. next to a node that is not owned, the neighbor
+ * that it should take. That is the one that is easiest to take. But if all of them are contested,
+ * the node with the least income takes a free one, as the player would else stop growing. A single
+ * node stays in the fight.
  */
-function stepsToFront(game: ReadonlyGame, player: Player): Map<number, number> {
-  const front = [...game.nodes.keys()].filter(
-    (index) => game.nodes[index]?.owner === player && easiestToTake(game, player, index) !== null,
-  )
-  const steps = new Map(front.map((index) => [index, 0]))
+function targetsOf(game: ReadonlyGame, player: Player): Map<number, number> {
+  const targets = new Map<number, number>()
+  game.nodes.forEach((node, index) => {
+    const easiest = node.owner === player ? easiestToTake(game, player, index) : null
+    if (easiest !== null) targets.set(index, easiest)
+  })
+  const isGrowing = [...targets.values()].some((target) => isFree(game, player, target))
+  if (isGrowing || targets.size < 2) return targets
+
+  let least = Number.POSITIVE_INFINITY
+  let change: [number, number] | null = null
+  for (const from of targets.keys()) {
+    const free = neighbors(game, from).find((next) => isFree(game, player, next))
+    const added = incomeOf(game, player, from)
+    if (free === undefined || added >= least) continue
+    least = added
+    change = [from, free]
+  }
+  return change === null ? targets : targets.set(...change)
+}
+
+/** Whether a node is neutral, and no other player has energy in it or on the way to it. */
+function isFree(game: ReadonlyGame, player: Player, index: number): boolean {
+  const node = game.nodes[index]
+  if (node === undefined || node.owner !== null) return false
+  return (node.charger ?? player) === player && attackOn(game, player, index).length === 0
+}
+
+/** What a node gets: the energy that it produces, and what its player sends to it. */
+function incomeOf(game: ReadonlyGame, player: Player, index: number): number {
+  const incoming = game.balls.filter((ball) => ball.to === index && ball.player === player)
+  return energyOf(incoming) + (game.nodes[index]?.production ?? 0)
+}
+
+/**
+ * For each node of the player, over how many paths through own nodes it is from the front: the
+ * nodes that have a target.
+ */
+function stepsToFront(
+  game: ReadonlyGame,
+  player: Player,
+  targets: ReadonlyMap<number, number>,
+): Map<number, number> {
+  const steps = new Map([...targets.keys()].map((index) => [index, 0]))
   // A map also visits the entries that are added while going through it, the closest ones first.
   for (const [index, count] of steps) {
     for (const next of neighbors(game, index)) {

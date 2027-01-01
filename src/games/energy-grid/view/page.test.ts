@@ -64,7 +64,7 @@ function dialog(): HTMLDialogElement {
 
 /** Long enough for the computer to win against a player who does nothing. */
 function lose(): void {
-  wait(60)
+  wait(70)
 }
 
 function tap(node: number, init: PointerEventInit = {}): void {
@@ -182,9 +182,10 @@ describe('energy grid view', () => {
   })
 
   it('shows the time that the game has run', () => {
-    wait(65)
+    wait(75)
 
-    expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
+    // The game is over by then, so the time has stopped.
+    expect(textOf('[role="timer"]')).toMatch(/^1:0\d$/)
   })
 
   it('covers the board while paused', () => {
@@ -197,7 +198,8 @@ describe('energy grid view', () => {
     expect(button().textContent).toBe('Continue')
 
     button().click()
-    expect(numbers).toHaveLength(9)
+    // The nine nodes, and the discharge of the computer.
+    expect(numbers).toHaveLength(10)
     expect(button().textContent).toBe('Pause')
   })
 
@@ -217,7 +219,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 0:58')
+    expect(textOf('dialog p')).toBe('Time 1:00')
   })
 
   it.each([
