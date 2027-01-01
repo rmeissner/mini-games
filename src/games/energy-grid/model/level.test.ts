@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { COMPUTER, LEVEL_1, type LevelNode, type Path, YOU } from './level'
+
+const { nodes, paths } = LEVEL_1
+
+/** The index of the node at the same place on the other side of the board. */
+function mirrored(index: number): number {
+  const node = nodes[index] as LevelNode
+  const lastRow = Math.max(...nodes.map((other) => other.row))
+  return nodes.findIndex(
+    (other) => other.column === node.column && other.row === lastRow - node.row,
+  )
+}
+
+function sorted(list: readonly Path[]): string[] {
+  return list.map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`).sort()
+}
+
+describe('level 1', () => {
+  it('has paths only between its nodes, and none twice', () => {
+    for (const [a, b] of paths) {
+      expect(nodes[a]).toBeDefined()
+      expect(nodes[b]).toBeDefined()
+      expect(a).not.toBe(b)
+    }
+    expect(new Set(sorted(paths)).size).toBe(paths.length)
+  })
+
+  it('lets every node be reached', () => {
+    const reached = new Set([0])
+    // A set also visits what is added to it during the loop.
+    for (const index of reached) {
+      for (const [a, b] of paths) {
+        if (a === index) reached.add(b)
+        if (b === index) reached.add(a)
+      }
+    }
+
+    expect(reached.size).toBe(nodes.length)
+  })
+
+  it('is the same for both sides', () => {
+    const swapped = { [YOU]: COMPUTER, [COMPUTER]: YOU }
+
+    nodes.forEach((node, index) => {
+      const owner = node.owner === null ? null : swapped[node.owner]
+      expect(nodes[mirrored(index)]).toEqual({ ...node, owner, row: expect.any(Number) })
+    })
+    const mirroredPaths = paths.map(([a, b]): Path => [mirrored(a), mirrored(b)])
+    expect(sorted(mirroredPaths)).toEqual(sorted(paths))
+  })
+
+  it('gives each player one main node', () => {
+    const owned = nodes.filter((node) => node.owner !== null)
+
+    expect(owned.map((node) => [node.owner, node.main])).toEqual([
+      [COMPUTER, true],
+      [YOU, true],
+    ])
+  })
+})

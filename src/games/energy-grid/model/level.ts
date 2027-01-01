@@ -1,0 +1,71 @@
+// What a level is, and Level 1.
+
+/** Players are numbered, so the rules work for any number of them. */
+export type Player = number
+
+export const YOU: Player = 0
+export const COMPUTER: Player = 1
+
+/** A node as it is at the start of a level. */
+export interface LevelNode {
+  /** The place on the board, from the top left. A column can be between two others. */
+  readonly column: number
+  readonly row: number
+  /** A player who loses their main node has lost. */
+  readonly main: boolean
+  /** The most energy the node holds. */
+  readonly capacity: number
+  /** The energy per second that the node produces while it is owned. */
+  readonly production: number
+  /** null for a neutral node. */
+  readonly owner: Player | null
+  readonly energy: number
+}
+
+/** Connects two nodes, given by their index. Energy can travel in both directions. */
+export type Path = readonly [number, number]
+
+export interface Level {
+  readonly nodes: readonly LevelNode[]
+  readonly paths: readonly Path[]
+}
+
+function mainNode(column: number, row: number, owner: Player): LevelNode {
+  return { column, row, main: true, capacity: 30, production: 1, owner, energy: 15 }
+}
+
+function outerNode(column: number, row: number): LevelNode {
+  return { column, row, main: false, capacity: 10, production: 0.5, owner: null, energy: 0 }
+}
+
+function centerNode(column: number, row: number): LevelNode {
+  return { column, row, main: false, capacity: 20, production: 1, owner: null, energy: 0 }
+}
+
+export const LEVEL_1: Level = {
+  nodes: [
+    mainNode(1, 0, COMPUTER), // 0
+    outerNode(0.5, 1), // 1
+    outerNode(1.5, 1), // 2
+    outerNode(0, 2), // 3
+    centerNode(1, 2), // 4
+    outerNode(2, 2), // 5
+    outerNode(0.5, 3), // 6
+    outerNode(1.5, 3), // 7
+    mainNode(1, 4, YOU), // 8
+  ],
+  paths: [
+    [0, 1],
+    [0, 2],
+    [1, 3],
+    [1, 4],
+    [2, 4],
+    [2, 5],
+    [3, 6],
+    [4, 6],
+    [4, 7],
+    [5, 7],
+    [6, 8],
+    [7, 8],
+  ],
+}
