@@ -67,6 +67,28 @@ describe('energy grid effects', () => {
     expect(effects.state.pulses[1]).toEqual({ node: 1, owner: YOU, age: 0 })
   })
 
+  it('starts a pulse for an upgrade, and only one when that node is lost', () => {
+    const level: Level = {
+      ...LEVEL,
+      nodes: [
+        { ...node, owner: YOU, energy: 10 },
+        { ...node, owner: COMPUTER, energy: 5 },
+      ],
+    }
+    const game = new Game(level)
+    const effects = createEffects({ matches: false })
+    effects.follow(stateOf(game))
+
+    game.upgrade(YOU, 0)
+    effects.follow(stateOf(game))
+    expect(effects.state.pulses).toEqual([{ node: 0, owner: YOU, age: 0 }])
+
+    game.discharge(COMPUTER, 1, 0)
+    game.advance(6)
+    effects.follow(stateOf(game))
+    expect(effects.state.pulses.slice(1)).toEqual([{ node: 0, owner: null, age: 0 }])
+  })
+
   it('ends the effects after a short time', () => {
     const { effects } = sparking()
 

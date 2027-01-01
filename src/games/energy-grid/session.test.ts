@@ -210,6 +210,48 @@ describe('energy grid session', () => {
     expect(restarted.state.discharging).toBe(false)
   })
 
+  it('upgrades the selected full node, and ends the selection', () => {
+    const session = createSession()
+    // Long enough to fill your main node.
+    session.advance(16)
+    session.tap(YOUR_MAIN)
+    session.upgrade()
+
+    expect(session.state.game.nodes[YOUR_MAIN]).toMatchObject({ level: 2, energy: 0 })
+    expect(session.state.selected).toBeUndefined()
+  })
+
+  it('does not upgrade a node that is not full, and keeps it selected', () => {
+    const session = tapped(YOUR_MAIN)
+    session.upgrade()
+
+    expect(session.state.game.nodes[YOUR_MAIN]?.level).toBe(1)
+    expect(session.state.selected).toBe(YOUR_MAIN)
+  })
+
+  it('does not upgrade while paused', () => {
+    const session = createSession()
+    session.advance(16)
+    session.tap(YOUR_MAIN)
+    session.pause()
+    session.upgrade()
+
+    expect(session.state.game.nodes[YOUR_MAIN]?.level).toBe(1)
+  })
+
+  it('does not upgrade after the end', () => {
+    const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
+    const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
+    session.tap(0)
+    session.tap(1)
+    session.advance(8)
+    session.tap(2)
+    session.upgrade()
+
+    expect(session.state.game.winner).toBe(YOU)
+    expect(session.state.game.nodes[2]?.level).toBe(1)
+  })
+
   it('starts over with a new game', () => {
     const session = tapped(YOUR_MAIN, LEFT, YOUR_MAIN)
     session.advance(3)
