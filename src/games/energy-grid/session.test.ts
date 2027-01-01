@@ -284,7 +284,8 @@ describe('energy grid session', () => {
     // Lets the computer make a move.
     const game = session.state.game as Game
     game.setFlow(COMPUTER, 2, 1)
-    session.advance(6)
+    // The game is slower during the drag, so this is 6 seconds for it.
+    session.advance(24)
 
     expect(session.state).toMatchObject({ selected: undefined, drag: undefined, mode: 'send' })
   })
@@ -294,7 +295,7 @@ describe('energy grid session', () => {
     const session = createSession({ level: { ...EASY_LEVEL, nodes: [...EASY_LEVEL.nodes, full] } })
     drag(session, 0, 1)
     session.press(2)
-    session.advance(8)
+    session.advance(32)
 
     expect(session.state.game.winner).toBe(YOU)
     expect(session.state.drag).toBeUndefined()
@@ -345,7 +346,7 @@ describe('energy grid session', () => {
     session.dragTo(1)
     expect(session.state.drag?.action).toBe('discharge')
 
-    session.advance(5)
+    session.advance(20)
     expect(session.state.drag?.action).toBe('none')
     const balls = session.state.game.balls.length
     session.release()
@@ -552,6 +553,29 @@ describe('energy grid session', () => {
     expect(session.state.selected).toBeUndefined()
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
     expect(session.state.game.balls).toEqual([])
+  })
+
+  it('runs at a quarter of its speed while the finger is down on your node', () => {
+    const held = createSession()
+    const free = createSession()
+    held.press(YOUR_MAIN)
+    held.advance(12)
+    free.advance(3)
+
+    expect(held.state.time).toBeCloseTo(3)
+    expect(held.state.game.nodes).toEqual(free.state.game.nodes)
+  })
+
+  it.each([
+    ['the finger is lifted', (session: Session) => session.release()],
+    ['the drag is cancelled', (session: Session) => session.cancelDrag()],
+  ])('runs at full speed again once %s', (_, end) => {
+    const session = createSession()
+    session.press(YOUR_MAIN)
+    end(session)
+    session.advance(4)
+
+    expect(session.state.time).toBeCloseTo(4)
   })
 
   it('lets the computer move every 2 seconds', () => {

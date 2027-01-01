@@ -10,6 +10,9 @@ import { ROUNDING } from './model/rounding'
 /** The computer moves each time this many seconds of game time have passed. */
 const COMPUTER_EVERY = 2
 
+/** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
+const DRAG_SPEED = 0.25
+
 /** What a drag, or with 'link' the next press, does with the selected node. */
 export type Mode = 'send' | 'discharge' | 'link'
 
@@ -65,7 +68,10 @@ export interface Session {
   choose(type: NodeType): void
   /** Ends the choice without an upgrade. */
   cancelChoice(): void
-  /** Moves the game forward by the given time, unless it is paused, over or waits for a choice. */
+  /**
+   * Moves the game forward, unless it is paused, over or waits for a choice. It is given the real
+   * time that has passed, of which the game takes less during a drag.
+   */
   advance(seconds: number): void
   /** Stops the time and ends the selection, until resume is called. */
   pause(): void
@@ -227,7 +233,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function advance(seconds: number): void {
     if (state.paused || state.choosing !== undefined || game.winner !== null) return
-    state.meetings = run(seconds)
+    state.meetings = run(state.drag ? seconds * DRAG_SPEED : seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) state.resultOpen = true
