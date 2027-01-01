@@ -101,6 +101,10 @@ export function listenForDrags(
     pointer = undefined
     session.release()
   })
+  // Holding a finger would open a menu. A right click, which starts no drag, keeps its menu.
+  canvas.addEventListener('contextmenu', (event) => {
+    if (pointer !== undefined) event.preventDefault()
+  })
   canvas.addEventListener('pointercancel', (event) => {
     if (event.pointerId !== pointer) return
     pointer = undefined

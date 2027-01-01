@@ -8,6 +8,12 @@ import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, type Pen, radiusAt } from './pen'
 import { SIGNS } from './signs'
 
+/** The share of the hold during which no ring is drawn yet. */
+const CHARGE_UNSEEN = 0.3
+
+/** Wider than a finger, also around the nodes of a small board. */
+const MIN_CHARGE_RADIUS = 34
+
 /** A main node glows in the color of its owner. */
 export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void {
   const { context, unit, glow } = pen
@@ -94,6 +100,38 @@ export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.scale((size * 1.4) / 24, (size * 1.4) / 24)
   context.fillStyle = colors.text
   context.fill(new Path2D(SIGNS[type.kind].path))
+  context.restore()
+}
+
+/**
+ * The ring of a held node, which closes clockwise from the top. Once closed, it is wider and glows.
+ * It is wide of the node, so that it is seen around a finger.
+ */
+export function drawCharge(pen: Pen, index: number, charge: number): void {
+  // Nothing at first, so that it does not flash with a tap or a quick drag.
+  const share = (charge - CHARGE_UNSEEN) / (1 - CHARGE_UNSEEN)
+  if (share <= 0) return
+  const { context, colors, unit } = pen
+  const { x, y } = centerOf(pen, index)
+  const radius = Math.max(MIN_CHARGE_RADIUS, radiusAt(pen, index) + unit * 0.22)
+  const width = Math.max(4, unit * 0.06)
+  function stroke(part: number, lineWidth: number, alpha: number): void {
+    context.globalAlpha = alpha
+    context.lineWidth = lineWidth
+    context.beginPath()
+    context.arc(x, y, radius, -Math.PI / 2, (part * 2 - 1 / 2) * Math.PI)
+    context.stroke()
+  }
+  context.save()
+  context.strokeStyle = colors.text
+  if (share < 1) {
+    // The faint rest shows how far there is to go.
+    stroke(1, width, 0.2)
+    stroke(share, width, 1)
+  } else {
+    stroke(1, width * 3, 0.3)
+    stroke(1, width * 1.4, 1)
+  }
   context.restore()
 }
 
@@ -195,22 +233,22 @@ function setDashes({ context, unit }: Pen, length: number): void {
 
 /**
  * A strong ring around the selected node, and a thin one around those that it can send to. The
- * target of a drag gets a strong ring too. While discharging, the targets get a strong broken ring:
- * all that can be reached, or only the one that a drag is on. While linking, only those that it can
- * be linked to get a ring.
+ * target of a drag gets a strong ring too. Once the drag is charged, the targets get a strong
+ * broken ring: all that can be reached, or only the one that it is on. While linking, only those
+ * that it can be linked to get a ring.
  */
 export function drawSelection(
   pen: Pen,
   selected: number,
   mode: Mode,
   target: number | undefined,
+  charged: boolean,
 ): void {
   const { context, colors, game, unit } = pen
   context.strokeStyle = colors.selection
   game.nodes.forEach((node, index) => {
     if (index !== selected && !canUse({ game, mode }, selected, index)) return
-    const broken =
-      mode === 'discharge' && index !== selected && (target === undefined || index === target)
+    const broken = charged && index !== selected && (target === undefined || index === target)
     const strong = index === selected || index === target || broken
     const radius = radiusOf(node, unit) + unit * 0.09
     context.lineWidth = unit * (strong ? 0.07 : 0.025)

@@ -8,13 +8,17 @@
   height: min(50rem, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem - 88px);
   /* Else the browser would scroll or zoom during a drag. */
   touch-action: none;
+  /* Else holding a node could select text or open a callout. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* The buttons below the board. */
 [data-page="energy-grid-level"] .buttons {
   display: grid;
   /* Wider for the longer words, so that none is cut off on a small phone. */
-  grid-template-columns: 1.25fr 1.1fr 0.75fr 1.25fr;
+  grid-template-columns: 1.1fr 0.75fr 1.25fr;
   gap: 0.5rem;
   width: min(100%, 24rem);
 }
@@ -25,21 +29,21 @@
 }
 
 /* The moves with the selected node are outlined, which sets them apart from "Pause". */
-[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade], [data-link]) {
+[data-page="energy-grid-level"] :is([data-upgrade], [data-link]) {
   border: 2px solid var(--color-accent-text);
   background: transparent;
   color: var(--color-accent-text);
 }
 
-/* Filled while discharging or linking is on, so that it is seen at a glance. */
-[data-page="energy-grid-level"] :is([data-discharge], [data-link])[aria-pressed="true"] {
+/* Filled while linking is on, so that it is seen at a glance. */
+[data-page="energy-grid-level"] [data-link][aria-pressed="true"] {
   background: var(--color-accent);
   color: var(--color-on-accent);
-  /* Glows as if charged, which also sets it apart from "Pause". */
+  /* Glows, which also sets it apart from "Pause". */
   box-shadow: 0 0 0.75rem 2px var(--color-accent-text);
 }
 
-[data-page="energy-grid-level"] :is([data-discharge], [data-upgrade], [data-link]):disabled {
+[data-page="energy-grid-level"] :is([data-upgrade], [data-link]):disabled {
   opacity: 0.4;
 }
 

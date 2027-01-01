@@ -13,8 +13,11 @@ const COMPUTER_EVERY = 2
 /** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
 const DRAG_SPEED = 0.25
 
+/** The real seconds that you hold a node until its ring is closed, for a discharge. */
+const HOLD_SECONDS = 0.5
+
 /** What a drag, or with 'link' the next press, does with the selected node. */
-export type Mode = 'send' | 'discharge' | 'link'
+export type Mode = 'send' | 'link'
 
 export interface Drag {
   /** One of your nodes, where the drag started. */
@@ -23,6 +26,8 @@ export interface Drag {
   readonly route: readonly number[]
   /** What letting go does now. The view previews exactly this. */
   readonly action: 'send' | 'discharge' | 'store' | 'none'
+  /** How much of the ring has closed, from 0 to 1. At 1, the drag discharges. */
+  readonly charge: number
 }
 
 export interface SessionState {
@@ -56,8 +61,6 @@ export interface Session {
   release(): void
   /** Ends the drag without an action. */
   cancelDrag(): void
-  /** Turns discharging on, if the selected node has enough energy, or off again. */
-  toggleDischarge(): void
   /** Turns linking on, if the type of the selected node can link, or off again. */
   toggleLink(): void
   /**
@@ -97,6 +100,8 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   }
   /** The node below the finger during a drag, or null for an empty place. */
   let over: number | null = null
+  /** Whether the finger has left the node during the drag, which ends the hold. */
+  let hasLeft = false
   /** The game time of the next move of the computer. */
   let nextMove = COMPUTER_EVERY
 
@@ -115,18 +120,19 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   /** Reports a change. What the drag does may have changed with it. */
   function changed(): void {
-    if (state.drag) state.drag = aim(state.drag.from)
+    if (state.drag) state.drag = aim(state.drag)
     onChange?.()
   }
 
-  /** The drag from the node to what is below the finger now. */
-  function aim(from: number): Drag {
-    const discharging = state.mode === 'discharge'
-    if (over === null) return { from, route: [], action: discharging ? 'none' : 'store' }
-    if (!game.hasPath(from, over)) return { from, route: [], action: 'none' }
-    if (!discharging) return { from, route: [over], action: 'send' }
+  /** The drag from its node to what is below the finger now. */
+  function aim({ from, charge }: Pick<Drag, 'from' | 'charge'>): Drag {
+    const charged = charge === 1
+    // A charged drag into empty space does nothing, so that a discharge can be cancelled.
+    if (over === null) return { from, charge, route: [], action: charged ? 'none' : 'store' }
+    if (!game.hasPath(from, over)) return { from, charge, route: [], action: 'none' }
+    if (!charged) return { from, charge, route: [over], action: 'send' }
     const action = game.nodes[from]?.canDischarge ? 'discharge' : 'none'
-    return { from, route: [over], action }
+    return { from, charge, route: [over], action }
   }
 
   function press(node: number | null): void {
@@ -146,14 +152,21 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
       if (node !== selected) state.mode = 'send'
       state.selected = node
       over = node
-      state.drag = { from: node, route: [], action: 'none' }
+      hasLeft = false
+      state.drag = { from: node, route: [], action: 'none', charge: 0 }
     } else endSelection()
     changed()
   }
 
   function dragTo(node: number | null): void {
-    if (!state.drag) return
+    const { drag } = state
+    if (!drag) return
     over = node
+    if (node !== drag.from) {
+      hasLeft = true
+      // A ring that is not closed yet opens again.
+      if (drag.charge < 1) state.drag = { ...drag, charge: 0 }
+    }
     // Linking takes a press, so a drag sends.
     if (state.mode === 'link') state.mode = 'send'
     changed()
@@ -166,10 +179,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     const [to = null] = drag.route
     // Without a target, setting the flow stops it.
     if (drag.action === 'send' || drag.action === 'store') game.setFlow(YOU, drag.from, to)
-    else if (drag.action === 'discharge' && to !== null) {
-      game.discharge(YOU, drag.from, to)
-      state.mode = 'send'
-    }
+    else if (drag.action === 'discharge' && to !== null) game.discharge(YOU, drag.from, to)
     changed()
   }
 
@@ -187,12 +197,6 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     state.selected = undefined
     state.drag = undefined
     state.mode = 'send'
-  }
-
-  function toggleDischarge(): void {
-    if (state.mode === 'discharge') state.mode = 'send'
-    else if (selectedNode(state)?.canDischarge) state.mode = 'discharge'
-    changed()
   }
 
   function toggleLink(): void {
@@ -233,11 +237,22 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
 
   function advance(seconds: number): void {
     if (state.paused || state.choosing !== undefined || game.winner !== null) return
+    hold(seconds)
     state.meetings = run(state.drag ? seconds * DRAG_SPEED : seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) state.resultOpen = true
     changed()
+  }
+
+  /** Closes the ring while the finger holds the node, in real time. */
+  function hold(seconds: number): void {
+    const { drag } = state
+    if (!drag || hasLeft || !game.nodes[drag.from]?.canDischarge) return
+    const charge = Math.min(1, drag.charge + seconds / HOLD_SECONDS)
+    // The next drag discharges, so a button that is on gives way.
+    if (charge === 1) state.mode = 'send'
+    state.drag = { ...drag, charge }
   }
 
   /**
@@ -285,7 +300,6 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     dragTo,
     release,
     cancelDrag,
-    toggleDischarge,
     toggleLink,
     upgrade,
     choose,
