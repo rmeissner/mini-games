@@ -111,7 +111,7 @@ export class EnergyNode implements LevelNode {
   }
 
   /** The energy of an ordinary ball: what it can send in the time between two balls. */
-  private get ballEnergy(): number {
+  get ballEnergy(): number {
     return this.type.sending * this.output * SEND_STEPS * STEP
   }
 
