@@ -1,0 +1,37 @@
+[data-page="energy-grid-level"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-page="energy-grid-level"] canvas {
+  width: min(100%, 34rem);
+  /* All of the screen below the header. */
+  height: min(
+    50rem,
+    100dvh -
+    env(safe-area-inset-top) -
+    env(safe-area-inset-bottom) -
+    1.5rem -
+    44px
+  );
+  touch-action: manipulation;
+}
+
+/* Phones held sideways: the header next to the board, which then gets the whole height. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  [data-page="energy-grid-level"] {
+    grid-template-columns: 6rem minmax(0, 34rem) 6rem;
+    justify-content: center;
+    align-items: start;
+  }
+
+  [data-page="energy-grid-level"] header {
+    grid-template-columns: auto;
+    justify-items: start;
+  }
+
+  [data-page="energy-grid-level"] canvas {
+    grid-area: 1 / 2;
+    width: 100%;
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+  }
+}

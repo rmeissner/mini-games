@@ -192,6 +192,8 @@ Covers the choice of paths for the opponent.
 
 Covers opening the level, seeing the nodes charge and the balls move, and sending energy. The opponent does nothing yet, so the level can be played and won, but the board then only stops.
 
+It has two PRs, as one would be too large: first the pages and the board to look at (4a), then tapping, balls and the direction (4b).
+
 - **Files:** `index.html`, `src/main.ts`, `index.ts`, `session.ts`, `view/page.ts`, `view/input.ts`, `view/board.ts`, `view/energy-grid.css`, `theme.css`, and tests of the session and the page
 - **Tests:** selecting, sending, changing and stopping, nodes of others cannot be used, taps next to a node and between two nodes, leaving the page stops the time. The canvas itself is checked in the browser, with screenshots in the PR.
 - **Depends on:** 2. **Can run in parallel with** 3.
