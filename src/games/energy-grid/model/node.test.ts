@@ -17,6 +17,7 @@ function node(
     maxLevel: 5,
     boost: 0.2,
     armor: 0.1,
+    upgradeCost: 1,
     ...changes,
   }
   return new EnergyNode({ ...place, type, owner, energy }, 3)
@@ -202,6 +203,17 @@ describe('node', () => {
     upgraded.upgrade()
 
     expect(upgraded).toMatchObject({ level: 2, energy: 0, flow: 1 })
+  })
+
+  it('keeps the rest of its energy if an upgrade costs only a share', () => {
+    const upgraded = node(0, 10, { upgradeCost: 0.5 })
+
+    upgraded.upgrade()
+    expect(upgraded).toMatchObject({ level: 2, capacity: 20, energy: 5 })
+
+    upgraded.receive(0, 15)
+    upgraded.upgrade()
+    expect(upgraded).toMatchObject({ level: 3, capacity: 30, energy: 10 })
   })
 
   it.each([

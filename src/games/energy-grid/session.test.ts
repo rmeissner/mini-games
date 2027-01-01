@@ -18,6 +18,7 @@ const PRODUCING: NodeType = {
   maxLevel: 5,
   boost: 0.2,
   armor: 0.1,
+  upgradeCost: 1,
 }
 const IDLE: NodeType = { ...PRODUCING, production: 0 }
 
@@ -26,6 +27,16 @@ const EASY_LEVEL: Level = {
   nodes: [
     { column: 0, row: 0, main: true, type: PRODUCING, owner: YOU, energy: 5 },
     { column: 0, row: 1, main: true, type: IDLE, owner: COMPUTER, energy: 0 },
+  ],
+  paths: [[0, 1]],
+}
+
+/** A level in which your node 0 runs empty when it sends. The computer cannot reach it. */
+const EMPTYING_LEVEL: Level = {
+  nodes: [
+    { column: 0, row: 0, main: true, type: IDLE, owner: YOU, energy: 5 },
+    { column: 0, row: 1, main: false, type: IDLE, owner: null, energy: 0 },
+    { column: 0, row: 2, main: true, type: IDLE, owner: COMPUTER, energy: 5 },
   ],
   paths: [[0, 1]],
 }
@@ -154,12 +165,11 @@ describe('energy grid session', () => {
 
   it.each([
     ['no node is selected', []],
-    ['the selected node has no energy', [YOUR_MAIN, LEFT]],
+    ['the selected node has no energy', [0, 1, 0]],
   ])('cannot turn discharging on while %s', (_, nodes) => {
-    const session = tapped(...nodes)
-    // Long enough to send all energy away.
-    session.advance(16)
-    if (nodes.length > 0) session.tap(YOUR_MAIN)
+    const session = createSession({ level: EMPTYING_LEVEL })
+    for (const node of nodes) session.tap(node)
+    session.advance(5)
     session.toggleDischarge()
 
     expect(session.state.discharging).toBe(false)
@@ -176,14 +186,15 @@ describe('energy grid session', () => {
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
-    const session = tapped(YOUR_MAIN, LEFT, YOUR_MAIN)
+    const session = createSession({ level: EMPTYING_LEVEL })
+    for (const node of [0, 1, 0]) session.tap(node)
     session.toggleDischarge()
-    session.advance(16)
+    session.advance(5)
     const balls = session.state.game.balls.length
-    session.tap(LEFT)
+    session.tap(1)
 
     expect(session.state.game.balls).toHaveLength(balls)
-    expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBe(LEFT)
+    expect(session.state.game.nodes[0]?.flow).toBe(1)
     expect(session.state.selected).toBeUndefined()
     expect(session.state.discharging).toBe(false)
   })
@@ -217,7 +228,7 @@ describe('energy grid session', () => {
     session.tap(YOUR_MAIN)
     session.upgrade()
 
-    expect(session.state.game.nodes[YOUR_MAIN]).toMatchObject({ level: 2, energy: 0 })
+    expect(session.state.game.nodes[YOUR_MAIN]).toMatchObject({ level: 2, energy: 15 })
     expect(session.state.selected).toBeUndefined()
   })
 
@@ -262,22 +273,19 @@ describe('energy grid session', () => {
     expect(session.state.game.balls).toEqual([])
   })
 
-  it('lets the computer send every 2 seconds', () => {
+  it('lets the computer move every 2 seconds', () => {
     const session = createSession()
-    session.advance(1.9)
-    expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
-
-    session.advance(0.1)
-    expect(session.state.game.nodes[THEIR_MAIN]?.flow).not.toBeNull()
-
-    // Stops it, to see when the computer sends again.
     const game = session.state.game as Game
-    game.setFlow(COMPUTER, THEIR_MAIN, null)
-    session.advance(1.9)
-    expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
 
-    session.advance(0.1)
-    expect(session.state.game.nodes[THEIR_MAIN]?.flow).not.toBeNull()
+    // The computer stops its node, as it saves energy for an upgrade.
+    for (let move = 0; move < 2; move++) {
+      game.setFlow(COMPUTER, THEIR_MAIN, 1)
+      session.advance(1.9)
+      expect(game.nodes[THEIR_MAIN]?.flow).toBe(1)
+
+      session.advance(0.1)
+      expect(game.nodes[THEIR_MAIN]?.flow).toBeNull()
+    }
   })
 
   it('plays the same game however long the frames are', () => {

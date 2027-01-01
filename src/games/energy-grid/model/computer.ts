@@ -1,6 +1,6 @@
-// The moves of the computer player. It reads the game, and sets flows and discharges like a player
-// does. It looks only at the current state, without randomness, so the same situation gives the
-// same moves.
+// The moves of the computer player. It reads the game, and sends, discharges and upgrades like a
+// player does. It looks only at the current state, without randomness, so the same situation gives
+// the same moves.
 
 import { BALL_SPEED, type ReadonlyBall } from './ball'
 import type { Game, ReadonlyGame } from './game'
@@ -13,10 +13,13 @@ const NEARLY_EMPTY = 3
 const SPARE_ENERGY = 1
 /** How much of a node of others a discharge has to fill, as the stream after it fills the rest. */
 const FILLED_BY_DISCHARGE = 0.5
+/** Nodes save energy until this level. In simulated games, going on did not win more of them. */
+const SAVE_UNTIL_LEVEL = 2
 
 /**
- * Decides for each node of the player whether it discharges, and else where it sends to, or that it
- * stops.
+ * Decides for each node of the player whether it discharges or upgrades, and where it sends to, or
+ * that it stops. A node that saves for an upgrade does not send, but still discharges if that takes
+ * a node, as growing is worth more.
  */
 export function moveComputer(game: Game, player: Player): void {
   const targets = targetsOf(game, player)
@@ -24,10 +27,24 @@ export function moveComputer(game: Game, player: Player): void {
   game.nodes.forEach((node, index) => {
     if (node.owner !== player) return
     const target = targets.get(index)
-    if (target !== undefined && dischargeToTake(game, player, index, target)) return
+    const saving = isSaving(game, player, index)
+    const discharged = target !== undefined && dischargeToTake(game, player, index, target)
+    if (saving && !node.canUpgrade) {
+      game.setFlow(player, index, null)
+      return
+    }
+    if (discharged) return
+    if (saving) game.upgrade(player, index)
     const next = target ?? towardsFront(game, index, steps)
     game.setFlow(player, index, isInDanger(game, player, index) ? null : next)
   })
+}
+
+/** Whether a node should get full to be upgraded. Not under attack, as it would then be empty. */
+function isSaving(game: ReadonlyGame, player: Player, index: number): boolean {
+  const node = game.nodes[index]
+  if (node === undefined || attackOn(game, player, index).length > 0) return false
+  return node.level < Math.min(SAVE_UNTIL_LEVEL, node.type.maxLevel)
 }
 
 /**

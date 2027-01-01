@@ -10,11 +10,19 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): LevelNode
     production: 0,
     sending: 2,
     kept: 0.5,
-    maxLevel: 5,
+    // Most tests are about sending, which a node that saves for an upgrade does not do.
+    maxLevel: 1,
     boost: 0.2,
     armor: 0.1,
+    upgradeCost: 1,
   }
   return { column: 0, row: 0, main: false, type, owner, energy }
+}
+
+/** A node of the computer that can be upgraded. */
+function upgradable(energy: number): LevelNode {
+  const start = node(COMPUTER, energy)
+  return { ...start, type: { ...start.type, maxLevel: 5 } }
 }
 
 /** The node 0 of the computer, next to all the others. */
@@ -82,7 +90,9 @@ describe('computer', () => {
   })
 
   it('counts the armor of an upgraded node of others', () => {
-    const game = star(mine, node(YOU, 10), node(null, 0, 20.5))
+    const theirs = node(YOU, 10)
+    const upgradable = { ...theirs, type: { ...theirs.type, maxLevel: 2 } }
+    const game = star(mine, upgradable, node(null, 0, 20.5))
     // Level 2, so it takes 10 / 0.9 to empty it, and then 10 to fill it.
     game.upgrade(YOU, 1)
     charge(game, 1, YOU, 10)
@@ -206,6 +216,37 @@ describe('computer', () => {
     expect(choice(game)).toBe(expected)
   })
 
+  it.each([
+    ['saves energy for the first upgrade', 5, 1, null],
+    ['upgrades a full node, which then sends', 10, 2, 1],
+    ['discharges instead of an upgrade if that takes a node', 10, 1, null, 5],
+  ])('%s', (_, energy, level, flow, capacity = 10) => {
+    const game = star(upgradable(energy), node(null, 0, capacity))
+
+    expect(choice(game)).toBe(flow)
+    expect(game.nodes[0]?.level).toBe(level)
+    expect(game.balls).toHaveLength(level === 1 && energy === 10 ? 1 : 0)
+  })
+
+  it('sends from a node with an upgrade, and does not upgrade it again', () => {
+    const game = star(upgradable(10), node(null, 0, 30))
+    game.upgrade(COMPUTER, 0)
+    charge(game, 0, COMPUTER, 20)
+
+    expect(choice(game)).toBe(1)
+    expect(game.nodes[0]?.level).toBe(2)
+  })
+
+  it('neither saves nor upgrades under attack', () => {
+    const attacked = { ...upgradable(10), main: true }
+    const game = star(attacked, { ...node(YOU, 9), main: true })
+    game.setFlow(YOU, 1, 0)
+    game.advance(0.1)
+
+    expect(choice(game)).toBe(1)
+    expect(game.nodes[0]?.level).toBe(1)
+  })
+
   it('sends from inner nodes the shortest way to the front', () => {
     // A chain 0 - 1 - 2 - 3 - 4, and a longer way from 0 over 5, 6 and 7 to 3.
     const game = new Game({
@@ -270,7 +311,11 @@ describe('computer', () => {
     // The same, seen from the other side.
     const swapped = [COMPUTER, null, null, null, null, null, YOU, null, YOU]
     const [game, mirrored] = [owners, swapped].map((list) => {
-      const nodes = LEVEL_1.nodes.map((start, index) => ({ ...start, owner: list[index] ?? null }))
+      const nodes = LEVEL_1.nodes.map((start, index) => ({
+        ...start,
+        type: { ...start.type, maxLevel: 1 },
+        owner: list[index] ?? null,
+      }))
       return new Game({ nodes, paths: LEVEL_1.paths })
     }) as [Game, Game]
 
