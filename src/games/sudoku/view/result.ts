@@ -2,7 +2,7 @@
 // next. It is a modal <dialog>, so the game behind it cannot be used while it is open.
 
 import { find } from '../../../dom'
-import { formatTime } from '../model/timer'
+import { formatTime } from '../../../time'
 import type { Outcome } from '../session'
 
 export interface ResultScreen {

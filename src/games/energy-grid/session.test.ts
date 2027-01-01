@@ -10,6 +10,23 @@ const RIGHT = 7
 const FAR = 1
 const THEIR_MAIN = 0
 
+/** A level that you win by sending from your node 0 to the node 1 of the computer. */
+const EASY_LEVEL: Level = {
+  nodes: [
+    { column: 0, row: 0, main: true, capacity: 10, production: 1, owner: YOU, energy: 5 },
+    { column: 0, row: 1, main: true, capacity: 10, production: 0, owner: COMPUTER, energy: 0 },
+  ],
+  paths: [[0, 1]],
+}
+
+function won(): Session {
+  const session = createSession({ level: EASY_LEVEL })
+  session.tap(0)
+  session.tap(1)
+  session.advance(8)
+  return session
+}
+
 /** A session in which these nodes were tapped one after the other. */
 function tapped(...nodes: (number | null)[]): Session {
   const session = createSession()
@@ -112,6 +129,96 @@ describe('energy grid session', () => {
     expect(session.state.selected).toBeUndefined()
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
     expect(session.state.game.balls).toEqual([])
+  })
+
+  it('lets the computer send every 2 seconds', () => {
+    const session = createSession()
+    session.advance(1.9)
+    expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
+
+    session.advance(0.1)
+    expect(session.state.game.nodes[THEIR_MAIN]?.flow).not.toBeNull()
+
+    // Stops it, to see when the computer sends again.
+    const game = session.state.game as Game
+    game.setFlow(COMPUTER, THEIR_MAIN, null)
+    session.advance(1.9)
+    expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
+
+    session.advance(0.1)
+    expect(session.state.game.nodes[THEIR_MAIN]?.flow).not.toBeNull()
+  })
+
+  it('plays the same game however long the frames are', () => {
+    const short = createSession()
+    const long = createSession()
+    for (let frame = 0; frame < 300; frame++) short.advance(0.1)
+    long.advance(30)
+
+    expect(short.state.game.nodes).toEqual(long.state.game.nodes)
+    expect(short.state.game.balls).toEqual(long.state.game.balls)
+    expect(short.state.time).toBeCloseTo(long.state.time)
+  })
+
+  it('stands still while paused, and goes on after that', () => {
+    const session = tapped(YOUR_MAIN)
+    session.pause()
+    const nodes = structuredClone(session.state.game.nodes)
+    session.advance(10)
+    session.tap(YOUR_MAIN)
+
+    expect(session.state.selected).toBeUndefined()
+    expect(session.state.time).toBe(0)
+    expect(session.state.game.nodes).toEqual(nodes)
+
+    session.resume()
+    session.advance(3)
+    expect(session.state.time).toBeCloseTo(3)
+  })
+
+  it('shows that you won, and stops the time', () => {
+    const session = won()
+    const { time } = session.state
+    session.advance(5)
+
+    expect(session.state.game.winner).toBe(YOU)
+    expect(session.state.resultOpen).toBe(true)
+    expect(session.state.time).toBe(time)
+  })
+
+  it('shows that you lost when you do nothing', () => {
+    const session = createSession()
+    session.advance(60)
+
+    expect(session.state.game.winner).toBe(COMPUTER)
+    expect(session.state.resultOpen).toBe(true)
+  })
+
+  it('cannot pause a finished game, and keeps it after the result is closed', () => {
+    const session = won()
+    session.closeResult()
+    session.pause()
+    session.advance(1)
+
+    expect(session.state.resultOpen).toBe(false)
+    expect(session.state.paused).toBe(false)
+  })
+
+  it.each([
+    ['a pause', 1],
+    ['the end', 60],
+  ])('starts a new game after %s', (_, seconds) => {
+    const session = createSession()
+    session.advance(seconds)
+    // Does nothing at the end.
+    session.pause()
+    session.start()
+
+    expect(session.state).toMatchObject({ time: 0, paused: false, resultOpen: false })
+    expect(session.state.game.winner).toBeNull()
+    // The computer waits 2 seconds again.
+    session.advance(1.9)
+    expect(session.state.game.nodes[THEIR_MAIN]?.flow).toBeNull()
   })
 
   it('reports every change', () => {

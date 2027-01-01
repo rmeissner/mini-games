@@ -1,9 +1,9 @@
 // The selection page: best times, the "Continue" link, and the loading state of a new puzzle.
 
 import { find } from '../../../dom'
+import { formatTime } from '../../../time'
 import type { Game } from '../model/game'
 import type { Difficulty, Puzzle } from '../model/puzzle'
-import { formatTime } from '../model/timer'
 import type { BestTimes } from '../session'
 
 export const NAMES: Record<Difficulty, string> = {

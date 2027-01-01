@@ -5,6 +5,11 @@ export function find<T extends HTMLElement = HTMLElement>(parent: ParentNode, se
   return element
 }
 
+/** Writes only a new text, so that a text that is set often is not announced or redrawn again. */
+export function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text
+}
+
 export function createButton(className: string, text = ''): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'

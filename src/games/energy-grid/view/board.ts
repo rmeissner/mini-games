@@ -15,6 +15,12 @@ export function drawBoard(canvas: HTMLCanvasElement, colors: Colors, state: Sess
   if (!context || width === 0 || height === 0) return
   fitCanvas(canvas, context, width, height)
 
+  // Nothing of the game is shown, so that nobody can plan during the pause.
+  if (state.paused) {
+    drawPaused(context, colors, width, height)
+    return
+  }
+
   const { game, selected } = state
   const pen = { context, colors, game, ...layoutBoard(game.nodes, width, height) }
   drawPaths(pen, selected)
@@ -27,6 +33,19 @@ export function drawBoard(canvas: HTMLCanvasElement, colors: Colors, state: Sess
     if (flow !== null) drawArrow(pen, index, flow)
   }
   if (selected !== undefined) drawSelection(pen, selected)
+}
+
+function drawPaused(
+  context: CanvasRenderingContext2D,
+  colors: Colors,
+  width: number,
+  height: number,
+): void {
+  context.fillStyle = colors.text
+  context.font = '700 24px system-ui, sans-serif'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText('Paused', width / 2, height / 2)
 }
 
 /** Gives the canvas one pixel for each pixel of the screen, so that it is sharp, and clears it. */

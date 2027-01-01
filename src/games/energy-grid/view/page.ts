@@ -2,12 +2,14 @@
 
 import '../theme.css'
 import './energy-grid.css'
-import { find } from '../../../dom'
+import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
-import { createSession } from '../session'
+import { formatTime } from '../../../time'
+import { createSession, type Session, type SessionState } from '../session'
 import { drawBoard } from './board'
 import { listenForTaps } from './input'
 import { type Colors, readColors } from './pen'
+import { renderResult } from './result'
 
 /** The addresses of the pages. */
 const LEVELS_HASH = '#energy-grid'
@@ -18,7 +20,11 @@ const MAX_FRAME = 0.1
 
 /** Sets up the Energy Grid pages and returns them for the router. */
 export function setupEnergyGrid(): Page[] {
-  const canvas = find<HTMLCanvasElement>(document, '[data-page="energy-grid-level"] canvas')
+  const page = find(document, '[data-page="energy-grid-level"]')
+  const canvas = find<HTMLCanvasElement>(page, 'canvas')
+  const time = find(page, '[role="timer"]')
+  const button = find<HTMLButtonElement>(page, '[data-pause]')
+  const dialog = find<HTMLDialogElement>(page, 'dialog')
   const session = createSession({ onChange: render })
   // Read when the level opens.
   let colors: Colors | undefined
@@ -27,6 +33,9 @@ export function setupEnergyGrid(): Page[] {
 
   function render(): void {
     if (colors) drawBoard(canvas, colors, session.state)
+    setText(time, formatTime(session.state.time * 1000))
+    setText(button, labelOf(session.state))
+    renderResult(dialog, session.state)
   }
 
   /** Starts a new game when the level is opened, and stops it when it is left. */
@@ -40,10 +49,19 @@ export function setupEnergyGrid(): Page[] {
     } else {
       stop?.()
       stop = undefined
+      session.closeResult()
     }
   }
 
   listenForTaps(canvas, () => session.state.game.nodes, session.tap)
+  button.addEventListener('click', () => pressButton(session))
+  find(dialog, '[data-play-again]').addEventListener('click', session.start)
+  // Also closed by Escape and the back gesture of Android.
+  dialog.addEventListener('close', session.closeResult)
+  // The player comes back to a paused game.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) session.pause()
+  })
   // Also when the page gets its size, e.g. after it was shown or the phone was turned.
   new ResizeObserver(render).observe(canvas)
   window.addEventListener('hashchange', followAddress)
@@ -53,6 +71,19 @@ export function setupEnergyGrid(): Page[] {
     { hash: LEVELS_HASH, name: 'energy-grid' },
     { hash: LEVEL_HASH, name: 'energy-grid-level' },
   ]
+}
+
+/** What the button below the board does now. */
+function labelOf({ game, paused }: SessionState): string {
+  if (game.winner !== null) return 'Play again'
+  return paused ? 'Continue' : 'Pause'
+}
+
+function pressButton(session: Session): void {
+  const { game, paused } = session.state
+  if (game.winner !== null) session.start()
+  else if (paused) session.resume()
+  else session.pause()
 }
 
 /**

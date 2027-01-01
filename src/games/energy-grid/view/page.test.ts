@@ -50,6 +50,23 @@ function visit(hash: string): void {
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 
+function textOf(selector: string): string | null {
+  return find(document, `[data-page="energy-grid-level"] ${selector}`).textContent
+}
+
+function button(): HTMLElement {
+  return find(document, '[data-pause]')
+}
+
+function dialog(): HTMLDialogElement {
+  return find<HTMLDialogElement>(document, '[data-page="energy-grid-level"] dialog')
+}
+
+/** Long enough for the computer to win against a player who does nothing. */
+function lose(): void {
+  wait(60)
+}
+
 function tap(node: number, init: PointerEventInit = {}): void {
   const center = layoutBoard(LEVEL_1.nodes, SIZE.width, SIZE.height).centers[node]
   if (!center) throw new Error(`Missing node: ${node}`)
@@ -120,6 +137,69 @@ describe('energy grid view', () => {
     wait(8)
 
     expect(numbers[6]).toBe('0')
+  })
+
+  it('shows the time that the game has run', () => {
+    wait(65)
+
+    expect(textOf('[role="timer"]')).toMatch(/^0:5\d$/)
+  })
+
+  it('covers the board while paused', () => {
+    wait(3)
+    button().click()
+    wait(5)
+
+    expect(numbers).toEqual(['Paused'])
+    expect(textOf('[role="timer"]')).toBe('0:03')
+    expect(button().textContent).toBe('Continue')
+
+    button().click()
+    expect(numbers).toHaveLength(9)
+    expect(button().textContent).toBe('Pause')
+  })
+
+  it('pauses when the app goes to the background, and stays paused', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    wait(1)
+
+    expect(numbers).toEqual(['Paused'])
+    hidden.mockRestore()
+  })
+
+  it('shows the result when the computer wins', () => {
+    lose()
+
+    expect(dialog().open).toBe(true)
+    expect(textOf('dialog h2')).toBe('You lost')
+    expect(textOf('dialog p')).toBe('Time 0:57')
+  })
+
+  it.each([
+    ['in the result', '[data-play-again]'],
+    ['below the board, after the result was closed', '[data-pause]'],
+  ])('starts a new game with Play again %s', (_, selector) => {
+    lose()
+    // As Escape does it.
+    if (selector === '[data-pause]') dialog().close()
+    expect(button().textContent).toBe('Play again')
+
+    find(document, selector).click()
+
+    expect(dialog().open).toBe(false)
+    expect(textOf('[role="timer"]')).toBe('0:00')
+    expect(numbers[8]).toBe('15')
+    expect(button().textContent).toBe('Pause')
+  })
+
+  it('closes the result when the level is left', () => {
+    lose()
+    visit('#energy-grid')
+
+    expect(dialog().open).toBe(false)
   })
 
   it('stops the time when the level is left', () => {

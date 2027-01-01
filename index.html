@@ -76,16 +76,26 @@
         <header>
           <a class="back" href="#energy-grid" data-back>‹ Back</a>
           <h1 tabindex="-1">Level 1</h1>
+          <span role="timer"></span>
         </header>
         <canvas></canvas>
+        <button type="button" data-pause>Pause</button>
+        <dialog class="result-dialog" aria-labelledby="energy-grid-result" aria-describedby="energy-grid-time">
+          <h2 id="energy-grid-result">Result</h2>
+          <p id="energy-grid-time"></p>
+          <div class="menu">
+            <button type="button" data-play-again>Play again</button>
+            <a class="button secondary" href="#energy-grid" data-back>Back</a>
+          </div>
+        </dialog>
       </section>
-      <dialog class="result" aria-labelledby="result-title" aria-describedby="result-text">
+      <dialog class="result result-dialog" aria-labelledby="result-title" aria-describedby="result-text">
         <h2 id="result-title">Result</h2>
         <div id="result-text"></div>
         <div class="menu">
           <a class="button" href="#sudoku" data-back>New game</a>
           <button type="button" data-undo-mistakes>Undo mistakes</button>
-          <button type="button" data-close></button>
+          <button type="button" class="secondary" data-close></button>
         </div>
       </dialog>
     </main>
