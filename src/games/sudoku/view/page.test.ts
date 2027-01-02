@@ -133,6 +133,9 @@ function closeApp(): void {
   listenerSpies = []
 }
 
+// Not only when the next test opens the app, as the recorded listeners are cleared before that.
+afterEach(closeApp)
+
 /** The pages that the app passed to the router when it was opened last. */
 let pages: Page[] = []
 
@@ -747,7 +750,6 @@ describe('sudoku timer', () => {
   })
 
   afterEach(() => {
-    closeApp()
     vi.useRealTimers()
   })
 

@@ -92,9 +92,9 @@ describe('shield', () => {
     expect(game.shields[1]).toMatchObject({ node: null, isReady: true })
   })
 
-  it('lasts 5 seconds, and can be cast again after 2 minutes', () => {
+  it('lasts 5 seconds, and can be cast again after a minute', () => {
     game.castShield(YOU, YOURS)
-    expect(game.shields[0]).toMatchObject({ left: 5, wait: 120, isReady: false })
+    expect(game.shields[0]).toMatchObject({ left: 5, wait: 60, isReady: false })
 
     game.advance(4.9)
     expect(game.shields[0]?.node).toBe(YOURS)
@@ -103,7 +103,7 @@ describe('shield', () => {
     game.advance(0.1)
     expect(game.shields[0]).toMatchObject({ node: null, left: 0, isReady: false })
 
-    game.advance(114.9)
+    game.advance(54.9)
     expect(game.canShield(YOU, YOURS)).toBe(false)
     game.advance(0.1)
     expect(game.shields[0]).toMatchObject({ wait: 0, isReady: true })
