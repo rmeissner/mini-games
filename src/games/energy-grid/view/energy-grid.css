@@ -90,6 +90,11 @@
   user-select: none;
 }
 
+/* Still readable, but it shows that taps do nothing now. */
+[data-page="energy-grid-game"] canvas.paused {
+  opacity: 0.7;
+}
+
 /* The buttons below the board. */
 [data-page="energy-grid-game"] .buttons {
   display: grid;

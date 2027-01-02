@@ -54,6 +54,7 @@ export function setupEnergyGrid(): Page[] {
     effects.follow(session.state)
     vibrate(session.state)
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
+    canvas.classList.toggle('paused', session.state.paused)
     setText(time, formatTime(session.state.time * 1000))
     setText(button, labelOf(session.state))
     renderUpgrade(upgrade, session.state)

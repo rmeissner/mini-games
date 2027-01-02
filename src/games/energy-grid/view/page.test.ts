@@ -60,6 +60,11 @@ function button(): HTMLElement {
   return find(document, '[data-pause]')
 }
 
+/** Whether the board shows that the game is paused. */
+function isDimmed(): boolean {
+  return find(document, 'canvas').classList.contains('paused')
+}
+
 function dialog(): HTMLDialogElement {
   return find<HTMLDialogElement>(document, '[data-result]')
 }
@@ -436,18 +441,21 @@ describe('energy grid view', () => {
     expect(vibrate.mock.calls).toEqual([[10]])
   })
 
-  it('covers the board while paused', () => {
+  it('still shows the board while paused, dimmed', () => {
     wait(3)
+    const before = [...numbers]
     button().click()
     wait(5)
 
-    expect(numbers).toEqual(['Paused'])
+    // The nine nodes.
+    expect(before).toHaveLength(9)
+    expect(numbers).toEqual(before)
+    expect(isDimmed()).toBe(true)
     expect(textOf('[role="timer"]')).toBe('0:03')
     expect(button().textContent).toBe('Continue')
 
     button().click()
-    // The nine nodes.
-    expect(numbers).toHaveLength(9)
+    expect(isDimmed()).toBe(false)
     expect(button().textContent).toBe('Pause')
   })
 
@@ -458,7 +466,7 @@ describe('energy grid view', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     wait(1)
 
-    expect(numbers).toEqual(['Paused'])
+    expect(isDimmed()).toBe(true)
     hidden.mockRestore()
   })
 

@@ -35,12 +35,6 @@ export function drawBoard(
   if (!context || width === 0 || height === 0) return
   fitCanvas(canvas, context, width, height)
 
-  // Nothing of the game is shown, so that nobody can plan during the pause.
-  if (state.paused) {
-    drawPaused(context, colors, width, height)
-    return
-  }
-
   const { game, drag } = state
   const marks = marksOf(state)
   const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
@@ -100,19 +94,6 @@ function marksOf(state: SessionState): Marks | undefined {
   )
   const target = drag && targetOf(drag)
   return { stops, end, choices, target, charged: drag?.charge === 1 }
-}
-
-function drawPaused(
-  context: CanvasRenderingContext2D,
-  colors: Colors,
-  width: number,
-  height: number,
-): void {
-  context.fillStyle = colors.text
-  context.font = '700 24px system-ui, sans-serif'
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  context.fillText('Paused', width / 2, height / 2)
 }
 
 /** Gives the canvas one pixel for each pixel of the screen, so that it is sharp, and clears it. */
