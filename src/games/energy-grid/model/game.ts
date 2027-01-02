@@ -26,6 +26,12 @@ import { type ReadonlyShield, SHIELD, Shield } from './shield'
 import { STEP } from './step'
 import { shortestWay } from './way'
 
+/** Something that the board shows for a moment, and where it happened. */
+export interface GameEvent extends Meeting {
+  /** Balls met, energy exploded, or energy of a wave came back at the node `from`. */
+  readonly what: 'meeting' | 'blast' | 'return'
+}
+
 /** A player who is still in the game, with their main node and the shield that it can cast. */
 interface Contender {
   readonly player: Player
@@ -109,10 +115,12 @@ export class Game {
    * anymore.
    */
   get collected(): number {
-    return this.balls.reduce(
+    const destroyed = this.balls.reduce(
       (left, { player, worth }) => (player === WAVES ? left - worth : left),
       this.state.waveWorth,
     )
+    // Adding fractions is not exact, so it may be just below 0.
+    return Math.max(0, destroyed)
   }
 
   /** Whether two nodes are connected, and the path is not closed. */
@@ -206,17 +214,17 @@ export class Game {
     this.addWaveBall({ from, to, onward: this.wayToMain(to), energy, speed, kind })
   }
 
-  /** Moves the game forward by the given time, and returns where balls met in that time. */
-  advance(seconds: number): readonly Meeting[] {
+  /** Moves the game forward by the given time, and returns what happened in that time. */
+  advance(seconds: number): readonly GameEvent[] {
     const { state } = this
-    const meetings: Meeting[] = []
-    if (state.winner !== null) return meetings
+    const events: GameEvent[] = []
+    if (state.winner !== null) return events
     state.rest += seconds
     while (state.winner === null && state.rest > STEP - ROUNDING) {
       state.rest -= STEP
-      meetings.push(...this.step())
+      events.push(...this.step())
     }
-    return meetings
+    return events
   }
 
   /**
@@ -251,7 +259,7 @@ export class Game {
     return this.state.players.find((contender) => contender.player === player)?.shield
   }
 
-  private step(): readonly Meeting[] {
+  private step(): readonly GameEvent[] {
     this.applyLinks()
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
@@ -276,11 +284,12 @@ export class Game {
     const waves = arrived.filter(({ player }) => player === WAVES)
     const flyOn = waves.map((ball) => this.strike(ball, usedUp)).filter((ball) => ball !== null)
     this.state.balls = [...onPaths, ...flyOn]
-    for (const gone of usedUp) this.settle(gone)
+    const events = meetings.map((at): GameEvent => ({ ...at, what: 'meeting' }))
+    for (const gone of usedUp) events.push(...this.settle(gone))
     for (const { shield } of this.state.players) shield.step()
     this.turnSwitch()
     this.judge()
-    return meetings
+    return events
   }
 
   /**
@@ -372,7 +381,7 @@ export class Game {
   }
 
   /** Lets happen what comes after a ball is used up, apart from what it did to who used it up. */
-  private settle({ ball, at }: UsedUp): void {
+  private settle({ ball, at }: UsedUp): readonly GameEvent[] {
     const { state } = this
     const { aftermath } = ball.kind
     if (aftermath === 'blast') {
@@ -380,17 +389,20 @@ export class Game {
         this.shields.every(({ node }) => node !== index),
       )
       state.balls = explode(at, [...this.grid, ...this.spawns], nodes, state.balls)
+      return [{ what: 'blast', from: at.from, to: at.to, progress: at.progress }]
     }
-    if (aftermath === 'respawn') this.comeBack(ball.charge)
+    return aftermath === 'respawn' ? this.comeBack(ball.charge) : []
   }
 
   /** Lets ordinary energy of a wave start at a random neutral node. Without one, it is gone. */
-  private comeBack(energy: number): void {
+  private comeBack(energy: number): readonly GameEvent[] {
     const neutral = this.grid.filter(({ owner }) => owner === null)
     const from = neutral[Math.floor(this.random() * neutral.length)]?.index
-    if (from === undefined) return
+    if (from === undefined) return []
     const [to, ...onward] = this.wayToMain(from)
-    if (to !== undefined) this.addWaveBall({ from, to, onward, energy })
+    if (to === undefined) return []
+    this.addWaveBall({ from, to, onward, energy })
+    return [{ what: 'return', from, to, progress: 0 }]
   }
 
   /**

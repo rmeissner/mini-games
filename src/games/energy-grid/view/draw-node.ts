@@ -1,9 +1,11 @@
 // How nodes look, with all that is drawn around them.
 
+import { type EnergyKind, SPECIAL } from '../model/energy-kind'
 import { COMPUTER, SECOND_COMPUTER, YOU } from '../model/map'
 import type { ReadonlyNode } from '../model/node'
 import { formatAmount } from './amount'
 import type { Pulse } from './effects'
+import { ENERGY_SIGNS } from './energy-signs'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, drawSign, FAINT_ROUTE, type Marks, type Pen, radiusAt } from './pen'
 import { SIGNS } from './signs'
@@ -27,15 +29,16 @@ export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void 
   glow(context, colorsOf(pen, node.owner).outline, center, radius, unit * 0.17)
 }
 
-/** A ring in the color of the new owner that grows and fades. */
-export function drawPulse(pen: Pen, { node, owner, age }: Pulse): void {
+/** A ring that grows and fades, in the color of the new owner, or of rust. */
+export function drawPulse(pen: Pen, { node, owner, rusted, age }: Pulse): void {
   const { context, colors, game, unit } = pen
   const changed = game.nodes[node]
   if (!changed) return
   const radius = radiusOf(changed, unit) + unit * (0.04 + 0.2 * age)
   context.save()
   context.globalAlpha = 1 - age
-  context.strokeStyle = owner === null ? colors.neutral : colorsOf(pen, owner).outline
+  const color = owner === null ? colors.neutral : colorsOf(pen, owner).outline
+  context.strokeStyle = (rusted && colors.kinds.get(SPECIAL.rust)) || color
   context.lineWidth = unit * 0.05
   traceShape(pen, changed.main, centerOf(pen, node), radius)
   context.stroke()
@@ -98,6 +101,36 @@ export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.lineWidth = unit * 0.02
   context.stroke()
   drawSign(pen, SIGNS[type.kind].path, { x, y }, size * 1.4, colors.text)
+}
+
+/** What special energy did to the node, as long as it lasts: poison at the bottom right, a jam left. */
+export function drawAilments(pen: Pen, node: ReadonlyNode, center: Point): void {
+  if (node.isInfected) drawAilment(pen, node, center, SPECIAL.poison, 1)
+  if (node.isJammed) drawAilment(pen, node, center, SPECIAL.jammer, -1)
+}
+
+/** The sign of the energy on the outline, in the same colors as on its balls. */
+function drawAilment(
+  pen: Pen,
+  node: ReadonlyNode,
+  center: Point,
+  kind: EnergyKind,
+  side: 1 | -1,
+): void {
+  const { context, colors, unit } = pen
+  const radius = radiusOf(node, unit)
+  const x = center.x + side * radius * Math.SQRT1_2
+  const y = center.y + radius * Math.SQRT1_2
+  const size = Math.max(8.5, radius * 0.4)
+  context.beginPath()
+  context.arc(x, y, size, 0, 2 * Math.PI)
+  context.fillStyle = colors.kinds.get(kind) ?? colors.text
+  context.fill()
+  // The edge sets it apart from what is below it.
+  context.strokeStyle = colors.background
+  context.lineWidth = unit * 0.03
+  context.stroke()
+  drawSign(pen, ENERGY_SIGNS.get(kind)?.path ?? '', { x, y }, size * 1.2, colors.background)
 }
 
 /**

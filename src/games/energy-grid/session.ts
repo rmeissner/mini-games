@@ -1,8 +1,7 @@
 // The state of play, and the actions of the player. The view calls these and only reads the state.
 
 import type { Match, WaveProgress } from './match'
-import type { Meeting } from './model/ball'
-import type { ReadonlyGame } from './model/game'
+import type { GameEvent, ReadonlyGame } from './model/game'
 import { type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
@@ -62,8 +61,8 @@ export interface SessionState {
   readonly previousBest?: number
   /** How far the waves have come. Only set in Survival Mode. */
   readonly waves?: WaveProgress | undefined
-  /** Where balls met in the last advance. Each advance has a new list. */
-  readonly meetings: readonly Meeting[]
+  /** What happened in the last advance. Each advance has a new list. */
+  readonly events: readonly GameEvent[]
 }
 
 export interface Session {
@@ -125,7 +124,7 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
     resultOpen: false,
     newBest: false,
     waves: match.waves,
-    meetings: [],
+    events: [],
   }
   /** The node below the finger during a drag, or null for an empty place. */
   let over: number | null = null
@@ -148,7 +147,7 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
     state.resultOpen = false
     state.newBest = false
     state.previousBest = undefined
-    state.meetings = []
+    state.events = []
     changed()
   }
 
@@ -300,7 +299,7 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
   function advance(seconds: number): void {
     if (state.paused || state.choosing !== undefined || game.winner !== null) return
     hold(seconds)
-    state.meetings = run(seconds * SPEEDS[state.speed] * (state.drag ? DRAG_SPEED : 1))
+    state.events = run(seconds * SPEEDS[state.speed] * (state.drag ? DRAG_SPEED : 1))
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) finish()
@@ -328,21 +327,21 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
 
   /**
    * Runs the game in parts that end at the turns of the match, so that these are at the same game
-   * time, however long the frames are. Returns where balls met in all parts.
+   * time, however long the frames are. Returns what happened in all parts.
    */
-  function run(seconds: number): Meeting[] {
-    const meetings: Meeting[] = []
+  function run(seconds: number): GameEvent[] {
+    const events: GameEvent[] = []
     let left = seconds
     while (left > 0 && game.winner === null) {
       const part = Math.min(left, match.nextTurn - state.time)
-      meetings.push(...game.advance(part))
+      events.push(...game.advance(part))
       state.time += part
       left -= part
       // Adding fractions is not exact, so the time may be just short of the turn.
       // Nothing happens anymore if the game has ended in this part.
       if (game.winner === null && state.time > match.nextTurn - ROUNDING) match.takeTurn()
     }
-    return meetings
+    return events
   }
 
   function pause(): void {

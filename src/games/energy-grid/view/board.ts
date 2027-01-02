@@ -3,8 +3,10 @@
 
 import { YOU } from '../model/map'
 import { canUse, type SessionState, selectedNode, targetOf } from '../session'
-import { drawBall, drawSpark } from './draw-ball'
+import { drawBall } from './draw-ball'
+import { drawFlash } from './draw-flash'
 import {
+  drawAilments,
   drawBadge,
   drawCharge,
   drawMainGlow,
@@ -70,10 +72,11 @@ export function drawBoard(
   // Above the rings of the selection, as these would cross out the signs.
   game.nodes.forEach((node, index) => {
     drawBadge(pen, node, centerOf(pen, index))
+    drawAilments(pen, node, centerOf(pen, index))
   })
   if (drag?.action === 'store') drawStopSign(pen, drag.from)
   // On top, as balls often meet next to a node. They are too small to reach its number.
-  for (const spark of effects.sparks) drawSpark(pen, spark)
+  for (const flash of effects.flashes) drawFlash(pen, flash)
   if (waves) {
     drawCollected(pen)
     drawNextKinds(pen, waves, width)

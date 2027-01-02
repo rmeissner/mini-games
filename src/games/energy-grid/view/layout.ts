@@ -15,6 +15,9 @@ export interface Layout {
   readonly spawns: readonly Point[]
   /** The measure of everything that is drawn: the room that each node has in both directions. */
   readonly unit: number
+  /** How far apart columns are, and rows. */
+  readonly stepX: number
+  readonly stepY: number
 }
 
 /** How much further apart nodes may be in one direction than in the other. */
@@ -50,7 +53,7 @@ export function layoutBoard(
       y: height / 2 + (row - rows / 2) * stepY,
     }
   }
-  return { centers: nodes.map(place), spawns: spawns.map(place), unit }
+  return { centers: nodes.map(place), spawns: spawns.map(place), unit, stepX, stepY }
 }
 
 export function radiusOf(node: MapNode, unit: number): number {

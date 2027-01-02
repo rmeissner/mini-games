@@ -792,15 +792,15 @@ describe('energy grid session', () => {
       drag(session, 0, 1)
     }
 
-    const meetings = []
+    const events = []
     for (let frame = 0; frame < 100; frame++) {
       short.advance(0.1)
-      meetings.push(...short.state.meetings)
+      events.push(...short.state.events)
     }
     long.advance(10)
 
-    expect(meetings.length).toBeGreaterThan(1)
-    expect(long.state.meetings).toEqual(meetings)
+    expect(events.length).toBeGreaterThan(1)
+    expect(long.state.events).toEqual(events)
   })
 
   it('stands still while paused, and goes on after that', () => {

@@ -147,6 +147,11 @@ export class EnergyNode implements MapNode {
     return this.state.linkedTo
   }
 
+  /** Whether it loses energy over time. */
+  get isInfected(): boolean {
+    return this.state.poisonSteps > 0
+  }
+
   /** Whether it is out of order: it does not produce, send or discharge, and its link is useless. */
   get isJammed(): boolean {
     return this.state.jamSteps > 0

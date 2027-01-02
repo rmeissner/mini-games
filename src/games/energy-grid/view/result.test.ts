@@ -23,7 +23,7 @@ it.each([
     resultOpen: true,
     newBest,
     previousBest,
-    meetings: [],
+    events: [],
   }
 
   renderResult(dialog, state)
