@@ -86,6 +86,11 @@ export class EnergyNode implements LevelNode {
     return this.state.energy
   }
 
+  /** Whether more energy would be lost. */
+  get isFull(): boolean {
+    return this.energy === this.capacity
+  }
+
   /** Whose energy a neutral node holds. null if it is empty or owned. */
   get charger(): Player | null {
     return this.state.charger
@@ -230,7 +235,7 @@ export class EnergyNode implements LevelNode {
     state.type = this.basicType
     state.charger = player
     this.fill(rest)
-    if (state.energy === this.capacity) {
+    if (this.isFull) {
       state.owner = player
       state.charger = null
       state.energy = this.capacity * this.type.kept

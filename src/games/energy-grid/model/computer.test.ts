@@ -250,20 +250,32 @@ describe('computer', () => {
   it('sends from a node with an upgrade, and does not upgrade it again', () => {
     const game = star(upgradable(10), node(null, 0, 30))
     game.upgrade(COMPUTER, 0)
-    charge(game, 0, COMPUTER, 20)
+    charge(game, 0, COMPUTER, 15)
 
     expect(choice(game)).toBe(1)
     expect(game.nodes[0]?.level).toBe(2)
   })
 
-  it('neither saves nor upgrades under attack', () => {
-    const attacked = { ...upgradable(10), main: true }
+  it('upgrades a full node again', () => {
+    const game = star(upgradable(10), node(null, 0, 30))
+    game.upgrade(COMPUTER, 0)
+    charge(game, 0, COMPUTER, 100)
+
+    expect(choice(game)).toBe(1)
+    expect(game.nodes[0]?.level).toBe(3)
+  })
+
+  it.each([
+    ['does not save under attack', 9, 1, 1],
+    ['upgrades a full node under attack, and then stops to fill it again', 10, 2, null],
+  ])('%s', (_, energy, level, flow) => {
+    const attacked = { ...upgradable(energy), main: true }
     const game = star(attacked, { ...node(YOU, 9), main: true })
     game.setRoute(YOU, 1, [0])
     game.advance(0.1)
 
-    expect(choice(game)).toBe(1)
-    expect(game.nodes[0]?.level).toBe(1)
+    expect(choice(game)).toBe(flow)
+    expect(game.nodes[0]?.level).toBe(level)
   })
 
   it('sends from inner nodes the shortest way to the front', () => {
@@ -485,6 +497,66 @@ describe('computer', () => {
       moveComputer(game, COMPUTER)
 
       expect(game.nodes.slice(0, 2).map(({ route }) => route)).toEqual([[1], [2]])
+    })
+
+    it('helps another node if it is full and cannot break the shield next to it', () => {
+      // Node 0 is next to the shield 1 and to the own node 2, which is next to the neutral node 3.
+      const game = new Game({
+        nodes: [node(COMPUTER, 9), choosing(YOU), node(COMPUTER), node(null, 0, 30)],
+        paths: [
+          [0, 1],
+          [0, 2],
+          [2, 3],
+        ],
+      })
+      become(game, 1, 'shield', 20)
+      // Not full yet, so it collects for a discharge.
+      expect(choice(game)).toBeNull()
+
+      charge(game, 0, COMPUTER, 1)
+      moveComputer(game, COMPUTER)
+
+      expect(game.nodes[0]?.route).toEqual([2, 3])
+    })
+
+    it('sends nothing to a full node that cannot break a shield', () => {
+      const game = new Game({
+        nodes: [node(COMPUTER), node(COMPUTER, 9), choosing(YOU)],
+        paths: [
+          [0, 1],
+          [1, 2],
+        ],
+      })
+      become(game, 2, 'shield', 20)
+      expect(choice(game)).toBe(1)
+
+      charge(game, 1, COMPUTER, 1)
+
+      expect(choice(game)).toBeNull()
+    })
+
+    it.each([1, 2])('breaks strong shields from a main node at level %i', (mainLevel) => {
+      // You have all but the upper three nodes, with shields in the middle, and do nothing.
+      const game = new Game(LEVEL_1)
+      function own(index: number, player: Player, level: number, kind: string): void {
+        if (game.nodes[index]?.owner !== player) charge(game, index, player, 1000)
+        charge(game, index, player, 1000)
+        while ((game.nodes[index]?.level ?? level) < level) become(game, index, kind, 1000)
+      }
+      own(0, COMPUTER, mainLevel, 'basic')
+      own(1, COMPUTER, 2, 'link')
+      own(2, COMPUTER, 2, 'defense')
+      for (const index of [3, 4, 5]) own(index, YOU, 5, 'shield')
+      for (const index of [6, 7]) own(index, YOU, 5, 'link')
+      own(8, YOU, 4, 'basic')
+      for (const index of [6, 7]) game.setLink(YOU, index, 8)
+
+      for (let seconds = 0; seconds < 300 && game.winner === null; seconds += 2) {
+        moveComputer(game, COMPUTER)
+        game.advance(2)
+      }
+
+      expect(game.winner).toBe(COMPUTER)
     })
 
     it('discharges at a shield, and sends nothing after it', () => {
