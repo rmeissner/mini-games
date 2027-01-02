@@ -169,7 +169,7 @@ function progressOf({ time, waves, game }: SessionState): string {
   if (game.winner !== null) return `Wave ${waves.number}`
   // Rounded up, so that the wave starts when it gets to 0.
   const left = formatTime(Math.ceil(waves.nextAt - time) * 1000)
-  return waves.number === 0 ? `First wave ${left}` : `Wave ${waves.number} · ${left}`
+  return `Wave ${waves.number} · ${left}`
 }
 
 /** Gives its place to "Play again" once the game is over. */

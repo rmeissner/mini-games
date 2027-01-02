@@ -38,19 +38,19 @@ describe('store', () => {
   })
 
   it('buys a power-up, and shows the next one', () => {
-    open(60)
-    expect(textsOf('capacity')).toEqual(['Capacity', '+10%', '50'])
+    open(600)
+    expect(textsOf('capacity')).toEqual(['Capacity', '+10%', '500'])
 
     buttonFor('capacity').click()
 
-    expect(loadSavings()).toEqual({ energy: 10, powerUps: { ...NO_POWER_UPS, capacity: 1 } })
-    expect(find(page, '[data-energy]').textContent).toBe('10')
-    expect(textsOf('capacity')).toEqual(['Capacity', '+10% → +20%', '75'])
+    expect(loadSavings()).toEqual({ energy: 100, powerUps: { ...NO_POWER_UPS, capacity: 1 } })
+    expect(find(page, '[data-energy]').textContent).toBe('100')
+    expect(textsOf('capacity')).toEqual(['Capacity', '+10% → +20%', '750'])
     expect(buttonFor('capacity').disabled).toBe(true)
   })
 
   it('returns all energy with Reset, which is shown only if there is something to return', () => {
-    open(60)
+    open(600)
     const reset = find(page, '[data-reset-power-ups]')
     expect(reset.hidden).toBe(true)
 
@@ -58,8 +58,8 @@ describe('store', () => {
     expect(reset.hidden).toBe(false)
     reset.click()
 
-    expect(loadSavings()).toEqual({ energy: 60, powerUps: NO_POWER_UPS })
-    expect(textsOf('capacity')).toEqual(['Capacity', '+10%', '50'])
+    expect(loadSavings()).toEqual({ energy: 600, powerUps: NO_POWER_UPS })
+    expect(textsOf('capacity')).toEqual(['Capacity', '+10%', '500'])
     expect(reset.hidden).toBe(true)
   })
 

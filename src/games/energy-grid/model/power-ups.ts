@@ -16,19 +16,19 @@ interface PowerUp {
 const UNLIMITED = Number.POSITIVE_INFINITY
 
 export const POWER_UPS = {
-  capacity: { step: 0.1, limit: UNLIMITED, price: 50 },
-  production: { step: 0.1, limit: UNLIMITED, price: 50 },
-  sending: { step: 0.1, limit: UNLIMITED, price: 50 },
-  kept: { step: 0.05, limit: 10, price: 50 },
-  upgradeCost: { step: 0.05, limit: 10, price: 100 },
-  armor: { step: 0.1, limit: UNLIMITED, price: 50 },
-  dischargeSpeed: { step: 0.2, limit: 5, price: 50 },
-  shieldLevel: { step: 1, limit: UNLIMITED, price: 100 },
-  linkBoost: { step: 0.1, limit: UNLIMITED, price: 100 },
+  capacity: { step: 0.1, limit: UNLIMITED, price: 500 },
+  production: { step: 0.1, limit: UNLIMITED, price: 500 },
+  sending: { step: 0.1, limit: UNLIMITED, price: 500 },
+  kept: { step: 0.05, limit: 10, price: 500 },
+  upgradeCost: { step: 0.05, limit: 10, price: 1000 },
+  armor: { step: 0.1, limit: UNLIMITED, price: 1000 },
+  dischargeSpeed: { step: 0.2, limit: 5, price: 500 },
+  shieldLevel: { step: 1, limit: UNLIMITED, price: 1000 },
+  linkBoost: { step: 0.1, limit: UNLIMITED, price: 1000 },
   // Even with all of these, your shield protects for only a third of the time.
-  castLasts: { step: 1, limit: 10, price: 50 },
-  castEvery: { step: 3, limit: 5, price: 50 },
-  castLevel: { step: 1, limit: 4, price: 100 },
+  castLasts: { step: 1, limit: 10, price: 500 },
+  castEvery: { step: 3, limit: 5, price: 500 },
+  castLevel: { step: 1, limit: 4, price: 1000 },
 } as const satisfies Record<string, PowerUp>
 
 export type PowerUpId = keyof typeof POWER_UPS

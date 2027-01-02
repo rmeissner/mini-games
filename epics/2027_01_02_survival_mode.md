@@ -36,7 +36,7 @@ The maps against the computer stay as they are, and get the heading "Arena".
 
 ### Waves
 
-- **Timer:** a new wave starts every 15 seconds, also if the last one is still on the board. The first one comes after 15 seconds. A countdown shows the time left, and the external connections of the next wave light up before.
+- **Timer:** a new wave starts every 12 seconds, also if the last one is still on the board. The first one starts right away. A countdown shows the time left, and the external connections of the next wave light up before.
 - **Way:** the energy flies from node to node to your main node, on a shortest way. Where there are two, one is chosen by chance.
 - **On the paths,** it cancels out your balls, as in the arena.
 - **At a node,** it uses up the energy there first, where armor, the shield type and your shield count as in the arena. If some of it is left, the node gets neutral and loses its levels and its type, and **the rest flies on** towards your main node. The waves never own a node.
@@ -220,6 +220,7 @@ Files: `index.html`, new `view/store.ts`, `view/result.ts`, styles, tests.
 
 Simulated runs with a simple player, and the values of waves, prices and power-ups tuned by them. Goals:
 
+- Only the waves and the prices change, not the towers.
 - A first run without power-ups lasts about 4 to 6 minutes, and buys at least one power-up.
 - Each of the next runs gets a bit further.
 - Every run is lost, also with very many power-ups.

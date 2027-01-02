@@ -571,11 +571,11 @@ describe('energy grid view', () => {
     visit('#energy-grid/survival')
     wait(0.2)
     expect(textOf('h1')).toBe('Survival Mode')
-    expect(textOf('[role="timer"]')).toBe('First wave 0:15')
+    expect(textOf('[role="timer"]')).toBe('Wave 1 · 0:12')
     expect(numbers.at(-1)).toBe('+0')
 
-    wait(16)
-    expect(textOf('[role="timer"]')).toBe('Wave 1 · 0:14')
+    wait(13)
+    expect(textOf('[role="timer"]')).toBe('Wave 2 · 0:11')
   })
 
   it('shows the last wave at the end of Survival Mode, and the best one from before', () => {

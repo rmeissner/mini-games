@@ -14,10 +14,11 @@ export interface SurvivalMatch extends Match {
 /** You play with the power-ups that you have saved. Random numbers are from 0 to below 1. */
 export function createSurvivalMatch(random: () => number = Math.random): SurvivalMatch {
   const game = new Game(withPowerUps(SURVIVAL_MAP, loadSavings().powerUps), random)
-  let next = createNext(1)
-  let waves: WaveProgress = { number: 0, nextAt: WAVE.every, nextSpawns: spawnsOf(next) }
+  let next = createNext(2)
+  // The first wave starts right away.
+  let waves: WaveProgress = { number: 1, nextAt: WAVE.every, nextSpawns: spawnsOf(next) }
   /** The balls of started waves that have not come in yet, with the game time at which they do. */
-  let waiting: readonly { readonly at: number; readonly ball: WaveBall }[] = []
+  let waiting = comingIn(createNext(1), 0)
   /** How much of the collected energy is saved already. */
   let saved = 0
 
@@ -42,7 +43,7 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
   function startWave(): void {
     const { nextAt } = waves
     const number = waves.number + 1
-    waiting = [...waiting, ...next.map((ball) => ({ at: nextAt + ball.delay, ball }))]
+    waiting = [...waiting, ...comingIn(next, nextAt)]
     next = createNext(number + 1)
     waves = { number, nextAt: nextAt + WAVE.every, nextSpawns: spawnsOf(next) }
     saveCollected()
@@ -73,6 +74,16 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
     takeTurn,
     finish,
   }
+}
+
+/** A ball of a wave, with the game time at which it comes in. */
+interface ComingBall {
+  readonly at: number
+  readonly ball: WaveBall
+}
+
+function comingIn(wave: readonly WaveBall[], start: number): readonly ComingBall[] {
+  return wave.map((ball) => ({ at: start + ball.delay, ball }))
 }
 
 function spawnsOf(wave: readonly WaveBall[]): readonly number[] {

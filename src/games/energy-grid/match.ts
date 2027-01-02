@@ -17,7 +17,7 @@ export interface Match {
 
 /** How far the waves have come. */
 export interface WaveProgress {
-  /** The number of the last wave that has started. 0 before the first one. */
+  /** The number of the last wave that has started. */
   readonly number: number
   /** The game time in seconds at which the next wave starts. */
   readonly nextAt: number
