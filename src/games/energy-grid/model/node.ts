@@ -253,9 +253,11 @@ export class EnergyNode implements MapNode {
 
   /**
    * Energy of a wave arrives at the node. It is used up like an attack, but is not stored. Returns
-   * what is left of it, which flies on. If that is more than 0, the node is neutral and empty.
+   * what is left of it, which flies on. If an owned node cannot take it, it is neutral and empty.
+   * Waves only attack players, so the energy of a neutral node counts only if it is a player's.
    */
   withstand(amount: number): number {
+    if (this.owner === null && this.charger === null) return amount
     const rest = this.cancel(amount)
     if (rest > 0) {
       this.reset()

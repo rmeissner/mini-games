@@ -82,13 +82,25 @@ describe('waves on the board', () => {
     expect(game.collected).toBe(5)
   })
 
-  it('use up the energy in a neutral node', () => {
+  it('leave the energy of a neutral node alone', () => {
     const game = new Game(grid({ energy: 3 }))
-    game.spawn(0, 2)
     game.spawn(0, 2)
     game.advance(PATH)
 
-    expect(game.nodes[BORDER]).toMatchObject({ owner: null, energy: 0 })
+    expect(game.nodes[BORDER]).toMatchObject({ owner: null, energy: 3 })
+    expect(game.balls.map(({ energy }) => energy)).toEqual([2])
+    expect(game.collected).toBe(0)
+  })
+
+  it('use up your energy in a node that is still neutral', () => {
+    const game = new Game(grid({}, { owner: YOU, energy: 3 }))
+    game.discharge(YOU, INNER, [BORDER])
+    game.advance(PATH)
+    expect(game.nodes[BORDER]).toMatchObject({ owner: null, charger: YOU, energy: 3 })
+    game.spawn(0, 4)
+    game.advance(PATH)
+
+    expect(game.nodes[BORDER]).toMatchObject({ owner: null, charger: null, energy: 0 })
     expect(game.balls.map(({ energy }) => energy)).toEqual([1])
   })
 
