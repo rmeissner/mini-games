@@ -7,6 +7,7 @@ import { Game, type ReadonlyGame } from './model/game'
 import { COMPUTERS, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
+import type { ReadonlyShield } from './model/shield'
 import { loadBestTime, saveBestTime } from './model/storage'
 
 /** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
@@ -15,8 +16,11 @@ const DRAG_SPEED = 0.25
 /** The real seconds that you hold a node until its ring is closed, for a discharge. */
 const HOLD_SECONDS = 0.5
 
-/** What a drag, or with 'link' the next press, does with the selected node. */
-export type Mode = 'send' | 'link'
+/**
+ * What you do on the board: 'send' drags from your nodes, 'link' links the selected node with the
+ * next press, and 'shield' casts your shield on the next one.
+ */
+export type Mode = 'send' | 'link' | 'shield'
 
 export interface Drag {
   /** One of your nodes, where the drag started. */
@@ -71,6 +75,8 @@ export interface Session {
   cancelDrag(): void
   /** Turns linking on, if the type of the selected node can link, or off again. */
   toggleLink(): void
+  /** Turns casting your shield on, if it is ready, or off again. Turning it on ends the selection. */
+  toggleShield(): void
   /**
    * Upgrades the selected node, if it can be. If its type has choices, this only opens the choice.
    */
@@ -177,7 +183,10 @@ export function createSession({
     if (state.paused || state.choosing !== undefined) return
     const { selected, mode } = state
     state.drag = undefined
-    if (
+    if (node !== null && mode === 'shield' && game.canShield(YOU, node)) {
+      game.castShield(YOU, node)
+      state.mode = 'send'
+    } else if (
       node !== null &&
       selected !== undefined &&
       mode === 'link' &&
@@ -243,6 +252,14 @@ export function createSession({
     changed()
   }
 
+  function toggleShield(): void {
+    if (state.paused || state.choosing !== undefined || game.winner !== null) return
+    const turnsOn = state.mode !== 'shield' && yourShield(state)?.isReady
+    endSelection()
+    if (turnsOn) state.mode = 'shield'
+    changed()
+  }
+
   function upgrade(): void {
     const { selected } = state
     const node = selectedNode(state)
@@ -285,6 +302,7 @@ export function createSession({
 
   /** Records the time if you have won, and opens the result. */
   function finish(): void {
+    endSelection()
     const { map, difficulty } = current
     state.previousBest = loadBestTime(map.id, difficulty)
     state.newBest = game.winner === YOU && saveBestTime(map.id, difficulty, state.time)
@@ -349,6 +367,7 @@ export function createSession({
     release,
     cancelDrag,
     toggleLink,
+    toggleShield,
     upgrade,
     choose,
     cancelChoice,
@@ -371,6 +390,11 @@ export function canUse(
 /** The node that letting go would send or discharge to, if any. */
 export function targetOf({ action, route }: Drag): number | undefined {
   return action === 'send' || action === 'discharge' ? route.at(-1) : undefined
+}
+
+/** Your shield, unless you have lost. */
+export function yourShield({ game }: Pick<SessionState, 'game'>): ReadonlyShield | undefined {
+  return game.shields.find(({ player }) => player === YOU)
 }
 
 /** The node that is selected, if any. */

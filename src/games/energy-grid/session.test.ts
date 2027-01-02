@@ -13,7 +13,7 @@ import {
   YOU,
 } from './model/map'
 import { loadBestTime, saveBestTime } from './model/storage'
-import { createSession, type Session } from './session'
+import { createSession, type Session, yourShield } from './session'
 
 // Nodes of the diamond.
 const YOUR_MAIN = 8
@@ -68,6 +68,32 @@ const NETWORK_MAP: GameMap = {
   nodes: DIAMOND.nodes.map((node, index) =>
     [1, 3, 4, LEFT, RIGHT].includes(index) ? { ...node, owner: YOU } : node,
   ),
+}
+
+/** Your main node 0 gets to level 5 for free. It has a path to your node 1, and that one to 2. */
+const SHIELD_MAP: GameMap = {
+  id: 'test',
+  name: 'Test',
+  nodes: [
+    { column: 0, row: 0, main: true, type: { ...IDLE, upgradeCost: 0 }, owner: YOU, energy: 5 },
+    { column: 0, row: 1, main: false, type: IDLE, owner: YOU, energy: 5 },
+    { column: 0, row: 2, main: false, type: IDLE, owner: null, energy: 0 },
+    { column: 0, row: 3, main: true, type: IDLE, owner: COMPUTER, energy: 5 },
+  ],
+  paths: [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+  ],
+}
+
+/** A game in which your shield is ready, and your main node is selected. */
+function withShield(): Session {
+  const session = createSession({ map: SHIELD_MAP })
+  session.press(0)
+  session.release()
+  for (let level = 1; level < 5; level++) session.upgrade()
+  return session
 }
 
 /** A drag from your main node over these nodes and empty places, without lifting the finger. */
@@ -927,6 +953,44 @@ describe('energy grid session', () => {
 
     expect(session.state.game.nodes[2]?.owner).toBeNull()
     expect(session.state.drag).toMatchObject({ route: [1, 2, 3], action: 'send' })
+  })
+
+  it('casts your shield on the node that is pressed next', () => {
+    const session = withShield()
+    session.toggleShield()
+    expect(session.state).toMatchObject({ mode: 'shield', selected: undefined })
+
+    session.press(2)
+    expect(session.state).toMatchObject({ mode: 'send', selected: undefined, drag: undefined })
+    expect(yourShield(session.state)?.node).toBe(2)
+    // It has to charge first.
+    session.toggleShield()
+    expect(session.state.mode).toBe('send')
+  })
+
+  it.each([
+    ['another press of the button', (session: Session) => session.toggleShield()],
+    ['a press of an empty place', (session: Session) => session.press(null)],
+    ['a press of a node that cannot get it', (session: Session) => session.press(3)],
+    ['a pause', (session: Session) => session.pause()],
+  ])('ends casting your shield with %s', (_, end) => {
+    const session = withShield()
+    session.toggleShield()
+    end(session)
+
+    expect(session.state.mode).toBe('send')
+    expect(yourShield(session.state)?.isReady).toBe(true)
+  })
+
+  it('does not cast your shield before level 5, or during a pause', () => {
+    const early = createSession({ map: SHIELD_MAP })
+    early.toggleShield()
+    expect(early.state.mode).toBe('send')
+
+    const session = withShield()
+    session.pause()
+    session.toggleShield()
+    expect(session.state.mode).toBe('send')
   })
 
   it('reports every change', () => {

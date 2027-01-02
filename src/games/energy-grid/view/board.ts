@@ -1,6 +1,7 @@
 // Draws the board on the canvas. It only reads the state of the session. This file
 // decides the order, and each thing has its own file for how it looks, e.g. draw-node.ts.
 
+import { YOU } from '../model/map'
 import { canUse, type SessionState, selectedNode, targetOf } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import {
@@ -14,6 +15,7 @@ import {
   drawStopSign,
 } from './draw-node'
 import { drawArrow, drawFingerLine, drawLinks, drawPaths, drawRoute } from './draw-path'
+import { drawShield } from './draw-shield'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard, type Point } from './layout'
@@ -55,6 +57,7 @@ export function drawBoard(
     if (node.main) drawMainGlow(pen, node, centerOf(pen, index))
   })
   drawLinks(pen)
+  for (const shield of game.shields) drawShield(pen, shield)
   // Below the nodes, so that no ball covers a number.
   // The stronger ones on top, so that no small ball covers the number of a big one.
   for (const ball of game.balls.toSorted((a, b) => a.energy - b.energy)) drawBall(pen, ball)
@@ -79,10 +82,14 @@ export function drawBoard(
 
 /**
  * The route of a drag, or without one that of the selected node, and where it can go on. While
- * linking, no route is shown.
+ * linking, no route is shown. While casting a shield, these are all nodes that can get it.
  */
 function marksOf(state: SessionState): Marks | undefined {
   const { game, selected, mode, drag } = state
+  if (mode === 'shield') {
+    const choices = [...game.nodes.keys()].filter((index) => game.canShield(YOU, index))
+    return { stops: [], choices, charged: false }
+  }
   if (selected === undefined) return undefined
   const route = mode === 'link' ? [] : (drag?.route ?? selectedNode(state)?.route ?? [])
   const stops = [selected, ...route]

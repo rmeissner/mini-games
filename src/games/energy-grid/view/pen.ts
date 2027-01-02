@@ -26,16 +26,16 @@ export interface Colors {
  */
 export const FAINT_ROUTE = { alpha: 0.5, width: 0.12 }
 
-/** What is marked for the selected node. */
+/** What is marked for the selected node, or while you cast your shield. */
 export interface Marks {
-  /** The selected node, followed by the route that is shown. */
+  /** The selected node, followed by the route that is shown. Empty for a shield. */
   readonly stops: readonly number[]
   /** Where the route can go on from. */
-  readonly end: number
-  /** The nodes that it can go on to. */
+  readonly end?: number
+  /** The nodes that it can go on to, or that can get the shield. */
   readonly choices: readonly number[]
   /** The node that letting go would send or discharge to. */
-  readonly target: number | undefined
+  readonly target?: number | undefined
   /** Whether the ring of the drag is closed, so that it discharges. */
   readonly charged: boolean
 }

@@ -72,8 +72,16 @@
 
 [data-page="energy-grid-game"] canvas {
   width: min(100%, 34rem);
-  /* All of the screen between the header and the button. */
-  height: min(50rem, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem - 88px);
+  /* All of the screen between the header and the two rows of buttons. */
+  height: min(
+    50rem,
+    100dvh -
+    env(safe-area-inset-top) -
+    env(safe-area-inset-bottom) -
+    2rem -
+    88px -
+    4rem
+  );
   /* Else the browser would scroll or zoom during a drag. */
   touch-action: none;
   /* Else holding a node could select text or open a callout. */
@@ -119,6 +127,55 @@
 [data-page="energy-grid-game"] [data-link][hidden] {
   display: block;
   visibility: hidden;
+}
+
+/* In a row of its own, which stays free while it is hidden, so that the board does not jump. */
+[data-page="energy-grid-game"] .buttons [data-shield] {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-self: center;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 2px solid var(--energy-grid-you);
+  border-radius: 50%;
+  /* Full up to the charge, which shield-button.ts sets, and gray above. */
+  --charge: 100%;
+  background: linear-gradient(
+    to top,
+    var(--energy-grid-you-fill) var(--charge),
+    var(--energy-grid-uncharged) var(--charge)
+  );
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-page="energy-grid-game"] [data-shield][hidden] {
+  visibility: hidden;
+}
+
+[data-page="energy-grid-game"] [data-shield]:disabled {
+  border-color: var(--energy-grid-uncharged);
+}
+
+[data-page="energy-grid-game"] [data-shield][aria-pressed="true"] {
+  border-color: var(--color-accent-text);
+  box-shadow: 0 0 0.75rem 2px var(--color-accent-text);
+}
+
+/* The time is written over the icon. */
+[data-shield] > * {
+  grid-area: 1 / 1;
+}
+
+[data-shield] svg {
+  width: 2rem;
+  height: 2rem;
+  fill: currentColor;
+}
+
+[data-shield]:disabled svg {
+  opacity: 0.25;
 }
 
 /* The pop-up to choose a type: the sign next to the name and what the type does. */
