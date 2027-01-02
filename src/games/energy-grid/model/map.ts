@@ -116,15 +116,15 @@ const MAIN: NodeType = { ...COMMON, capacity: 30, production: 2, upgradeCost: 0.
 const OUTER = withChoices({ ...COMMON, capacity: 10, production: 1 })
 const CENTER = withChoices({ ...COMMON, capacity: 20, production: 2 })
 
-function mainNode(column: number, row: number, owner: Player): MapNode {
+export function mainNode(column: number, row: number, owner: Player): MapNode {
   return { column, row, main: true, type: MAIN, owner, energy: 10 }
 }
 
-function outerNode(column: number, row: number): MapNode {
+export function outerNode(column: number, row: number): MapNode {
   return { column, row, main: false, type: OUTER, owner: null, energy: 5 }
 }
 
-function centerNode(column: number, row: number): MapNode {
+export function centerNode(column: number, row: number): MapNode {
   return { column, row, main: false, type: CENTER, owner: null, energy: 10 }
 }
 
