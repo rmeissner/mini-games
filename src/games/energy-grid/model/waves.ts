@@ -4,12 +4,12 @@ import { BALL_SPEED } from './ball'
 
 /** All values to balance the waves with. */
 export const WAVE = {
-  /** The seconds from one wave to the next, and until the first one. */
-  every: 15,
+  /** The seconds from one wave to the next. */
+  every: 12,
   /** The energy of the first wave. */
-  energy: 5,
+  energy: 8,
   /** How many times as much energy each wave has as the one before. */
-  growth: 1.2,
+  growth: 1.35,
   /** A wave comes in at one more place after this many waves. */
   placeEvery: 3,
   /** The first waves with each kind of energy, besides simple energy, which is in all of them. */
@@ -26,7 +26,7 @@ export const WAVE = {
   maxSingles: 8,
   maxBundles: 12,
   /** The seconds between two balls that come in at the same place. */
-  gap: 1,
+  gap: 0.5,
 }
 
 /** A ball of a wave, before it comes in. */

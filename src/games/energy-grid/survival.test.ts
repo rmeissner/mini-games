@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WAVES } from './model/map'
-import { NO_POWER_UPS } from './model/power-ups'
+import { WAVES, YOU } from './model/map'
+import { buyPowerUp, NO_POWER_UPS, POWER_UP_IDS, POWER_UPS } from './model/power-ups'
 import { loadBestWave, loadSavings, saveBestWave, saveSavings } from './model/storage'
 import { WAVE } from './model/waves'
 import { createSession } from './session'
@@ -33,21 +33,26 @@ describe('survival match', () => {
     localStorage.clear()
   })
 
-  it('starts a wave every few seconds, and tells before where it comes in', () => {
+  it('starts the first wave right away', () => {
     const { session, waves } = start()
-    expect(waves()).toEqual({ number: 0, nextAt: WAVE.every, nextSpawns: [0] })
+    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [0] })
 
-    session.advance(WAVE.every - 0.1)
-    expect(session.state.game.balls).toEqual([])
-
-    session.advance(0.2)
-    expect(waves()).toMatchObject({ number: 1, nextAt: 2 * WAVE.every })
+    session.advance(0.1)
     expect(session.state.game.balls).toHaveLength(1)
     expect(session.state.game.balls[0]).toMatchObject({ player: WAVES, to: 0, energy: 1 })
 
     // The next ones follow with a gap.
     session.advance(WAVE.gap)
     expect(session.state.game.balls).toHaveLength(2)
+  })
+
+  it('starts a wave every few seconds', () => {
+    const { session, waves } = start()
+    session.advance(WAVE.every - 0.1)
+    expect(waves()?.number).toBe(1)
+
+    session.advance(0.2)
+    expect(waves()).toMatchObject({ number: 2, nextAt: 2 * WAVE.every })
   })
 
   it('plays the same however long the frames are', () => {
@@ -111,6 +116,37 @@ describe('survival match', () => {
     session.advance(50)
     session.restart()
 
-    expect(waves()).toMatchObject({ number: 0, nextAt: WAVE.every })
+    expect(waves()).toMatchObject({ number: 1, nextAt: WAVE.every })
+  })
+
+  describe('with a player who upgrades the main node whenever possible', () => {
+    /** Plays until the end, and returns how many minutes it took. */
+    function play(): number {
+      const match = createSurvivalMatch(seeded(1))
+      const session = createSession({ newMatch: () => match })
+      const { game } = match
+      const main = game.nodes.findIndex((node) => node.main)
+      // An hour, so that the test also ends if nobody ever loses.
+      while (game.winner === null && session.state.time < 3600) {
+        session.advance(1)
+        game.upgrade(YOU, main)
+      }
+      expect(game.winner).toBe(WAVES)
+      return session.state.time / 60
+    }
+
+    it('lasts a few minutes at first, and is enough for a power-up', () => {
+      const minutes = play()
+      expect(minutes).toBeGreaterThan(3)
+      expect(minutes).toBeLessThan(7)
+      expect(buyPowerUp(loadSavings(), 'capacity').powerUps.capacity).toBe(1)
+    })
+
+    it('lasts longer with power-ups, but not forever', () => {
+      const before = play()
+      const most = POWER_UP_IDS.map((id) => [id, Math.min(POWER_UPS[id].limit, 1000)])
+      saveSavings({ energy: 0, powerUps: Object.fromEntries(most) })
+      expect(play()).toBeGreaterThan(before)
+    })
   })
 })
