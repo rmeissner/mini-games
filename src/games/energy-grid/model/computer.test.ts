@@ -6,6 +6,7 @@ import {
   COMPUTER,
   choicesOf,
   DIAMOND,
+  MAPS,
   type MapNode,
   type NodeType,
   type Path,
@@ -438,10 +439,9 @@ describe('computer', () => {
     expect([mirrored.nodes[8]?.flow, mirrored.nodes[6]?.flow]).toEqual([mirror[2], mirror[3]])
   })
 
-  it.each(Object.entries(STRATEGIES))(
-    'wins the diamond on %s against a player who does nothing',
-    (_, strategy) => {
-      const game = new Game(DIAMOND)
+  describe.each(MAPS)('on the map "$name"', (map) => {
+    it.each(Object.entries(STRATEGIES))('wins on %s if you do nothing', (_, strategy) => {
+      const game = new Game(map, () => 0)
 
       for (let seconds = 0; seconds < 120 && game.winner === null; seconds += strategy.moveEvery) {
         moveComputer(game, COMPUTER, strategy)
@@ -449,8 +449,8 @@ describe('computer', () => {
       }
 
       expect(game.winner).toBe(COMPUTER)
-    },
-  )
+    })
+  })
 
   describe('with types of nodes', () => {
     /** A full node of a player that is upgraded to this kind, and then holds the given energy. */

@@ -333,6 +333,40 @@ describe('energy grid session', () => {
     expect(tapped(node).state.selected).toBeUndefined()
   })
 
+  it('shortens a drag when a path on its route closes', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const own = { column: 0, row: 0, main: false, type: IDLE, owner: YOU, energy: 10 }
+    const map: GameMap = {
+      id: 'test',
+      name: 'Test',
+      // Your nodes 0 and 1 are next to the switch 2, and only the path to node 0 stays open.
+      nodes: [
+        { ...own, main: true },
+        own,
+        { ...own, owner: null, energy: 0 },
+        { ...own, main: true, owner: COMPUTER },
+      ],
+      paths: [
+        [0, 1],
+        [0, 2],
+        [1, 2],
+      ],
+      switch: { node: 2, sides: [[0, 1]] },
+    }
+    const session = createSession({ map })
+    const game = session.state.game as Game
+    game.discharge(YOU, 1, [2])
+    session.press(1)
+    session.dragTo(2)
+    expect(session.state.drag).toMatchObject({ route: [2], action: 'send' })
+
+    session.advance(20)
+
+    expect(game.nodes[2]?.owner).toBe(YOU)
+    expect(session.state.drag).toMatchObject({ route: [], action: 'none' })
+    vi.restoreAllMocks()
+  })
+
   it('ends the drag and the selection when the node is lost', () => {
     const node = { column: 0, row: 0, type: IDLE }
     const map: GameMap = {

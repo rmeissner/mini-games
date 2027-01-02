@@ -146,9 +146,9 @@ export function createSession({
     onChange?.()
   }
 
-  /** The drag with what letting go does now, as this and the owners of nodes may have changed. */
+  /** The drag with what letting go does now, as this, the owners and the paths may have changed. */
   function aim(drag: Drag): Drag {
-    const route = passable(drag.route)
+    const route = passable(game.openPart(drag.from, drag.route))
     return { ...drag, route, action: actionOf(drag, route) }
   }
 

@@ -56,9 +56,17 @@ export interface MapNode {
 /** Connects two nodes, given by their index. Energy can travel in both directions. */
 export type Path = readonly [number, number]
 
+/** A node that loses paths while it is owned. Each new owner gets other ones, by chance. */
+export interface Switch {
+  readonly node: number
+  /** Its neighbors on each side of the board. Only the path to one of each side stays open. */
+  readonly sides: readonly (readonly number[])[]
+}
+
 export interface Grid {
   readonly nodes: readonly MapNode[]
   readonly paths: readonly Path[]
+  readonly switch?: Switch
 }
 
 /** A grid that can be chosen to play on. */
@@ -175,5 +183,22 @@ export const DIAMOND: GameMap = {
   ],
 }
 
+/**
+ * The diamond with a switch as its center. The way around it is needed: in simulated games on maps
+ * without one, there often was no winner.
+ */
+const SWITCH: GameMap = {
+  ...DIAMOND,
+  id: 'switch',
+  name: 'The switch',
+  switch: {
+    node: 4,
+    sides: [
+      [1, 2],
+      [6, 7],
+    ],
+  },
+}
+
 /** All maps, in the order in which they are offered. */
-export const MAPS: readonly GameMap[] = [INTRO, DIAMOND]
+export const MAPS: readonly GameMap[] = [INTRO, DIAMOND, SWITCH]
