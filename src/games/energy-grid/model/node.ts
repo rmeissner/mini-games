@@ -17,6 +17,9 @@ const SEND_STEPS = 30
  */
 const LAST_FULL_ARMOR = 5
 
+/** A node with a type that was chosen keeps it, so it does not fall below this level. */
+const LOWEST_CHOSEN = 2
+
 /** All that changes during a game. Plain data, so it is easy to store. */
 interface NodeState {
   type: NodeType
@@ -32,6 +35,11 @@ interface NodeState {
   strength: number
   /** The steps until it can send the next ball. */
   wait: number
+  /** The share of its capacity that it loses per second while it is infected. */
+  poison: number
+  /** The steps for which it is still infected or jammed. */
+  poisonSteps: number
+  jamSteps: number
 }
 
 export class EnergyNode implements MapNode {
@@ -60,6 +68,9 @@ export class EnergyNode implements MapNode {
       linkedTo: null,
       strength: 1,
       wait: 0,
+      poison: 0,
+      poisonSteps: 0,
+      jamSteps: 0,
     }
   }
 
@@ -136,9 +147,14 @@ export class EnergyNode implements MapNode {
     return this.state.linkedTo
   }
 
+  /** Whether it is out of order: it does not produce, send or discharge, and its link is useless. */
+  get isJammed(): boolean {
+    return this.state.jamSteps > 0
+  }
+
   /** Whether it can discharge, which needs at least the energy of an ordinary ball. */
   get canDischarge(): boolean {
-    return this.energy > this.ballEnergy - ROUNDING
+    return !this.isJammed && this.energy > this.ballEnergy - ROUNDING
   }
 
   /** Whether it can be upgraded, which needs an owned node with the energy for it. */
@@ -161,9 +177,9 @@ export class EnergyNode implements MapNode {
     return (1 + this.type.boost * (this.level - 1)) * this.state.strength
   }
 
-  /** Lets an owned node produce for the given time. Neutral nodes produce nothing. */
+  /** Lets an owned node produce for the given time. Neutral and jammed nodes produce nothing. */
   produce(seconds: number): void {
-    if (this.owner !== null) this.fill(this.production * seconds)
+    if (this.owner !== null && !this.isJammed) this.fill(this.production * seconds)
   }
 
   /** Lets the node send along the route, or stop with an empty one. */
@@ -190,7 +206,7 @@ export class EnergyNode implements MapNode {
     const { state } = this
     state.wait = Math.max(0, state.wait - 1)
     const [to, ...onward] = state.route
-    if (state.owner === null || to === undefined || state.wait > 0) return null
+    if (state.owner === null || to === undefined || state.wait > 0 || this.isJammed) return null
     const energy = this.ballEnergy
     if (!this.take(energy)) return null
     state.wait = SEND_STEPS
@@ -281,6 +297,36 @@ export class EnergyNode implements MapNode {
   }
 
   /**
+   * Lets it lose this share of its capacity per second for a time, which starts over if it is
+   * infected already. It can lose all its energy, but stays with its owner.
+   */
+  infect(share: number, seconds: number): void {
+    this.state.poison = share
+    this.state.poisonSteps = Math.round(seconds / STEP)
+  }
+
+  jam(seconds: number): void {
+    this.state.jamSteps = Math.round(seconds / STEP)
+  }
+
+  /** Takes a level away, but not its type. Energy that does not fit anymore is lost. */
+  loseLevel(): void {
+    const { state } = this
+    if (state.level > LOWEST_CHOSEN) state.level -= 1
+    state.energy = Math.min(this.energy, this.capacity)
+  }
+
+  /** Lets one step pass for what it suffers from. */
+  suffer(): void {
+    const { state } = this
+    if (state.poisonSteps > 0) {
+      state.energy = Math.max(0, this.energy - this.capacity * state.poison * STEP)
+      state.poisonSteps -= 1
+    }
+    state.jamSteps = Math.max(0, state.jamSteps - 1)
+  }
+
+  /**
    * Makes the node neutral if it belongs to a player who is out of the game. Its energy is then
    * nobody's, also that of the player in a neutral node. What does not fit at level 1 is lost.
    */
@@ -301,6 +347,8 @@ export class EnergyNode implements MapNode {
     state.level = 1
     state.strength = 1
     state.type = this.basicType
+    state.poisonSteps = 0
+    state.jamSteps = 0
   }
 
   /** Takes energy out to send it away. false, and nothing happens, if the node has too little. */
@@ -345,5 +393,9 @@ export type ReadonlyNode = Omit<
   | 'upgrade'
   | 'receive'
   | 'withstand'
+  | 'infect'
+  | 'jam'
+  | 'loseLevel'
+  | 'suffer'
   | 'release'
 >
