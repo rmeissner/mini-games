@@ -89,7 +89,7 @@ export class Game {
    * A move that is not allowed is ignored.
    */
   setRoute(player: Player, from: number, route: readonly number[]): void {
-    if (this.canFollow(player, from, route)) this.usableNode(player, from)?.sendTo(route)
+    if (this.canFollow(from, route)) this.usableNode(player, from)?.sendTo(route)
   }
 
   /**
@@ -97,7 +97,7 @@ export class Game {
    * until a new route is set, so that it can collect again. A move that is not allowed is ignored.
    */
   discharge(player: Player, from: number, route: readonly number[]): void {
-    if (!this.canFollow(player, from, route)) return
+    if (!this.canFollow(from, route)) return
     const ball = this.usableNode(player, from)?.discharge(route)
     if (ball) this.state.balls = [...this.state.balls, ball]
   }
@@ -133,15 +133,13 @@ export class Game {
   }
 
   /**
-   * Whether the route is one for balls of the player from the node: each of its nodes has a path to
-   * the one before, no node comes up twice, and all but the last belong to the player.
+   * Whether the route is one for balls from the node: each of its nodes has a path to the one
+   * before, and no node comes up twice. It does not matter whose they are, as that can change until
+   * a ball gets there, see `passed`.
    */
-  private canFollow(player: Player, from: number, route: readonly number[]): boolean {
+  private canFollow(from: number, route: readonly number[]): boolean {
     if (new Set([from, ...route]).size <= route.length) return false
-    return route.every((to, index) => {
-      const isOpen = index === route.length - 1 || this.grid[to]?.owner === player
-      return isOpen && this.hasPath(route[index - 1] ?? from, to)
-    })
+    return route.every((to, index) => this.hasPath(route[index - 1] ?? from, to))
   }
 
   /** The node, if the player can make a move with it now. */

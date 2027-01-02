@@ -875,8 +875,8 @@ describe('energy grid session', () => {
     ['shortens the route with a drag back onto it', [6, 3, 1, 6], [6], 'send'],
     ['branches off in the middle of the route', [6, 3, 4], [6, 4], 'send'],
     ['empties the route with a drag back to the start', [6, 3, YOUR_MAIN], [], 'none'],
-    ['cannot go on behind a neutral node', [6, 4, 2, 5], [6, 4, 2], 'none'],
-    ['cannot go on behind a node of the computer', [6, 3, 1, 0, 2], [6, 3, 1, 0], 'none'],
+    ['goes on behind a neutral node', [6, 4, 2, 5], [6, 4, 2, 5], 'send'],
+    ['goes on behind a node of the computer', [6, 3, 1, 0, 2], [6, 3, 1, 0, 2], 'send'],
     ['keeps the route over a node that it cannot reach', [6, 5], [6], 'none'],
     ['goes on after a node that it cannot reach', [6, 5, 3], [6, 3], 'send'],
     ['goes on after empty space', [6, null, 3], [6, 3], 'send'],
@@ -922,14 +922,11 @@ describe('energy grid session', () => {
     expect(session.state.game.balls).toEqual([])
   })
 
-  it('cuts the route after a node that is lost during the drag', () => {
+  it('keeps the route over a node that is lost during the drag', () => {
     const session = cutOff()
 
     expect(session.state.game.nodes[2]?.owner).toBeNull()
-    expect(session.state.drag).toMatchObject({ route: [1, 2], action: 'none' })
-    // Still ends there, so it can send to it.
-    session.dragTo(2)
-    expect(session.state.drag?.action).toBe('send')
+    expect(session.state.drag).toMatchObject({ route: [1, 2, 3], action: 'send' })
   })
 
   it('reports every change', () => {

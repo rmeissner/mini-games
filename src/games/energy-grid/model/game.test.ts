@@ -386,8 +386,6 @@ describe('game', () => {
       ['has a gap later', [1, 2, 3]],
       ['visits a node twice', [1, 2, 1]],
       ['leads back to its node', [1, 2, 0]],
-      ['goes on over a neutral node', [1, 3, 4]],
-      ['goes on over a node of the computer', [1, 4, 3]],
     ])('is not set or discharged along if it %s', (_, route) => {
       const own = [node(YOU, 10, { main: true }), node(YOU, 10), node(YOU, 10)]
       const others = [node(null), node(COMPUTER, 10, { main: true })]
@@ -406,6 +404,37 @@ describe('game', () => {
       sending.discharge(YOU, 0, route)
 
       expect(sending.nodes[0]).toMatchObject({ route: [2], energy: 10 })
+      expect(sending.balls).toEqual([])
+    })
+
+    it('takes the nodes of others on the way, and goes on once they are yours', () => {
+      const own = { type: { ...TYPE, production: 2 } }
+      const sending = line(node(COMPUTER, 2), node(null), node(YOU, 10, own))
+
+      sending.setRoute(YOU, 0, [1, 2])
+      // 2 for the node of the computer, and 10 to fill it, with 2 each second.
+      sending.advance(10)
+      expect(sending.nodes[1]).toMatchObject({ owner: null, charger: YOU })
+      expect(sending.nodes[2]?.energy).toBe(0)
+      sending.advance(10)
+
+      // What it got by the capture is left, as the next balls pass it.
+      expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 5 })
+      expect(sending.nodes[2]?.charger).toBe(YOU)
+      expect(sending.nodes[0]?.route).toEqual([1, 2])
+    })
+
+    it('ends a discharge at the first node on the way that is not yours', () => {
+      const sending = line(
+        node(null),
+        node(null),
+        node(YOU, 20, { type: { ...TYPE, capacity: 20 } }),
+      )
+
+      sending.discharge(YOU, 0, [1, 2])
+      sending.advance(5)
+
+      expect(sending.nodes[1]).toMatchObject({ owner: YOU, energy: 5 })
       expect(sending.balls).toEqual([])
     })
 
