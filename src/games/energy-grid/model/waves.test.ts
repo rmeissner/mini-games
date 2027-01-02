@@ -12,8 +12,8 @@ function energyOf(number: number): number {
   return wave(number).reduce((total, { energy }) => total + energy, 0)
 }
 
-function placesOf(number: number): number {
-  return new Set(wave(number).map(({ spawn }) => spawn)).size
+function placesOf(number: number, random?: () => number): number[] {
+  return [...new Set(wave(number, random).map(({ spawn }) => spawn))].sort((a, b) => a - b)
 }
 
 /** Which kinds of energy a wave has: whether each ball is fast, and whether it is a bundle. */
@@ -50,14 +50,28 @@ describe('wave', () => {
     expect(wave(60)).toHaveLength(WAVE.maxSingles + WAVE.maxBundles)
   })
 
-  it('comes in at one place first, and at all of them later', () => {
-    expect([1, 3, 4, 7].map(placesOf)).toEqual([1, 1, 2, 3])
-    expect(placesOf(60)).toBe(SPAWNS)
+  it.each([
+    [1, [0]],
+    [2, [1]],
+    [12, [11]],
+    [13, [0, 6]],
+    [18, [5, 11]],
+    [19, [0, 4, 8]],
+    [22, [3, 7, 11]],
+    [23, [0, 3, 6, 9]],
+    [25, [2, 5, 8, 11]],
+  ])('goes around clockwise: wave %i comes in at %j', (number, places) => {
+    expect(placesOf(number)).toEqual(places)
+    // Random numbers do not change it.
+    expect(placesOf(number, () => 0.99)).toEqual(places)
   })
 
-  it('chooses its places by chance', () => {
-    expect(new Set(wave(1, () => 0.5).map(({ spawn }) => spawn))).toEqual(new Set([6]))
-    expect(new Set(wave(4, () => 0.99).map(({ spawn }) => spawn))).toEqual(new Set([11, 10]))
+  it('chooses at least four places by chance after that, and all of them in the end', () => {
+    expect(placesOf(26, () => 0)).toEqual([0, 1, 2, 3])
+    expect(placesOf(26, () => 0.99)).toEqual([8, 9, 10, 11])
+    expect(placesOf(29)).toHaveLength(4)
+    expect(placesOf(30)).toHaveLength(5)
+    expect(placesOf(60)).toHaveLength(SPAWNS)
   })
 
   it('lets only one ball at a time come in at each place, and all before the next wave', () => {

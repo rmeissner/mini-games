@@ -33,7 +33,11 @@ describe('survival map', () => {
     for (const { node } of spawns) {
       expect(shortestWay(paths, node, MAIN, () => 0)).toHaveLength(2)
     }
-    expect(spawns[0]).toEqual({ column: 0.5, row: -1, node: 0 })
+  })
+
+  it('has its spawn points clockwise, the first one above the middle', () => {
+    expect(spawns[0]).toEqual({ column: 2, row: -1, node: 1 })
+    expect(spawns.map(({ node }) => node)).toEqual([1, 2, 6, 11, 15, 18, 17, 16, 12, 7, 3, 0])
   })
 
   it('has no level cap, also for the types that a node can become', () => {

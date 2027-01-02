@@ -30,7 +30,9 @@ function createSurvivalMap(): GameMap {
   const paths = nodes.flatMap((a, from) =>
     nodes.flatMap((b, to): Path[] => (from < to && areNeighbors(a, b) ? [[from, to]] : [])),
   )
-  const spawns = nodes.flatMap((node, index) => (isBorder(node) ? [spawnNextTo(node, index)] : []))
+  const spawns = nodes
+    .flatMap((node, index) => (isBorder(node) ? [spawnNextTo(node, index)] : []))
+    .sort((a, b) => clockwiseFromTop(a) - clockwiseFromTop(b))
   return { id: 'survival', name: 'Survival Mode', nodes, paths, spawns }
 }
 
@@ -64,6 +66,12 @@ function spawnNextTo({ column, row }: MapNode, node: number): SpawnPoint {
     row: MIDDLE + (row - MIDDLE) * scale,
     node,
   }
+}
+
+/** The angle from straight up to the spawn point, seen from the middle, from 0 to below a full turn. */
+function clockwiseFromTop({ column, row }: SpawnPoint): number {
+  const angle = Math.atan2(column - MIDDLE, MIDDLE - row)
+  return angle < 0 ? angle + 2 * Math.PI : angle
 }
 
 export const SURVIVAL_MAP = createSurvivalMap()
