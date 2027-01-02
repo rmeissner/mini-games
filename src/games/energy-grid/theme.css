@@ -1,9 +1,11 @@
 /* The colors that only Energy Grid needs. The others are in src/theme.css. */
 :root {
-  /* You are cyan and the computer is pink. The fills are darker, so that numbers stay readable. */
+  /* You are cyan, and the computers are pink and lime. The fills are darker, so that numbers stay readable. */
   --energy-grid-you: #22d3ee;
   --energy-grid-you-fill: #0e7490;
   --energy-grid-computer: #f472b6;
   --energy-grid-computer-fill: #be185d;
+  --energy-grid-second-computer: #a3e635;
+  --energy-grid-second-computer-fill: #4d7c0f;
   --energy-grid-path: #4f46e5;
 }

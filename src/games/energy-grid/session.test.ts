@@ -2,7 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Difficulty } from './model/difficulty'
 import type { Game } from './model/game'
-import { COMPUTER, choicesOf, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
+import {
+  COMPUTER,
+  COMPUTERS,
+  choicesOf,
+  DIAMOND,
+  type GameMap,
+  MAPS,
+  type NodeType,
+  YOU,
+} from './model/map'
 import { loadBestTime, saveBestTime } from './model/storage'
 import { createSession, type Session } from './session'
 
@@ -812,6 +821,18 @@ describe('energy grid session', () => {
 
     expect(session.state).toMatchObject({ newBest: false, previousBest: 100 })
     expect(loadBestTime('diamond', 'normal')).toBe(100)
+  })
+
+  it('lets both computers play on 3 way', () => {
+    const session = createSession()
+    const map = MAPS.find(({ id }) => id === 'three-way') as GameMap
+    session.start(map, 'normal')
+    session.advance(30)
+
+    const owners = session.state.game.nodes.map(({ owner }) => owner)
+    for (const computer of COMPUTERS) {
+      expect(owners.filter((owner) => owner === computer).length).toBeGreaterThan(1)
+    }
   })
 
   it('shows that you lost when you do nothing', () => {

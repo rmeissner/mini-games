@@ -1,7 +1,7 @@
 // What all drawing functions share: the canvas, the colors and the places on the board.
 
 import type { ReadonlyGame } from '../model/game'
-import { type Player, YOU } from '../model/map'
+import { COMPUTER, type Player, SECOND_COMPUTER, YOU } from '../model/map'
 import type { DrawGlow } from './glow'
 import { type Layout, type Point, radiusOf } from './layout'
 
@@ -16,8 +16,8 @@ export interface Colors {
   readonly path: string
   readonly neutral: string
   readonly selection: string
-  readonly you: PlayerColors
-  readonly computer: PlayerColors
+  /** By the number of the player. */
+  readonly players: Readonly<Record<Player, PlayerColors>>
 }
 
 /**
@@ -54,22 +54,27 @@ export function readColors(element: Element): Colors {
   function read(name: string): string {
     return style.getPropertyValue(name).trim()
   }
+  function readPlayer(name: string): PlayerColors {
+    return { outline: read(`--energy-grid-${name}`), fill: read(`--energy-grid-${name}-fill`) }
+  }
   return {
     background: read('--color-background'),
     text: read('--color-text'),
     path: read('--energy-grid-path'),
     neutral: read('--color-border'),
     selection: read('--color-accent-text'),
-    you: { outline: read('--energy-grid-you'), fill: read('--energy-grid-you-fill') },
-    computer: {
-      outline: read('--energy-grid-computer'),
-      fill: read('--energy-grid-computer-fill'),
+    players: {
+      [YOU]: readPlayer('you'),
+      [COMPUTER]: readPlayer('computer'),
+      [SECOND_COMPUTER]: readPlayer('second-computer'),
     },
   }
 }
 
 export function colorsOf({ colors }: Pen, player: Player): PlayerColors {
-  return player === YOU ? colors.you : colors.computer
+  const own = colors.players[player]
+  if (!own) throw new Error(`No colors for player ${player}`)
+  return own
 }
 
 export function centerOf({ centers }: Pen, node: number): Point {

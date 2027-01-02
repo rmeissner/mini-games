@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { COMPUTER, choicesOf, DIAMOND, MAPS, type MapNode, type Path, YOU } from './map'
+import {
+  COMPUTER,
+  choicesOf,
+  DIAMOND,
+  type GameMap,
+  MAPS,
+  type MapNode,
+  type Path,
+  YOU,
+} from './map'
 
 const { nodes, paths } = DIAMOND
 
@@ -39,13 +48,13 @@ describe.each(MAPS)('$name', ({ nodes, paths }) => {
     expect(reached.size).toBe(nodes.length)
   })
 
-  it('gives each player one main node', () => {
+  it('gives each player one main node, and nothing else', () => {
     const owned = nodes.filter((node) => node.owner !== null)
+    const players = owned.map(({ owner }) => owner)
 
-    expect(owned.map((node) => [node.owner, node.main])).toEqual([
-      [COMPUTER, true],
-      [YOU, true],
-    ])
+    expect(owned.every(({ main }) => main)).toBe(true)
+    expect(new Set(players).size).toBe(players.length)
+    expect(players).toEqual(expect.arrayContaining([YOU, COMPUTER]))
   })
 
   it('lets all but the main nodes choose a type with their own values', () => {
@@ -84,6 +93,18 @@ describe('the diamond', () => {
       },
       { ...base, kind: 'link', armor: 0, link: true, choices: [] },
     ])
+  })
+})
+
+it('looks the same from all three main nodes of 3 way', () => {
+  const map = MAPS.find(({ id }) => id === 'three-way') as GameMap
+  // Turned by one player. Each node is at the index of the one that takes its place.
+  const turned = [1, 9, 3, 4, 2, 5, 7, 8, 6, 0]
+  const turnedPaths = map.paths.map(([a, b]): Path => [turned[a] as number, turned[b] as number])
+
+  expect(sorted(turnedPaths)).toEqual(sorted(map.paths))
+  map.nodes.forEach(({ main, type, energy }, index) => {
+    expect(map.nodes[turned[index] as number]).toMatchObject({ main, type, energy })
   })
 })
 

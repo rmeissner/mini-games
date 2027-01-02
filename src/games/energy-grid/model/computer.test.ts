@@ -226,9 +226,19 @@ describe('computer', () => {
     ['keeps sending from a filled node under attack', 3, YOU, 1],
     ['keeps sending while its own balls come in', 2, COMPUTER, 2],
   ])('%s', (_, energy, sender, expected) => {
-    // Two main nodes, as the game would be over otherwise.
     const attacked = { ...node(COMPUTER, energy), main: true }
-    const game = star(attacked, { ...node(sender, 1), main: true }, node())
+    // The last one is out of reach. Without a main node of yours, the game would be over.
+    const nodes = [
+      attacked,
+      { ...node(sender, 1), main: true },
+      node(),
+      { ...node(YOU), main: true },
+    ]
+    const paths: Path[] = [
+      [0, 1],
+      [0, 2],
+    ]
+    const game = new Game({ nodes, paths })
     // A ball is on its way from node 1.
     game.setRoute(sender, 1, [0])
     game.advance(0.1)

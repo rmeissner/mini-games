@@ -231,12 +231,24 @@ export class Game {
     }
   }
 
-  /** A player is out once their main node is not theirs anymore. The last one left wins. */
+  /**
+   * A player is out once their main node is not theirs anymore. The last one left wins. But without
+   * you, the game is over at once, and one of the others counts as the winner. If the last ones fell
+   * at the same moment, you win.
+   */
   private judge(): void {
     const { state } = this
-    state.players = state.players.filter(({ player, main }) => main.owner === player)
-    // If the last ones fell at the same moment, you win.
-    if (state.players.length < 2) state.winner = state.players[0]?.player ?? YOU
+    const left = state.players.filter(({ player, main }) => main.owner === player)
+    const out = state.players.filter((contender) => !left.includes(contender))
+    state.players = left
+    if (left.length < 2 || !left.some(({ player }) => player === YOU)) {
+      state.winner = left[0]?.player ?? YOU
+      return
+    }
+    for (const { player } of out) {
+      for (const node of this.grid) node.release(player)
+      state.balls = state.balls.filter((ball) => ball.player !== player)
+    }
   }
 }
 

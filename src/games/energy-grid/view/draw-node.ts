@@ -1,6 +1,6 @@
 // How nodes look, with all that is drawn around them.
 
-import { COMPUTER, YOU } from '../model/map'
+import { COMPUTER, SECOND_COMPUTER, YOU } from '../model/map'
 import type { ReadonlyNode } from '../model/node'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
@@ -203,17 +203,22 @@ function drawEnergy(pen: Pen, node: ReadonlyNode, center: Point, radius: number)
 }
 
 /**
- * The outline has the color of the owner. It is dashed for energy of the computer, so that the
- * players can be told apart without color.
+ * The outline has the color of the owner. It is dashed for energy of the computer, and dotted for
+ * that of the second one, so that the players can be told apart without color.
  */
 function drawOutline(pen: Pen, node: ReadonlyNode, center: Point, radius: number): void {
   const { context, colors, unit } = pen
   context.save()
   context.strokeStyle = node.owner === null ? colors.neutral : colorsOf(pen, node.owner).outline
   context.lineWidth = unit * (node.owner === null ? 0.025 : 0.05)
-  if ((node.owner ?? node.charger) === COMPUTER) {
-    // A hexagon has sides as long as its radius.
-    setDashes(pen, node.main ? radius : 2 * Math.PI * radius)
+  const player = node.owner ?? node.charger
+  // A hexagon has sides as long as its radius.
+  const length = node.main ? radius : 2 * Math.PI * radius
+  if (player === COMPUTER) setDashes(pen, length, 0.15, 2 / 3)
+  if (player === SECOND_COMPUTER) {
+    context.lineCap = 'round'
+    // The round ends alone make the dots.
+    setDashes(pen, length, 0.1, 0)
   }
   traceShape(pen, node.main, center, radius)
   context.stroke()
@@ -222,12 +227,13 @@ function drawOutline(pen: Pen, node: ReadonlyNode, center: Point, radius: number
 
 /**
  * Dashes that fit into the length a whole number of times, with the middle of one at its start. So
- * all corners of a hexagon look the same, and a circle has no seam.
+ * all corners of a hexagon look the same, and a circle has no seam. They are about `distance` units
+ * apart, and `share` says how much of that is drawn.
  */
-function setDashes({ context, unit }: Pen, length: number): void {
-  const period = length / Math.max(1, Math.round(length / (unit * 0.15)))
-  context.setLineDash([(period * 2) / 3, period / 3])
-  context.lineDashOffset = period / 3
+function setDashes({ context, unit }: Pen, length: number, distance: number, share: number): void {
+  const period = length / Math.max(1, Math.round(length / (unit * distance)))
+  context.setLineDash([period * share, period * (1 - share)])
+  context.lineDashOffset = (period * share) / 2
 }
 
 /**
