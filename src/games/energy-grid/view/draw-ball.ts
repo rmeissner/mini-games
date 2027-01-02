@@ -1,24 +1,14 @@
-// How balls look, and the sparks where they cancel each other out.
+// How balls look.
 
-import type { Meeting, ReadonlyBall } from '../model/ball'
+import type { ReadonlyBall } from '../model/ball'
+import { SPECIAL } from '../model/energy-kind'
 import { formatAmount } from './amount'
-import type { Spark } from './effects'
 import { ENERGY_SIGNS } from './energy-signs'
 import type { Point } from './layout'
-import { colorsOf, drawSign, type Pen, pointTowards, radiusAt } from './pen'
+import { colorsOf, drawSign, type Pen, pointOn } from './pen'
 
 /** A ball with at least this radius shows its energy, or the sign of its kind. */
 const NUMBER_RADIUS = 7
-
-/** The place on a path. It counts from edge to edge, so that a ball is seen for its whole way. */
-function pointOn(pen: Pen, { from, to, progress }: Meeting): Point {
-  const start = pointTowards(pen, from, to, radiusAt(pen, from))
-  const end = pointTowards(pen, to, from, radiusAt(pen, to))
-  return {
-    x: start.x + (end.x - start.x) * progress,
-    y: start.y + (end.y - start.y) * progress,
-  }
-}
 
 export function drawBall(pen: Pen, ball: ReadonlyBall): void {
   const { context, colors, unit, glow } = pen
@@ -32,9 +22,12 @@ export function drawBall(pen: Pen, ball: ReadonlyBall): void {
   context.arc(center.x, center.y, radius, 0, 2 * Math.PI)
   context.fill()
   const sign = ENERGY_SIGNS.get(ball.kind)
-  if (sign) {
-    // The color of the waves stays as a ring around it.
-    context.fillStyle = colors.kinds.get(ball.kind) ?? color
+  // An infected ball looks like poison, but it is one of a player and has a number.
+  const kind = ball.poison > 0 ? SPECIAL.poison : ball.kind
+  const inside = colors.kinds.get(kind)
+  if (inside) {
+    // The color of the player stays as a ring around it.
+    context.fillStyle = inside
     context.beginPath()
     context.arc(center.x, center.y, radius * 0.84, 0, 2 * Math.PI)
     context.fill()
@@ -59,25 +52,4 @@ function drawBallNumber(pen: Pen, energy: number, center: Point, radius: number)
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillText(formatAmount(energy), center.x, center.y)
-}
-
-/** Short rays that fly apart where balls cancelled each other out. */
-export function drawSpark(pen: Pen, spark: Spark): void {
-  const { context, colors, unit } = pen
-  const { x, y } = pointOn(pen, spark)
-  const inner = unit * (0.03 + 0.09 * spark.age)
-  const outer = inner + unit * 0.07 * (1 - spark.age)
-  context.save()
-  context.globalAlpha = 1 - spark.age * spark.age
-  context.strokeStyle = colors.text
-  context.lineWidth = unit * 0.022
-  context.lineCap = 'round'
-  context.beginPath()
-  for (let ray = 0; ray < 6; ray++) {
-    const angle = (ray / 6) * 2 * Math.PI
-    context.moveTo(x + inner * Math.cos(angle), y + inner * Math.sin(angle))
-    context.lineTo(x + outer * Math.cos(angle), y + outer * Math.sin(angle))
-  }
-  context.stroke()
-  context.restore()
 }

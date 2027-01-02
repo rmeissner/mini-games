@@ -68,6 +68,14 @@ function meetBall(kind: EnergyKind, energy: number): Game {
 }
 
 describe('collected energy', () => {
+  it('is never below zero while waves are on the board', () => {
+    const game = start()
+    // Adding these and taking them away again gives a bit less than 0.
+    for (const energy of [0.1, 0.1, 1.1]) game.spawn(0, energy)
+    expect(game.collected).toBeGreaterThanOrEqual(0)
+    expect(game.collected).toBeCloseTo(0)
+  })
+
   it('counts special energy several times, and only the part that was destroyed', () => {
     const game = start({ type: { capacity: 50 } })
     hit(game, SPECIAL.armorPiercing, 60)
@@ -217,6 +225,22 @@ describe('a spark', () => {
 
     expect(game.balls).toEqual([])
     expect(game.nodes[BORDER]?.energy).toBe(energy)
+  })
+})
+
+describe('the events of a game', () => {
+  it('tell where a spark exploded', () => {
+    const game = start()
+    game.spawn(0, 10, undefined, SPECIAL.spark)
+    const events = game.advance(PATH)
+    expect(events).toMatchObject([{ what: 'blast', from: 2, to: BORDER }])
+    expect(events[0]?.progress).toBeCloseTo(1)
+  })
+
+  it('tell where energy came back', () => {
+    const game = start({ owner: null })
+    hit(game, SPECIAL.respawn)
+    expect(game.advance(PATH)).toEqual([{ what: 'return', from: BORDER, to: MAIN, progress: 0 }])
   })
 })
 

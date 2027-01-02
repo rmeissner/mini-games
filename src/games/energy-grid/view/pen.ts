@@ -1,5 +1,6 @@
 // What all drawing functions share: the canvas, the colors and the places on the board.
 
+import type { Meeting } from '../model/ball'
 import type { EnergyKind } from '../model/energy-kind'
 import type { ReadonlyGame } from '../model/game'
 import { COMPUTER, type Player, SECOND_COMPUTER, WAVES, YOU } from '../model/map'
@@ -99,6 +100,16 @@ export function pointTowards(pen: Pen, from: number, to: number, distance: numbe
 export function radiusAt({ game, unit }: Pen, index: number): number {
   const node = game.nodes[index]
   return node ? radiusOf(node, unit) : 0
+}
+
+/** The place on a path. It counts from edge to edge, so that a ball is seen for its whole way. */
+export function pointOn(pen: Pen, { from, to, progress }: Meeting): Point {
+  const start = pointTowards(pen, from, to, radiusAt(pen, from))
+  const end = pointTowards(pen, to, from, radiusAt(pen, to))
+  return {
+    x: start.x + (end.x - start.x) * progress,
+    y: start.y + (end.y - start.y) * progress,
+  }
 }
 
 /** Draws a sign, e.g. from signs.ts, as wide and high as `size`. */

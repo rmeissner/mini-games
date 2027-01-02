@@ -21,6 +21,9 @@ export const AFTERMATH = {
   blastLoss: 0.5,
 }
 
+/** How far apart two rows are, in paths. Less than columns, so that all neighbors are equally far. */
+export const ROW_DISTANCE = Math.sqrt(3) / 2
+
 /** A ball used up energy of this kind. */
 export function affectBall(ball: Ball, { aftermath }: EnergyKind): void {
   if (aftermath === 'poison') ball.infect(AFTERMATH.ballPoison)
@@ -61,7 +64,7 @@ function pointOn({ from, to, progress }: Meeting, points: readonly GridPoint[]):
   }
 }
 
-/** In paths. Rows are closer together than columns, so that all neighbors are equally far. */
+/** In paths. */
 function distance(a: GridPoint, b: GridPoint): number {
-  return Math.hypot(a.column - b.column, ((a.row - b.row) * Math.sqrt(3)) / 2)
+  return Math.hypot(a.column - b.column, (a.row - b.row) * ROW_DISTANCE)
 }
