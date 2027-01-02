@@ -1,5 +1,6 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
+import { affectNode } from './aftermath'
 import { Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
 import type { EnergyKind } from './energy-kind'
 import {
@@ -34,8 +35,11 @@ interface GameState {
   switchOwner: Player | null
   /** The neighbors of the switch that it has no open path to. */
   closed: readonly number[]
-  /** The energy of all waves that came in or grew, without what was left of it when you lost. */
-  waveEnergy: number
+  /**
+   * What all energy of waves is worth that came in or grew, without what was left of it when you
+   * lost.
+   */
+  waveWorth: number
   /** The seconds that have passed but do not fill a step yet. */
   rest: number
 }
@@ -70,7 +74,7 @@ export class Game {
       winner: null,
       switchOwner: null,
       closed: [],
-      waveEnergy: 0,
+      waveWorth: 0,
       rest: 0,
     }
   }
@@ -93,11 +97,14 @@ export class Game {
     return this.state.winner
   }
 
-  /** The energy of the waves that was destroyed so far: all that is not on the board anymore. */
+  /**
+   * What the energy of waves is worth that was destroyed so far: all that is not on the board
+   * anymore.
+   */
   get collected(): number {
     return this.balls.reduce(
-      (left, { player, energy }) => (player === WAVES ? left - energy : left),
-      this.state.waveEnergy,
+      (left, { player, worth }) => (player === WAVES ? left - worth : left),
+      this.state.waveWorth,
     )
   }
 
@@ -194,7 +201,7 @@ export class Game {
     const onward = shortestWay(this.paths, to, main.index, this.random)
     const ball = new Ball({ player: WAVES, from, to, onward, energy, speed, kind })
     state.balls = [...state.balls, ball]
-    state.waveEnergy += energy
+    state.waveWorth += ball.worth
   }
 
   /** Moves the game forward by the given time, and returns where balls met in that time. */
@@ -234,9 +241,10 @@ export class Game {
     this.applyLinks()
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
+    for (const node of this.grid) node.suffer()
     const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
     // Only energy of waves grows.
-    this.state.waveEnergy += balls.reduce((total, { growth }) => total + growth * STEP, 0)
+    for (const { growth, kind } of balls) this.state.waveWorth += growth * kind.worth * STEP
     const onPaths: Ball[] = []
     const arrived: Ball[] = []
     for (const ball of balls) {
@@ -291,6 +299,7 @@ export class Game {
   /**
    * Tells each node how strong its links make it, as a node does not know the others. A link adds
    * as much as its level is above 1, times its boost, so several of them add up instead of multiplying.
+   * The link of a jammed node stays, but adds nothing.
    */
   private applyLinks(): void {
     const strengths = this.grid.map(() => 1)
@@ -298,9 +307,9 @@ export class Game {
       const { linkedTo } = node
       if (linkedTo === null) continue
       // The other node may be lost, or link itself by now.
-      if (this.canLink(node.index, linkedTo))
+      if (!this.canLink(node.index, linkedTo)) node.linkTo(null)
+      else if (!node.isJammed)
         strengths[linkedTo] = (strengths[linkedTo] ?? 1) + (node.level - 1) * node.type.linkBoost
-      else node.linkTo(null)
     }
     this.grid.forEach((node, index) => {
       node.strengthen(strengths[index] ?? 1)
@@ -332,10 +341,14 @@ export class Game {
       return null
     }
     const rest = node.withstand(ball.energy, ball.kind)
-    if (rest === 0) return null
+    if (rest === 0) {
+      // A neutral node with your energy has nothing else to lose.
+      if (node.owner !== null) affectNode(node, ball.kind)
+      return null
+    }
     const next = ball.passOn(rest)
     // It came through, so it was not destroyed.
-    if (!next) this.state.waveEnergy -= rest
+    if (!next) this.state.waveWorth -= rest * ball.kind.worth
     return next
   }
 

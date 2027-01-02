@@ -1,5 +1,6 @@
 // The balls of energy on the paths: how they move, and how they cancel each other out.
 
+import { affectBall } from './aftermath'
 import { type EnergyKind, ORDINARY } from './energy-kind'
 import type { Player } from './map'
 import { ROUNDING } from './rounding'
@@ -23,6 +24,8 @@ export interface BallStart {
   readonly kind?: EnergyKind
   /** The energy that it had on its first path. By default, this is its first path. */
   readonly charge?: number
+  /** The energy that it loses per second because it is infected. */
+  readonly poison?: number
   /** In paths per second. */
   readonly speed?: number
   /** How far it has come, from 0 at the start to 1 at the end. */
@@ -33,6 +36,7 @@ export interface BallStart {
 interface BallState {
   energy: number
   progress: number
+  poison: number
 }
 
 export class Ball implements BallStart {
@@ -47,7 +51,7 @@ export class Ball implements BallStart {
 
   constructor(start: BallStart) {
     const { player, from, to, onward = [], energy, speed = BALL_SPEED, progress = 0 } = start
-    const { kind = ORDINARY, charge = energy } = start
+    const { kind = ORDINARY, charge = energy, poison = 0 } = start
     this.player = player
     this.from = from
     this.to = to
@@ -55,7 +59,7 @@ export class Ball implements BallStart {
     this.kind = kind
     this.charge = charge
     this.onward = onward
-    this.state = { energy, progress }
+    this.state = { energy, progress, poison }
   }
 
   get energy(): number {
@@ -64,6 +68,15 @@ export class Ball implements BallStart {
 
   get progress(): number {
     return this.state.progress
+  }
+
+  get poison(): number {
+    return this.state.poison
+  }
+
+  /** What its energy counts as once it is destroyed. */
+  get worth(): number {
+    return this.energy * this.kind.worth
   }
 
   get hasArrived(): boolean {
@@ -78,6 +91,12 @@ export class Ball implements BallStart {
   move(seconds: number): void {
     this.state.progress += this.speed * seconds
     this.state.energy += this.growth * seconds
+    this.weaken(this.poison * seconds)
+  }
+
+  /** Lets it lose this share of its energy per second until it is gone. Only the first time counts. */
+  infect(share: number): void {
+    if (this.poison === 0) this.state.poison = this.energy * share
   }
 
   /**
@@ -87,10 +106,20 @@ export class Ball implements BallStart {
   passOn(energy: number = this.energy): Ball | null {
     const [to, ...onward] = this.onward
     if (to === undefined) return null
-    const { player, speed, kind, charge } = this
+    const { player, speed, kind, charge, poison } = this
     // It starts at 0, not with the rest of the last step: further on, it could already be behind a
     // ball of another player that is about to arrive here, and the two would miss each other.
-    return new Ball({ player, from: this.to, to, onward, energy, speed, kind, charge })
+    return new Ball({
+      player,
+      from: this.to,
+      to,
+      onward,
+      energy,
+      speed,
+      kind,
+      charge,
+      poison,
+    })
   }
 
   /** Takes the energy of the weaker ball from both. */
@@ -107,7 +136,7 @@ export class Ball implements BallStart {
 }
 
 /** A ball for those who only read it. Only the game moves its balls. */
-export type ReadonlyBall = Omit<Ball, 'move' | 'passOn' | 'cancelOut'>
+export type ReadonlyBall = Omit<Ball, 'move' | 'infect' | 'passOn' | 'cancelOut'>
 
 /** A place where balls of different players met and cancelled each other out. */
 export interface Meeting {
@@ -131,12 +160,16 @@ export function moveBalls(
     // An earlier meeting may have used one of them up.
     if (first.energy === 0 || second.energy === 0) continue
     first.cancelOut(second)
+    // Right away, as the next meeting could take more energy from the one that is left.
+    if (first.energy === 0) affectBall(second, first.kind)
+    if (second.energy === 0) affectBall(first, second.kind)
     const { from, to, progress, speed } = first
     meetings.push({ from, to, progress: progress + speed * time })
   }
   const left = balls.filter((ball) => ball.energy > 0)
   for (const ball of left) ball.move(seconds)
-  return { balls: left, meetings }
+  // Poison may have taken the last energy.
+  return { balls: left.filter((ball) => ball.energy > 0), meetings }
 }
 
 /** The pairs of balls that meet within the given time, the earliest first. */

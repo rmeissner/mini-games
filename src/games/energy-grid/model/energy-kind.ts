@@ -10,6 +10,10 @@ export interface EnergyKind {
   readonly ignoresShields: boolean
   /** What it gains per second, as a share of the charge that it came in with. */
   readonly growth: number
+  /** How many times its energy it counts as collected once it is destroyed. */
+  readonly worth: number
+  /** What it does to the ball or node that used it up, see `aftermath.ts`. */
+  readonly aftermath: 'poison' | 'rust' | 'jam' | null
 }
 
 /** The energy of players, and most energy of waves. */
@@ -18,12 +22,20 @@ export const ORDINARY: EnergyKind = {
   ignoresArmor: false,
   ignoresShields: false,
   growth: 0,
+  worth: 1,
+  aftermath: null,
 }
+
+/** Special energy is worth more, so that special waves also buy power-ups faster. */
+const BASE: EnergyKind = { ...ORDINARY, worth: 3 }
 
 /** The kinds that only some waves bring. */
 export const SPECIAL = {
-  regenerating: { ...ORDINARY, growth: 0.05 },
-  armorPiercing: { ...ORDINARY, ignoresArmor: true },
-  shieldPiercing: { ...ORDINARY, ignoresShields: true },
-  ghost: { ...ORDINARY, meetsBalls: false },
+  regenerating: { ...BASE, growth: 0.05 },
+  armorPiercing: { ...BASE, ignoresArmor: true },
+  shieldPiercing: { ...BASE, ignoresShields: true },
+  poison: { ...BASE, aftermath: 'poison' },
+  rust: { ...BASE, aftermath: 'rust' },
+  ghost: { ...BASE, meetsBalls: false },
+  jammer: { ...BASE, aftermath: 'jam' },
 } as const satisfies Record<string, EnergyKind>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { AFTERMATH } from './aftermath'
 import { Ball, type BallStart, moveBalls } from './ball'
+import { SPECIAL } from './energy-kind'
 import type { Player } from './map'
 
 /** A ball on the path between the nodes 0 and 1, which starts at 0. */
@@ -14,7 +16,26 @@ function oncoming(player: Player, progress: number, changes: Partial<BallStart> 
 
 describe('balls', () => {
   it('move on with their speed', () => {
-    expect(moveBalls([ball(0, 0.1)], 2)).toEqual({ balls: [ball(0, 0.5)], meetings: [] })
+    expect(moveBalls([ball(0, 0.1)], 2).balls).toEqual([ball(0, 0.5)])
+  })
+
+  it('lose energy to poison until they are gone, also on their next path', () => {
+    const infected = ball(0, 0.9, { poison: 0.4, onward: [2] })
+    const next = infected.passOn()
+    expect(next?.poison).toBe(0.4)
+
+    expect(next && moveBalls([next], 2).balls[0]?.energy).toBeCloseTo(0.2)
+    expect(next && moveBalls([next], 1).balls).toEqual([])
+  })
+
+  it('are infected with what they have when they use up poison, before they meet others', () => {
+    const poison = oncoming(1, 0.5, { kind: SPECIAL.poison })
+    const { balls } = moveBalls(
+      [ball(0, 0.4, { energy: 101 }), poison, oncoming(1, 0.4, { energy: 80 })],
+      1,
+    )
+
+    expect(balls).toMatchObject([{ player: 0, poison: 100 * AFTERMATH.ballPoison }])
   })
 
   it('report the place where they met, once', () => {

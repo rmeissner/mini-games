@@ -53,7 +53,7 @@ function lossOf(type: NodeType, level: number, kind: EnergyKind, energy = 20): n
 }
 
 describe('regenerating energy', () => {
-  const { growth } = SPECIAL.regenerating
+  const { growth, worth } = SPECIAL.regenerating
 
   it('grows evenly by a share of the charge that it came in with, on all of its paths', () => {
     const game = start(TYPE, 1, null)
@@ -74,8 +74,9 @@ describe('regenerating energy', () => {
 
     game.advance(3)
     expect(game.balls).toEqual([])
-    expect(game.collected).toBeCloseTo(50 - (game.nodes[BORDER]?.energy ?? 0))
-    expect(game.collected).toBeCloseTo(20 * (1 + 5 * growth))
+    const destroyed = 20 * (1 + 5 * growth)
+    expect(game.nodes[BORDER]?.energy).toBeCloseTo(50 - destroyed)
+    expect(game.collected).toBeCloseTo(destroyed * worth)
   })
 })
 
