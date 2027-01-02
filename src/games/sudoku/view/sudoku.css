@@ -16,7 +16,10 @@
 
 [data-page="sudoku-game"] {
   /* As wide as the screen, but low enough to leave room for the header and the controls. */
-  --size: min(100%, 34rem, 100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 17rem);
+  --size: min(100%, 34rem, 100cqh - 16rem);
+
+  /* The header at the top, the controls at the bottom, and the board in the middle between them. */
+  grid-template-rows: auto 1fr auto;
 }
 
 /* The best time on the button of its difficulty. On a narrow button it moves to a second line. */
@@ -28,6 +31,7 @@
 
 .board {
   display: grid;
+  align-self: center;
   grid-template: repeat(9, 1fr) / repeat(9, 1fr);
   width: var(--size);
   aspect-ratio: 1;
@@ -258,17 +262,7 @@
 @media (orientation: landscape) {
   /* The controls are next to the board. */
   [data-page="sudoku-game"] {
-    --size: min(
-      34rem,
-      100vw -
-      17rem -
-      env(safe-area-inset-left) -
-      env(safe-area-inset-right),
-      100dvh -
-      env(safe-area-inset-top) -
-      env(safe-area-inset-bottom) -
-      1rem
-    );
+    --size: min(34rem, 100cqw - 16rem, 100cqh);
 
     grid-template:
       "board header" auto
@@ -280,6 +274,7 @@
 
   .board {
     grid-area: board;
+    align-self: start;
   }
 
   /* Tighter, so that a long time fits next to the heading above the narrow controls. */

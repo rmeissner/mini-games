@@ -8,9 +8,17 @@
   box-sizing: border-box;
 }
 
+/*
+ * All heights come from here. Viewport units like dvh can be wrong in the installed app after it was
+ * reloaded, so that the page is higher than the screen.
+ */
+html {
+  height: 100%;
+}
+
 body {
   margin: 0;
-  min-height: 100dvh;
+  min-height: 100%;
   display: grid;
   place-items: center;
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
@@ -67,14 +75,28 @@ button,
   color: var(--color-text-muted);
 }
 
-/* Less room around a game, so that it fits small screens without scrolling. */
+/* A game never scrolls, and pulling down does not reload the page, which would end the game. */
+html:has(.game:not([hidden])) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* A game gets exactly the screen, with less room around it. */
 body:has(.game:not([hidden])) {
+  height: 100%;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
     max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
 }
 
+/* So that a game can size its board with cqw and cqh, the width and height of the room that it has. */
+main:has(.game:not([hidden])) {
+  align-self: stretch;
+  container-type: size;
+}
+
 .game {
   display: grid;
+  height: 100%;
   gap: 0.5rem;
   justify-items: center;
   /* No double-tap zoom while tapping quickly. Pinch zoom keeps working. */
@@ -117,7 +139,7 @@ body:has(.game:not([hidden])) {
     env(safe-area-inset-left);
   width: 20rem;
   max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1rem);
-  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+  max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
   padding: 1rem;
   border: 2px solid var(--color-border);
   border-radius: 0.75rem;
