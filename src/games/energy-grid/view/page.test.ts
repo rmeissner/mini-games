@@ -56,8 +56,22 @@ function textOf(selector: string): string | null {
   return find(document, `[data-page="energy-grid-game"] ${selector}`).textContent
 }
 
-function button(): HTMLElement {
-  return find(document, '[data-pause]')
+function pauseButton(): HTMLButtonElement {
+  return find<HTMLButtonElement>(document, '[data-pause]')
+}
+
+function playButton(): HTMLButtonElement {
+  return find<HTMLButtonElement>(document, '[data-play]')
+}
+
+/** "Play again" below the board. */
+function restartButton(): HTMLButtonElement {
+  return find<HTMLButtonElement>(document, '[data-restart]')
+}
+
+/** The speed that the icon of the play button shows, as its number of triangles. */
+function triangles(): number {
+  return playButton().querySelectorAll('svg:not([hidden])').length
 }
 
 /** Whether the board shows that the game is paused. */
@@ -206,14 +220,14 @@ describe('energy grid view', () => {
   it('plays on the chosen difficulty, and saves it', () => {
     // Long enough for the computer to win on normal, but not on easy.
     wait(54)
-    expect(button().textContent).toBe('Play again')
+    expect(dialog().open).toBe(true)
 
     visit('#energy-grid')
     choose('easy')
     visit('#energy-grid/diamond')
     wait(54)
 
-    expect(button().textContent).toBe('Pause')
+    expect(dialog().open).toBe(false)
     expect(loadDifficulty()).toBe('easy')
   })
 
@@ -302,7 +316,7 @@ describe('energy grid view', () => {
       '',
       'Upgrade',
       'Link',
-      'Pause',
+      'Play again',
     ])
   })
 
@@ -444,7 +458,7 @@ describe('energy grid view', () => {
   it('still shows the board while paused, dimmed', () => {
     wait(3)
     const before = [...numbers]
-    button().click()
+    pauseButton().click()
     wait(5)
 
     // The nine nodes.
@@ -452,11 +466,37 @@ describe('energy grid view', () => {
     expect(numbers).toEqual(before)
     expect(isDimmed()).toBe(true)
     expect(textOf('[role="timer"]')).toBe('0:03')
-    expect(button().textContent).toBe('Continue')
+    expect(pauseButton().getAttribute('aria-pressed')).toBe('true')
 
-    button().click()
+    pauseButton().click()
     expect(isDimmed()).toBe(false)
-    expect(button().textContent).toBe('Pause')
+    expect(pauseButton().getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('goes through the speeds with the play button, whose icon shows the speed', () => {
+    expect(playButton().getAttribute('aria-label')).toBe('Speed: normal')
+    expect(triangles()).toBe(2)
+
+    playButton().click()
+    expect(playButton().getAttribute('aria-label')).toBe('Speed: fast')
+    expect(triangles()).toBe(3)
+    wait(10.5)
+    expect(textOf('[role="timer"]')).toBe('0:12')
+
+    playButton().click()
+    expect(playButton().getAttribute('aria-label')).toBe('Speed: slow')
+    expect(triangles()).toBe(1)
+    playButton().click()
+    expect(triangles()).toBe(2)
+  })
+
+  it('goes on at the same speed with the play button during a pause', () => {
+    pauseButton().click()
+    expect(playButton().getAttribute('aria-label')).toBe('Continue')
+
+    playButton().click()
+    expect(isDimmed()).toBe(false)
+    expect(triangles()).toBe(2)
   })
 
   it('pauses when the app goes to the background, and stays paused', () => {
@@ -495,19 +535,21 @@ describe('energy grid view', () => {
 
   it.each([
     ['in the result', '[data-play-again]'],
-    ['below the board, after the result was closed', '[data-pause]'],
+    ['below the board, after the result was closed', '[data-restart]'],
   ])('starts a new game with Play again %s', (_, selector) => {
     lose()
     // As Escape does it.
-    if (selector === '[data-pause]') dialog().close()
-    expect(button().textContent).toBe('Play again')
+    if (selector === '[data-restart]') dialog().close()
+    expect(restartButton().hidden).toBe(false)
+    expect([pauseButton().disabled, playButton().disabled]).toEqual([true, true])
 
     find(document, selector).click()
 
     expect(dialog().open).toBe(false)
     expect(textOf('[role="timer"]')).toBe('0:00')
     expect(numbers[8]).toBe('10')
-    expect(button().textContent).toBe('Pause')
+    expect(restartButton().hidden).toBe(true)
+    expect([pauseButton().disabled, playButton().disabled]).toEqual([false, false])
   })
 
   it('closes the result when the map is left', () => {

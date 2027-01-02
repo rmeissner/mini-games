@@ -83,6 +83,16 @@
           <a class="back" href="#energy-grid" data-back>‹ Back</a>
           <h1 tabindex="-1">Map</h1>
           <span role="timer"></span>
+          <div class="time-controls">
+            <button type="button" data-pause aria-label="Pause" aria-pressed="false">
+              <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M0 0h3.5v14H0ZM6.5 0H10v14H6.5Z" /></svg>
+            </button>
+            <button type="button" data-play aria-label="Speed: normal">
+              <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M0 0 10 7 0 14Z" /></svg>
+              <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M0 0 10 7 0 14Z" /></svg>
+              <svg viewBox="0 0 10 14" aria-hidden="true"><path d="M0 0 10 7 0 14Z" /></svg>
+            </button>
+          </div>
         </header>
         <canvas></canvas>
         <div class="buttons">
@@ -94,7 +104,7 @@
           </button>
           <button type="button" data-upgrade disabled>Upgrade</button>
           <button type="button" data-link aria-pressed="false" hidden>Link</button>
-          <button type="button" data-pause>Pause</button>
+          <button type="button" data-restart hidden>Play again</button>
         </div>
         <dialog class="result-dialog" data-result aria-labelledby="energy-grid-result" aria-describedby="energy-grid-time">
           <h2 id="energy-grid-result">Result</h2>
