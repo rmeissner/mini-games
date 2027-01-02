@@ -16,15 +16,15 @@ import { createTypeChoice } from './type-choice'
 import { createVibration } from './vibration'
 
 /** The addresses of the pages. */
-const LEVELS_HASH = '#energy-grid'
-const LEVEL_HASH = '#energy-grid/level-1'
+const MAPS_HASH = '#energy-grid'
+const MAP_HASH = '#energy-grid/diamond'
 
 /** The most seconds per frame, so that the game does not jump after the app was in the background. */
 const MAX_FRAME = 0.1
 
 /** Sets up the Energy Grid pages and returns them for the router. */
 export function setupEnergyGrid(): Page[] {
-  const page = find(document, '[data-page="energy-grid-level"]')
+  const page = find(document, '[data-page="energy-grid-game"]')
   const canvas = find<HTMLCanvasElement>(page, 'canvas')
   const time = find(page, '[role="timer"]')
   const button = find<HTMLButtonElement>(page, '[data-pause]')
@@ -37,9 +37,9 @@ export function setupEnergyGrid(): Page[] {
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const vibrate = createVibration()
   const glow = createGlow()
-  // Read when the level opens.
+  // Read when a map opens.
   let colors: Colors | undefined
-  /** Stops the time. Set only while the level is open. */
+  /** Stops the time. Set only while a map is open. */
   let stop: (() => void) | undefined
 
   function render(): void {
@@ -63,9 +63,9 @@ export function setupEnergyGrid(): Page[] {
     if (fading && session.state.game.winner !== null) render()
   }
 
-  /** Starts a new game when the level is opened, and stops it when it is left. */
+  /** Starts a new game when the map is opened, and stops it when it is left. */
   function followAddress(): void {
-    const open = location.hash === LEVEL_HASH
+    const open = location.hash === MAP_HASH
     if (open === (stop !== undefined)) return
     if (open) {
       colors = readColors(canvas)
@@ -95,8 +95,8 @@ export function setupEnergyGrid(): Page[] {
   followAddress()
 
   return [
-    { hash: LEVELS_HASH, name: 'energy-grid' },
-    { hash: LEVEL_HASH, name: 'energy-grid-level' },
+    { hash: MAPS_HASH, name: 'energy-grid' },
+    { hash: MAP_HASH, name: 'energy-grid-game' },
   ]
 }
 

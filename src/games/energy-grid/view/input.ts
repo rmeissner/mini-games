@@ -1,6 +1,6 @@
 // Follows a finger or the mouse on the board, and finds the nodes below it.
 
-import type { LevelNode } from '../model/level'
+import type { MapNode } from '../model/map'
 import type { Session } from '../session'
 import { layoutBoard, type Point } from './layout'
 
@@ -48,7 +48,7 @@ export function nodesAlong(
  */
 export function listenForDrags(
   canvas: HTMLCanvasElement,
-  nodes: () => readonly LevelNode[],
+  nodes: () => readonly MapNode[],
   session: Pick<Session, 'press' | 'dragTo' | 'release' | 'cancelDrag'>,
 ): () => Point {
   /** The pointer that is down. */

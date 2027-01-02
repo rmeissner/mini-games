@@ -5,7 +5,7 @@
 import { BALL_SPEED, type ReadonlyBall } from './ball'
 import { STRATEGIES, type Strategy } from './difficulty'
 import type { Game, ReadonlyGame } from './game'
-import type { NodeType, Player } from './level'
+import type { NodeType, Player } from './map'
 import type { ReadonlyNode } from './node'
 
 /** With less energy than this, a node that is under attack stops sending to collect again. */

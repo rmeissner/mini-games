@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Ball, type BallStart, moveBalls } from './ball'
-import type { Player } from './level'
+import type { Player } from './map'
 
 /** A ball on the path between the nodes 0 and 1, which starts at 0. */
 function ball(player: Player, progress: number, changes: Partial<BallStart> = {}): Ball {

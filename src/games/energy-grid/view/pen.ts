@@ -1,7 +1,7 @@
 // What all drawing functions share: the canvas, the colors and the places on the board.
 
 import type { ReadonlyGame } from '../model/game'
-import { type Player, YOU } from '../model/level'
+import { type Player, YOU } from '../model/map'
 import type { DrawGlow } from './glow'
 import { type Layout, type Point, radiusOf } from './layout'
 

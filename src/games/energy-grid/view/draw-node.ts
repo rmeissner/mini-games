@@ -1,6 +1,6 @@
 // How nodes look, with all that is drawn around them.
 
-import { COMPUTER, YOU } from '../model/level'
+import { COMPUTER, YOU } from '../model/map'
 import type { ReadonlyNode } from '../model/node'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'

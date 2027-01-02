@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BALL_SPEED, Ball } from './ball'
-import { choicesOf, type NodeType, type Player } from './level'
+import { choicesOf, type NodeType, type Player } from './map'
 import { EnergyNode } from './node'
 
 function node(

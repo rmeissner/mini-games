@@ -1,6 +1,6 @@
 // The balls of energy on the paths: how they move, and how they cancel each other out.
 
-import type { Player } from './level'
+import type { Player } from './map'
 import { ROUNDING } from './rounding'
 
 /** In paths per second. */

@@ -1,4 +1,4 @@
-// What a level is, and Level 1.
+// What a map is, and the diamond.
 
 /** Players are numbered, so the rules work for any number of them. */
 export type Player = number
@@ -40,8 +40,8 @@ export interface NodeType {
   readonly choices: readonly NodeType[]
 }
 
-/** A node as it is at the start of a level. */
-export interface LevelNode {
+/** A node as it is at the start of a game. */
+export interface MapNode {
   /** The place on the board, from the top left. A column can be between two others. */
   readonly column: number
   readonly row: number
@@ -56,8 +56,8 @@ export interface LevelNode {
 /** Connects two nodes, given by their index. Energy can travel in both directions. */
 export type Path = readonly [number, number]
 
-export interface Level {
-  readonly nodes: readonly LevelNode[]
+export interface GameMap {
+  readonly nodes: readonly MapNode[]
   readonly paths: readonly Path[]
 }
 
@@ -75,7 +75,7 @@ export function choicesOf(base: NodeType): readonly NodeType[] {
   ]
 }
 
-/** What all types of Level 1 have in common. */
+/** What all types have in common. */
 const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
   kind: 'basic',
   sending: 2,
@@ -98,19 +98,19 @@ const MAIN: NodeType = { ...COMMON, capacity: 30, production: 2, upgradeCost: 0.
 const OUTER = withChoices({ ...COMMON, capacity: 10, production: 1 })
 const CENTER = withChoices({ ...COMMON, capacity: 20, production: 2 })
 
-function mainNode(column: number, row: number, owner: Player): LevelNode {
+function mainNode(column: number, row: number, owner: Player): MapNode {
   return { column, row, main: true, type: MAIN, owner, energy: 10 }
 }
 
-function outerNode(column: number, row: number): LevelNode {
+function outerNode(column: number, row: number): MapNode {
   return { column, row, main: false, type: OUTER, owner: null, energy: 5 }
 }
 
-function centerNode(column: number, row: number): LevelNode {
+function centerNode(column: number, row: number): MapNode {
   return { column, row, main: false, type: CENTER, owner: null, energy: 10 }
 }
 
-export const LEVEL_1: Level = {
+export const DIAMOND: GameMap = {
   nodes: [
     mainNode(1, 0, COMPUTER), // 0
     outerNode(0.5, 1), // 1

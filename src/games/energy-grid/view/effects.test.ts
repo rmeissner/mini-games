@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../model/game'
-import { COMPUTER, type Level, type NodeType, YOU } from '../model/level'
+import { COMPUTER, type GameMap, type NodeType, YOU } from '../model/map'
 import type { SessionState } from '../session'
 import { createEffects, type Effects } from './effects'
 
@@ -24,7 +24,7 @@ const type: NodeType = {
   choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }
-const LEVEL: Level = {
+const MAP: GameMap = {
   nodes: [
     { ...node, owner: YOU, energy: 5 },
     { ...node, main: false, type: { ...type, capacity: 2 }, owner: COMPUTER, energy: 0 },
@@ -41,7 +41,7 @@ function stateOf(game: Game, meetings: SessionState['meetings'] = []): SessionSt
 
 /** Effects that have seen the start of a game, and then a place where balls met. */
 function sparking(lessMotion = { matches: false }): { effects: Effects; state: SessionState } {
-  const game = new Game(LEVEL)
+  const game = new Game(MAP)
   const effects = createEffects(lessMotion)
   effects.follow(stateOf(game))
   const state = stateOf(game, [PLACE])
@@ -58,7 +58,7 @@ describe('energy grid effects', () => {
   })
 
   it('starts a pulse when a node becomes neutral or gets a new owner', () => {
-    const game = new Game(LEVEL)
+    const game = new Game(MAP)
     const effects = createEffects({ matches: false })
     effects.follow(stateOf(game))
     game.setRoute(YOU, 0, [1])
@@ -74,14 +74,14 @@ describe('energy grid effects', () => {
   })
 
   it('starts a pulse for an upgrade, and only one when that node is lost', () => {
-    const level: Level = {
-      ...LEVEL,
+    const map: GameMap = {
+      ...MAP,
       nodes: [
         { ...node, owner: YOU, energy: 10 },
         { ...node, owner: COMPUTER, energy: 5 },
       ],
     }
-    const game = new Game(level)
+    const game = new Game(map)
     const effects = createEffects({ matches: false })
     effects.follow(stateOf(game))
 
@@ -115,9 +115,9 @@ describe('energy grid effects', () => {
   it('shows nothing of an old game in a new one', () => {
     const { effects } = sparking()
     // The owner differs from that in the old game.
-    const level: Level = { ...LEVEL, nodes: LEVEL.nodes.toReversed() }
+    const map: GameMap = { ...MAP, nodes: MAP.nodes.toReversed() }
 
-    effects.follow(stateOf(new Game(level)))
+    effects.follow(stateOf(new Game(map)))
 
     expect(effects.state).toEqual({ sparks: [], pulses: [] })
   })
