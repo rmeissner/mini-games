@@ -5,6 +5,8 @@ import './energy-grid.css'
 import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
+import { createArenaMatch } from '../arena'
+import { DIAMOND } from '../model/map'
 import { createSession, type SessionState, selectedNode } from '../session'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
@@ -39,7 +41,7 @@ export function setupEnergyGrid(): Page[] {
   const startPage = find(document, '[data-page="energy-grid"]')
   const showBestTimes = createMapList(find(startPage, '[data-maps]'))
   const choice = createDifficultyChoice(find(startPage, '[data-difficulties]'), showBestTimes)
-  const session = createSession({ onChange: render })
+  const session = createSession({ newMatch: () => createArenaMatch(DIAMOND), onChange: render })
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const renderTimeControls = createTimeControls(find(page, '.time-controls'), session)
@@ -88,7 +90,9 @@ export function setupEnergyGrid(): Page[] {
       // Before the router shows the page, which uses it as the title.
       heading.textContent = entry.name
       colors = readColors(canvas)
-      session.start(openMap(entry), choice.difficulty)
+      const map = openMap(entry)
+      const { difficulty } = choice
+      session.start(() => createArenaMatch(map, difficulty))
       stop = runFrames(showFrame)
     } else {
       session.closeResult()

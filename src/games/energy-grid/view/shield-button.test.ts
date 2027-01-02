@@ -2,6 +2,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
+import { createArenaMatch } from '../arena'
 import { DIAMOND, type GameMap, YOU } from '../model/map'
 import { createSession, type Session } from '../session'
 import { renderShieldButton } from './shield-button'
@@ -23,7 +24,10 @@ let session: Session
 beforeEach(() => {
   document.body.innerHTML = new DOMParser().parseFromString(indexHtml, 'text/html').body.innerHTML
   button = find<HTMLButtonElement>(document, '[data-shield]')
-  session = createSession({ map: MAP, onChange: () => renderShieldButton(button, session.state) })
+  session = createSession({
+    newMatch: () => createArenaMatch(MAP),
+    onChange: () => renderShieldButton(button, session.state),
+  })
   session.press(YOUR_MAIN)
   session.release()
 })

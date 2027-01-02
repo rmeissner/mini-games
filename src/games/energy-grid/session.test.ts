@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createArenaMatch } from './arena'
 import type { Difficulty } from './model/difficulty'
 import type { Game } from './model/game'
 import {
@@ -88,9 +89,13 @@ const SHIELD_MAP: GameMap = {
   ],
 }
 
+function arena(map: GameMap = DIAMOND, difficulty?: Difficulty): Session {
+  return createSession({ newMatch: () => createArenaMatch(map, difficulty) })
+}
+
 /** A game in which your shield is ready, and your main node is selected. */
 function withShield(): Session {
-  const session = createSession({ map: SHIELD_MAP })
+  const session = arena(SHIELD_MAP)
   session.press(0)
   session.release()
   for (let level = 1; level < 5; level++) session.upgrade()
@@ -105,7 +110,7 @@ function draggedOver(way: readonly (number | null)[], session: Session = network
 }
 
 function network(): Session {
-  return createSession({ map: NETWORK_MAP })
+  return arena(NETWORK_MAP)
 }
 
 /**
@@ -130,7 +135,7 @@ function cutOff(): Session {
       [4, 2],
     ],
   }
-  const session = createSession({ map })
+  const session = arena(map)
   session.press(0)
   for (const node of [1, 2, 3]) session.dragTo(node)
   const game = session.state.game as Game
@@ -154,7 +159,7 @@ function drag(session: Session, from: number, to: number | null): void {
 }
 
 function won(): Session {
-  const session = createSession({ map: EASY_MAP })
+  const session = arena(EASY_MAP)
   drag(session, 0, 1)
   session.advance(8)
   return session
@@ -178,7 +183,7 @@ const CHOICE_MAP: GameMap = {
 
 /** A session in which you are choosing the type of the third node. */
 function choosing(): Session {
-  const session = createSession({ map: CHOICE_MAP })
+  const session = arena(CHOICE_MAP)
   tap(session, 2)
   session.upgrade()
   return session
@@ -209,7 +214,7 @@ const LINK_MAP: GameMap = {
 
 /** A session in which the next press links your node 2. */
 function linking(): Session {
-  const session = createSession({ map: LINK_MAP })
+  const session = arena(LINK_MAP)
   tap(session, 2)
   session.toggleLink()
   return session
@@ -224,14 +229,14 @@ function hold(session: Session, node = YOUR_MAIN): Session {
 
 /** A session in which these nodes were tapped one after the other. */
 function tapped(...nodes: (number | null)[]): Session {
-  const session = createSession()
+  const session = arena()
   for (const node of nodes) tap(session, node)
   return session
 }
 
 /** A session in which you dragged from your main node to the node, or to an empty place. */
 function dragged(to: number | null): Session {
-  const session = createSession()
+  const session = arena()
   drag(session, YOUR_MAIN, to)
   return session
 }
@@ -270,7 +275,7 @@ describe('energy grid session', () => {
     ['the node itself', YOUR_MAIN, [], 'none'],
     ['a node that is not connected', FAR, [LEFT], 'none'],
   ])('shows what letting go does over %s', (_, node, route, action) => {
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     session.dragTo(LEFT)
     session.dragTo(node)
@@ -313,7 +318,7 @@ describe('energy grid session', () => {
       }),
       paths: [],
     }
-    const session = createSession({ map })
+    const session = arena(map)
     tap(session, 0)
     session.toggleLink()
     tap(session, 1)
@@ -344,7 +349,7 @@ describe('energy grid session', () => {
     ['the game is paused', (session: Session) => session.pause()],
     ['a new game starts', (session: Session) => session.restart()],
   ])('ends a drag without an action when %s', (_, end) => {
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     session.dragTo(LEFT)
     end(session)
@@ -355,7 +360,7 @@ describe('energy grid session', () => {
   })
 
   it('ends a drag when the choice of a type opens', () => {
-    const session = createSession({ map: CHOICE_MAP })
+    const session = arena(CHOICE_MAP)
     session.press(2)
     session.upgrade()
 
@@ -389,7 +394,7 @@ describe('energy grid session', () => {
       ],
       switch: { node: 2, sides: [[0, 1]] },
     }
-    const session = createSession({ map })
+    const session = arena(map)
     const game = session.state.game as Game
     game.discharge(YOU, 1, [2])
     session.press(1)
@@ -415,7 +420,7 @@ describe('energy grid session', () => {
       ],
       paths: [[1, 2]],
     }
-    const session = createSession({ map })
+    const session = arena(map)
     session.press(1)
     // Lets the computer make a move.
     const game = session.state.game as Game
@@ -428,7 +433,7 @@ describe('energy grid session', () => {
 
   it('ends a drag when the game ends', () => {
     const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
-    const session = createSession({ map: { ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] } })
+    const session = arena({ ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] })
     drag(session, 0, 1)
     session.press(2)
     session.advance(32)
@@ -438,7 +443,7 @@ describe('energy grid session', () => {
   })
 
   it('closes the ring in half a second of real time', () => {
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     session.advance(0.25)
     expect(session.state.drag?.charge).toBeCloseTo(0.5)
@@ -450,7 +455,7 @@ describe('energy grid session', () => {
   })
 
   it('closes no ring while the node has too little energy', () => {
-    const session = createSession({ map: EMPTYING_MAP })
+    const session = arena(EMPTYING_MAP)
     drag(session, 0, 1)
     session.advance(5)
     hold(session, 0)
@@ -462,7 +467,7 @@ describe('energy grid session', () => {
     ['a neighbour', LEFT],
     ['an empty place', null],
   ])('opens the ring once the finger leaves for %s, also if it comes back', (_, node) => {
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     session.advance(0.25)
     session.dragTo(node)
@@ -474,7 +479,7 @@ describe('energy grid session', () => {
   })
 
   it('closes the ring again in the next drag', () => {
-    const session = createSession()
+    const session = arena()
     drag(session, YOUR_MAIN, null)
     hold(session)
 
@@ -482,7 +487,7 @@ describe('energy grid session', () => {
   })
 
   it('discharges into a neighbour that is dragged to after a hold, only once', () => {
-    const session = hold(createSession())
+    const session = hold(arena())
     session.dragTo(LEFT)
     expect(session.state.drag).toMatchObject({ action: 'discharge', route: [LEFT], charge: 1 })
     session.release()
@@ -496,7 +501,7 @@ describe('energy grid session', () => {
   })
 
   it('discharges nothing once the node has sent its energy, and keeps where it sends to', () => {
-    const session = createSession({ map: EMPTYING_MAP })
+    const session = arena(EMPTYING_MAP)
     drag(session, 0, 1)
     hold(session, 0)
     session.dragTo(1)
@@ -578,7 +583,7 @@ describe('energy grid session', () => {
   })
 
   it('upgrades the selected full node, and keeps it selected', () => {
-    const session = createSession()
+    const session = arena()
     // Long enough to fill your main node.
     session.advance(16)
     tap(session, YOUR_MAIN)
@@ -597,7 +602,7 @@ describe('energy grid session', () => {
   })
 
   it('does not upgrade while paused', () => {
-    const session = createSession()
+    const session = arena()
     session.advance(16)
     tap(session, YOUR_MAIN)
     session.pause()
@@ -608,7 +613,7 @@ describe('energy grid session', () => {
 
   it('does not upgrade after the end', () => {
     const full = { column: 1, row: 0, main: false, type: PRODUCING, owner: YOU, energy: 10 }
-    const session = createSession({ map: { ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] } })
+    const session = arena({ ...EASY_MAP, nodes: [...EASY_MAP.nodes, full] })
     drag(session, 0, 1)
     session.advance(8)
     tap(session, 2)
@@ -680,7 +685,7 @@ describe('energy grid session', () => {
   })
 
   it('opens no choice after the end', () => {
-    const session = createSession({ map: CHOICE_MAP })
+    const session = arena(CHOICE_MAP)
     drag(session, 0, 1)
     session.advance(8)
     tap(session, 2)
@@ -701,8 +706,8 @@ describe('energy grid session', () => {
   })
 
   it('runs at a quarter of its speed while the finger is down on your node', () => {
-    const held = createSession()
-    const free = createSession()
+    const held = arena()
+    const free = arena()
     held.press(YOUR_MAIN)
     held.advance(12)
     free.advance(3)
@@ -715,7 +720,7 @@ describe('energy grid session', () => {
     ['the finger is lifted', (session: Session) => session.release()],
     ['the drag is cancelled', (session: Session) => session.cancelDrag()],
   ])('runs at full speed again once %s', (_, end) => {
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     end(session)
     session.advance(4)
@@ -728,7 +733,7 @@ describe('energy grid session', () => {
     [undefined, 2],
     ['extreme', 1],
   ])('lets the computer move on %s every %i seconds', (difficulty, seconds) => {
-    const session = createSession({ difficulty })
+    const session = arena(DIAMOND, difficulty)
     const game = session.state.game as Game
 
     // The computer stops its node, as it saves energy for an upgrade.
@@ -743,8 +748,8 @@ describe('energy grid session', () => {
   })
 
   it('starts on another difficulty, and keeps it for the next game', () => {
-    const session = createSession()
-    session.start(DIAMOND, 'extreme')
+    const session = arena()
+    session.start(() => createArenaMatch(DIAMOND, 'extreme'))
     session.restart()
     const game = session.state.game as Game
     game.setRoute(COMPUTER, THEIR_MAIN, [1])
@@ -756,8 +761,8 @@ describe('energy grid session', () => {
   })
 
   it('plays the same game however long the frames are', () => {
-    const short = createSession()
-    const long = createSession()
+    const short = arena()
+    const long = arena()
     for (let frame = 0; frame < 300; frame++) short.advance(0.1)
     long.advance(30)
 
@@ -778,8 +783,8 @@ describe('energy grid session', () => {
       ],
       paths: [[0, 1]],
     }
-    const short = createSession({ map })
-    const long = createSession({ map })
+    const short = arena(map)
+    const long = arena(map)
     for (const session of [short, long]) {
       drag(session, 0, 1)
     }
@@ -816,10 +821,10 @@ describe('energy grid session', () => {
     ['normal', 10],
     ['fast', 12],
   ])('plays the same game on %s, but %i seconds of it in 10', (speed, seconds) => {
-    const normal = createSession()
+    const normal = arena()
     normal.advance(seconds)
     saveSpeed(speed)
-    const session = createSession()
+    const session = arena()
     for (let frame = 0; frame < 100; frame++) session.advance(0.1)
 
     expect(session.state.time).toBeCloseTo(seconds)
@@ -830,7 +835,7 @@ describe('energy grid session', () => {
 
   it.each<Speed>(['slow', 'fast'])('runs at a quarter of %s during a drag', (speed) => {
     saveSpeed(speed)
-    const session = createSession()
+    const session = arena()
     session.press(YOUR_MAIN)
     session.advance(0.25)
 
@@ -840,7 +845,7 @@ describe('energy grid session', () => {
   })
 
   it('goes through the speeds, and keeps the last one for new games', () => {
-    const session = createSession()
+    const session = arena()
     expect(session.state.speed).toBe('normal')
 
     session.play()
@@ -850,13 +855,13 @@ describe('energy grid session', () => {
     session.play()
     expect(session.state.speed).toBe('slow')
     // E.g. after the app was closed.
-    expect(createSession().state.speed).toBe('slow')
+    expect(arena().state.speed).toBe('slow')
     session.play()
     expect(session.state.speed).toBe('normal')
   })
 
   it('goes on at the same speed after a pause', () => {
-    const session = createSession()
+    const session = arena()
     session.play()
     session.pause()
     session.play()
@@ -903,7 +908,7 @@ describe('energy grid session', () => {
 
   it('saves no time when you lose', () => {
     saveBestTime('diamond', 'normal', 100)
-    const session = createSession()
+    const session = arena()
     session.advance(70)
 
     expect(session.state).toMatchObject({ newBest: false, previousBest: 100 })
@@ -911,9 +916,9 @@ describe('energy grid session', () => {
   })
 
   it('lets both computers play on 3 way', () => {
-    const session = createSession()
+    const session = arena()
     const map = MAPS.find(({ id }) => id === 'three-way') as GameMap
-    session.start(map, 'normal')
+    session.start(() => createArenaMatch(map))
     session.advance(30)
 
     const owners = session.state.game.nodes.map(({ owner }) => owner)
@@ -923,7 +928,7 @@ describe('energy grid session', () => {
   })
 
   it('shows that you lost when you do nothing', () => {
-    const session = createSession()
+    const session = arena()
     session.advance(70)
 
     expect(session.state.game.winner).toBe(COMPUTER)
@@ -944,7 +949,7 @@ describe('energy grid session', () => {
     ['a pause', 1],
     ['the end', 60],
   ])('starts a new game after %s', (_, seconds) => {
-    const session = createSession()
+    const session = arena()
     session.advance(seconds)
     // Does nothing at the end.
     session.pause()
@@ -1044,7 +1049,7 @@ describe('energy grid session', () => {
   })
 
   it('does not cast your shield before level 5, or during a pause', () => {
-    const early = createSession({ map: SHIELD_MAP })
+    const early = arena(SHIELD_MAP)
     early.toggleShield()
     expect(early.state.mode).toBe('send')
 
@@ -1056,7 +1061,7 @@ describe('energy grid session', () => {
 
   it('reports every change', () => {
     const onChange = vi.fn()
-    const session = createSession({ onChange })
+    const session = createSession({ newMatch: () => createArenaMatch(DIAMOND), onChange })
     session.restart()
     session.press(YOUR_MAIN)
     session.dragTo(LEFT)

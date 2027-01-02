@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createArenaMatch } from '../arena'
 import { DIAMOND, type GameMap, YOU } from '../model/map'
 import { createSession, type Session } from '../session'
 import { createVibration } from './vibration'
@@ -16,11 +17,14 @@ const ROUTE_MAP: GameMap = {
 }
 
 /** A session whose drags are followed, and the calls of the vibration of the device. */
-function followed(map?: GameMap): { session: Session; vibrate: ReturnType<typeof vi.fn> } {
+function followed(map: GameMap = DIAMOND): { session: Session; vibrate: ReturnType<typeof vi.fn> } {
   const vibrate = vi.fn()
   vi.stubGlobal('navigator', { vibrate })
   const follow = createVibration()
-  const session: Session = createSession({ map, onChange: () => follow(session.state) })
+  const session: Session = createSession({
+    newMatch: () => createArenaMatch(map),
+    onChange: () => follow(session.state),
+  })
   return { session, vibrate }
 }
 
@@ -100,7 +104,7 @@ describe('energy grid vibration', () => {
   it('does nothing on a device that cannot vibrate', () => {
     vi.stubGlobal('navigator', {})
     const follow = createVibration()
-    const session = createSession()
+    const session = createSession({ newMatch: () => createArenaMatch(DIAMOND) })
     session.press(YOUR_MAIN)
     session.dragTo(LEFT)
 

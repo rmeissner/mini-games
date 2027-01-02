@@ -1,15 +1,14 @@
 // The state of play, and the actions of the player. The view calls these and only reads the state.
 
+import type { Match } from './match'
 import type { Meeting } from './model/ball'
-import { moveComputer } from './model/computer'
-import { type Difficulty, STRATEGIES } from './model/difficulty'
-import { Game, type ReadonlyGame } from './model/game'
-import { COMPUTERS, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
+import type { ReadonlyGame } from './model/game'
+import { type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 import type { ReadonlyShield } from './model/shield'
 import { nextSpeed, SPEEDS, type Speed } from './model/speed'
-import { loadBestTime, loadSpeed, saveBestTime, saveSpeed } from './model/storage'
+import { loadSpeed, saveSpeed } from './model/storage'
 
 /** The part of the speed that is left while the finger is down on a node of yours, so you can aim. */
 const DRAG_SPEED = 0.25
@@ -54,9 +53,9 @@ export interface SessionState {
   readonly speed: Speed
   /** Whether the result of the finished game is to be shown. */
   readonly resultOpen: boolean
-  /** Whether the finished game set a new best time. */
+  /** Whether the finished game set a new best result. */
   readonly newBest: boolean
-  /** The best time in seconds from before the finished game, if there was one. */
+  /** The best result from before the finished game, if there was one. In the arena, in seconds. */
   readonly previousBest?: number
   /** Where balls met in the last advance. Each advance has a new list. */
   readonly meetings: readonly Meeting[]
@@ -64,9 +63,9 @@ export interface SessionState {
 
 export interface Session {
   readonly state: SessionState
-  /** Starts a new game on this map and difficulty. */
-  start(map: GameMap, difficulty: Difficulty): void
-  /** Starts a new game on the same map and difficulty. */
+  /** Starts a new game. The function is called again for each restart. */
+  start(newMatch: () => Match): void
+  /** Starts a new game of the same kind, e.g. on the same map. */
   restart(): void
   /** The finger went down on a node, given by its index, or on an empty place with null. */
   press(node: number | null): void
@@ -102,19 +101,16 @@ export interface Session {
 }
 
 export interface SessionOptions {
-  map?: GameMap
-  difficulty?: Difficulty
+  /** Makes the first game, and a new one for each restart. */
+  newMatch: () => Match
   /** Called after each action, as the state may have changed. */
   onChange?: () => void
 }
 
-export function createSession({
-  map = DIAMOND,
-  difficulty = 'normal',
-  onChange,
-}: SessionOptions = {}): Session {
-  let current = { map, difficulty }
-  let game = new Game(map)
+export function createSession({ newMatch, onChange }: SessionOptions): Session {
+  let createMatch = newMatch
+  let match = createMatch()
+  let { game } = match
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
     mode: 'send',
@@ -129,16 +125,15 @@ export function createSession({
   let over: number | null = null
   /** Whether the finger has left the node during the drag, which ends the hold. */
   let hasLeft = false
-  /** The game time of the next move of the computer. */
-  let nextMove = STRATEGIES[current.difficulty].moveEvery
 
-  function start(map: GameMap, difficulty: Difficulty): void {
-    current = { map, difficulty }
+  function start(newMatch: () => Match): void {
+    createMatch = newMatch
     restart()
   }
 
   function restart(): void {
-    game = new Game(current.map)
+    match = createMatch()
+    game = match.game
     state.game = game
     endSelection()
     state.choosing = undefined
@@ -148,7 +143,6 @@ export function createSession({
     state.newBest = false
     state.previousBest = undefined
     state.meetings = []
-    nextMove = STRATEGIES[current.difficulty].moveEvery
     changed()
   }
 
@@ -306,12 +300,12 @@ export function createSession({
     changed()
   }
 
-  /** Records the time if you have won, and opens the result. */
+  /** Records the result, and opens it. */
   function finish(): void {
     endSelection()
-    const { map, difficulty } = current
-    state.previousBest = loadBestTime(map.id, difficulty)
-    state.newBest = game.winner === YOU && saveBestTime(map.id, difficulty, state.time)
+    const { newBest, previousBest } = match.finish(state.time)
+    state.newBest = newBest
+    state.previousBest = previousBest
     state.resultOpen = true
   }
 
@@ -326,23 +320,19 @@ export function createSession({
   }
 
   /**
-   * Runs the game in parts that end when the computers move, so that they move at the same game
+   * Runs the game in parts that end at the turns of the match, so that these are at the same game
    * time, however long the frames are. Returns where balls met in all parts.
    */
   function run(seconds: number): Meeting[] {
-    const strategy = STRATEGIES[current.difficulty]
     const meetings: Meeting[] = []
     let left = seconds
     while (left > 0 && game.winner === null) {
-      const part = Math.min(left, nextMove - state.time)
+      const part = Math.min(left, match.nextTurn - state.time)
       meetings.push(...game.advance(part))
       state.time += part
       left -= part
-      // Adding fractions is not exact, so the time may be just short of the move.
-      if (state.time > nextMove - ROUNDING) {
-        for (const computer of COMPUTERS) moveComputer(game, computer, strategy)
-        nextMove += strategy.moveEvery
-      }
+      // Adding fractions is not exact, so the time may be just short of the turn.
+      if (state.time > match.nextTurn - ROUNDING) match.takeTurn()
     }
     return meetings
   }
