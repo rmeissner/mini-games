@@ -1,5 +1,5 @@
-// The result dialog: who won and how long it took, or how far you came in Survival Mode. It is a modal <dialog>, so the board behind it
-// cannot be used while it is open.
+// The result dialog: who won and how long it took, or how far you came in Survival Mode. It is a
+// modal <dialog>, so the board behind it cannot be used while it is open.
 
 import { find, setText } from '../../../dom'
 import { formatTime } from '../../../time'
@@ -35,5 +35,6 @@ export function renderResult(dialog: HTMLDialogElement, state: SessionState): vo
   const best = waves ? previousBest : previousBest && formatTime(previousBest * 1000)
   const label = newBest ? 'Previous best' : texts.best
   setText(find(dialog, '[data-previous-best]'), best === undefined ? '' : `${label} ${best}`)
+  find(dialog, '[data-power-ups]').hidden = !waves
   dialog.showModal()
 }

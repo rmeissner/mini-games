@@ -135,7 +135,7 @@ Collected is all energy of the waves that is destroyed: by your balls, at nodes,
 ```
 
 - One button for each power-up, with its effect now and after buying it, and its price. Disabled if it is too expensive or at its limit.
-- There is no way to sell or to reset in this version.
+- "Reset power-ups" at the end of the list takes all of them back and returns the energy that they cost.
 
 ---
 

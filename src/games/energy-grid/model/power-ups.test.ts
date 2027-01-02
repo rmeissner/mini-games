@@ -9,6 +9,8 @@ import {
   POWER_UPS,
   type PowerUps,
   priceOf,
+  returnPowerUps,
+  type Savings,
   withPowerUps,
 } from './power-ups'
 import { SHIELD } from './shield'
@@ -133,6 +135,15 @@ describe('buying power-ups', () => {
     expect(once).toMatchObject({ energy: 80, powerUps: { capacity: 1, production: 0 } })
     expect(twice).toMatchObject({ energy: 5, powerUps: { capacity: 2 } })
     expect(buyPowerUp(twice, 'capacity')).toBe(twice)
+  })
+
+  it('can be undone for all of them, which returns what they cost', () => {
+    const before = { energy: 1000, powerUps: NO_POWER_UPS }
+    let savings: Savings = before
+    for (const id of ['capacity', 'capacity', 'armor'] as const) savings = buyPowerUp(savings, id)
+    expect(savings.energy).toBe(825)
+
+    expect(returnPowerUps(savings)).toEqual(before)
   })
 
   it('ends at the limit', () => {

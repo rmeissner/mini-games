@@ -9,7 +9,7 @@
   border: 0;
 }
 
-[data-page="energy-grid"] h2 {
+:is([data-page="energy-grid"], [data-page="energy-grid-power-ups"]) h2 {
   margin: 2rem auto 0.75rem;
   font-size: 1.125rem;
   font-weight: 600;
@@ -51,6 +51,48 @@
 
 [data-page="energy-grid"] .menu small {
   font-weight: 400;
+}
+
+/* The store. The energy is in the top bar, so it stays while the list scrolls. */
+[data-energy] {
+  margin-left: auto;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-page="energy-grid-power-ups"] .menu {
+  max-width: 20rem;
+}
+
+/* The name with the effect below, and the price next to both. */
+[data-power-up] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3.5rem;
+  text-align: left;
+}
+
+[data-page="energy-grid-power-ups"] .menu small {
+  grid-row: 2;
+  font-weight: 400;
+}
+
+[data-power-up] [data-price] {
+  grid-area: 1 / 2 / span 2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Too expensive, or none left. Still readable, as you may save up for it. */
+[data-power-up]:disabled {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+[data-page="energy-grid-power-ups"] [data-reset-power-ups] {
+  margin-top: 2rem;
 }
 
 /* No room for a best time that there is not. */
@@ -308,6 +350,11 @@
 
   [data-page="energy-grid-game"] :is([data-link], [data-link][hidden]) {
     grid-area: 3 / 1;
+  }
+
+  /* Room for three buttons next to each other. */
+  .result-dialog[data-result] {
+    width: 26rem;
   }
 
   /* Two columns of types, so that four of them fit, and "Cancel" below both. */
