@@ -188,7 +188,8 @@ export class EnergyNode implements MapNode {
     const energy = this.ballEnergy
     if (!this.take(energy)) return null
     state.wait = SEND_STEPS
-    return new Ball({ player: state.owner, from: this.index, to, onward, energy })
+    const speed = BALL_SPEED * this.type.ballSpeed
+    return new Ball({ player: state.owner, from: this.index, to, onward, energy, speed })
   }
 
   /**

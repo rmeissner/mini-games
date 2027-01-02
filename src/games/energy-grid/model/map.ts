@@ -32,7 +32,9 @@ export interface NodeType {
   readonly boost: number
   /** The share of the damage that is left which each further level takes off. */
   readonly armor: number
-  /** How many times as fast as an ordinary ball a discharge flies. */
+  /** How many times as fast as usual its ordinary balls fly. */
+  readonly ballSpeed: number
+  /** How many times as fast as an ordinary ball of a node without power-ups a discharge flies. */
   readonly dischargeSpeed: number
   /**
    * Whether it divides the damage by its level, and takes the energy of others' balls with a charge
@@ -131,6 +133,7 @@ const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
   upgradeCost: 1,
   boost: 1,
   armor: 0.2,
+  ballSpeed: 1,
   dischargeSpeed: 1,
   shield: false,
   shieldBonus: 0,

@@ -34,6 +34,7 @@ const PRODUCING: NodeType = {
   armor: 0.1,
   upgradeCost: 1,
   kind: 'basic',
+  ballSpeed: 1,
   dischargeSpeed: 1,
   shield: false,
   shieldBonus: 0,

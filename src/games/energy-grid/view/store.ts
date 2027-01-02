@@ -39,7 +39,13 @@ const GROUPS: readonly Group[] = [
     ],
   },
   { title: 'Defense', offers: [{ id: 'armor', name: 'Armor' }] },
-  { title: 'Cannon', offers: [{ id: 'dischargeSpeed', name: 'Discharge speed' }] },
+  {
+    title: 'Cannon',
+    offers: [
+      { id: 'ballSpeed', name: 'Ball speed' },
+      { id: 'dischargeSpeed', name: 'Discharge speed' },
+    ],
+  },
   { title: 'Shield', offers: [{ id: 'shieldLevel', name: 'Strength', unit: ' level' }] },
   { title: 'Link', offers: [{ id: 'linkBoost', name: 'Boost' }] },
 ]

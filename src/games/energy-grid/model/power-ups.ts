@@ -22,6 +22,7 @@ export const POWER_UPS = {
   kept: { step: 0.05, limit: 10, price: 500 },
   upgradeCost: { step: 0.05, limit: 10, price: 1000 },
   armor: { step: 0.1, limit: UNLIMITED, price: 1000 },
+  ballSpeed: { step: 0.2, limit: 10, price: 500 },
   dischargeSpeed: { step: 0.2, limit: 5, price: 500 },
   shieldLevel: { step: 1, limit: UNLIMITED, price: 1000 },
   linkBoost: { step: 0.1, limit: UNLIMITED, price: 1000 },
@@ -48,6 +49,7 @@ export const NO_POWER_UPS: PowerUps = {
   kept: 0,
   upgradeCost: 0,
   armor: 0,
+  ballSpeed: 0,
   dischargeSpeed: 0,
   shieldLevel: 0,
   linkBoost: 0,
@@ -120,6 +122,7 @@ function improveKind(type: NodeType, powerUps: PowerUps): Partial<NodeType> {
   const changes: Partial<Record<NodeKind, Partial<NodeType>>> = {
     defense: { armor: strongerArmor(type.armor, 1 + bonusOf(powerUps, 'armor')) },
     cannon: {
+      ballSpeed: type.ballSpeed * (1 + bonusOf(powerUps, 'ballSpeed')),
       dischargeSpeed: type.dischargeSpeed * (1 + bonusOf(powerUps, 'dischargeSpeed')),
     },
     shield: { shieldBonus: type.shieldBonus + bonusOf(powerUps, 'shieldLevel') },

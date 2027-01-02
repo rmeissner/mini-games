@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BALL_SPEED } from './ball'
 import { Game } from './game'
 import { type NodeKind, type NodeType, YOU } from './map'
 import type { EnergyNode } from './node'
@@ -83,6 +84,17 @@ describe('power-ups', () => {
   it('make the discharges of a cannon faster', () => {
     expect(typeOf({ dischargeSpeed: 5 }, OUTER, 'cannon').dischargeSpeed).toBeCloseTo(6)
     expect(typeOf({ dischargeSpeed: 5 }, OUTER).dischargeSpeed).toBe(1)
+  })
+
+  it('let the ordinary balls of a cannon fly faster, but not its discharges', () => {
+    const { game, node } = gameWith({ ballSpeed: 5 }, 'cannon')
+    node.receive(YOU, 1000)
+    game.setRoute(YOU, OUTER, [MAIN])
+    game.advance(0.1)
+
+    expect(game.balls[0]?.speed).toBeCloseTo(BALL_SPEED * 2)
+    expect(node.type.dischargeSpeed).toBe(3)
+    expect(typeOf({ ballSpeed: 5 }, OUTER).ballSpeed).toBe(1)
   })
 
   it('let a shield node count as one of a higher level', () => {
