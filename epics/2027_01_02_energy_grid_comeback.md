@@ -60,16 +60,24 @@ I rebuilt the board from the screenshot (4:16, Generated) and let simple scripte
 
 ### Shield
 
-1. Your main tower reaches level 5. When it is selected, there is a button "Shield".
-2. You tap the button, and then a tower. Those that can be chosen are marked, as for links.
+1. Your main tower reaches level 5. A round button with a shield icon appears above the other buttons. No tower has to be selected for it.
+2. You tap the button, and then a tower. Those that can be chosen are marked, as for links. Another tap on the button cancels.
 3. A ring around the tower shows the 5 seconds running out.
-4. Until it can be used again, the button is disabled and shows the time that is left.
+4. The button fills up again from the bottom: after 25% of the wait, the upper 75% are still grayed out. It also shows the time that is left, and cannot be pressed until it is full.
 
 ```
-[ Upgrade ]  [ Shield 1:23 ]        [ Pause ]
+   ready         25% charged
+
+   .---.           .---.
+  /     \         /░░░░░\
+ | shield|       |░1:30░░|
+  \     /         \█████/
+   '---'           '---'
+
+[ Upgrade ]  [ Link ]  [ Pause ]
 ```
 
-The button takes the place of "Link", which a main tower never has.
+The place of the button is kept free from the start, so that the board does not jump when it appears. More abilities can later be added next to it.
 
 ---
 
@@ -127,7 +135,7 @@ Files: `model/game.ts`, `session.ts`, and how a route is shown in `view/`, tests
 
 ### Phase 3: Use the shield
 
-The button, choosing a tower, and drawing the ring, which can also be told apart without colors. Files: `index.html`, `session.ts`, `view/page.ts`, new `view/draw-shield.ts`, `theme.css`, tests.
+The icon button with its charge and the time left, choosing a tower, and drawing the ring, which can also be told apart without colors. Files: `index.html`, `session.ts`, `view/page.ts`, new `view/draw-shield.ts`, `theme.css`, tests.
 
 **Depends on:** phase 2
 
@@ -148,5 +156,6 @@ Simulated games on all maps, changes of values if needed, the README, and removi
 ## Open Questions and Assumptions
 
 - **Each player can use the shield against the other.** Cast on a tower of the other player, it cuts its supply for 5 seconds. This is intended, and the reason for the long wait.
+- **Later, in its own epic:** an ability "overdrive", which makes a tower stronger for a short time. As it is an answer to the shield, the shield can then be cast on any tower.
 - **Best times stay**, although the rules change.
 - **Simulations only show whether a comeback is possible**, not whether it feels right. 5 seconds and 2 minutes are the values to change after playing.
