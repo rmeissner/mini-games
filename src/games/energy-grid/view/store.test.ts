@@ -45,7 +45,7 @@ describe('store', () => {
 
     expect(loadSavings()).toEqual({ energy: 100, powerUps: { ...NO_POWER_UPS, capacity: 1 } })
     expect(find(page, '[data-energy]').textContent).toBe('100')
-    expect(textsOf('capacity')).toEqual(['Capacity', '+10% → +20%', '750'])
+    expect(textsOf('capacity')).toEqual(['Capacity', '+10% → +20%', '1.1k'])
     expect(buttonFor('capacity').disabled).toBe(true)
   })
 

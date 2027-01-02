@@ -44,10 +44,13 @@ describe('wave', () => {
     expect(kindsOf(60)).toEqual(['bundle', 'discharge', 'discharge bundle', 'simple'])
   })
 
-  it('has more energy than the last one by a fixed factor', () => {
+  it('has more energy than the last one by a fixed factor, which is lower for late waves', () => {
     expect(energyOf(1)).toBe(WAVE.energy)
     for (let number = WAVE.bundlesFrom; number < 60; number++) {
-      expect(energyOf(number + 1) / energyOf(number)).toBeCloseTo(WAVE.growth)
+      // Special energy changes how much it is.
+      if (specialOf(number).length + specialOf(number + 1).length > 0) continue
+      const growth = number + 1 < WAVE.lateFrom ? WAVE.growth : WAVE.lateGrowth
+      expect(energyOf(number + 1) / energyOf(number)).toBeCloseTo(growth)
     }
   })
 
@@ -124,13 +127,25 @@ describe('special energy', () => {
     expect(specialOf(70, () => 0)).not.toEqual(specialOf(70, () => 0.99))
   })
 
-  it('replaces half of the bundles, with the same energy, and as many of each kind', () => {
+  it('replaces half of the bundles, with as many of each kind', () => {
     const special = wave(70)
-    const bundles = special.filter(({ energy }) => energy > 1)
-    expect(new Set(bundles.map(({ energy }) => energy)).size).toBe(1)
     for (const kind of specialOf(70)) {
       expect(special.filter((ball) => ball.kind === kind)).toHaveLength(WAVE.maxBundles / 6)
     }
     expect(special.every(({ energy, kind }) => energy > 1 || kind === ORDINARY)).toBe(true)
+  })
+
+  it('has about the energy of an ordinary bundle, but much less if it ignores armor', () => {
+    function shareOf(number: number): number {
+      const balls = wave(number)
+      const [special, ordinary] = [true, false].map((isSpecial) =>
+        balls.find(({ energy, kind }) => energy > 1 && (kind !== ORDINARY) === isSpecial),
+      )
+      return (special?.energy ?? 0) / (ordinary?.energy ?? 1)
+    }
+
+    expect(shareOf(30)).toBeCloseTo(1)
+    expect(shareOf(35)).toBeCloseTo(SPECIAL.shieldPiercing.strength)
+    expect(shareOf(25)).toBeCloseTo(1 / 25)
   })
 })
