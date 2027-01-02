@@ -1,12 +1,13 @@
-// The moves of the computer player. It reads the game, and sends, discharges, upgrades and links
-// like a player does. It looks only at the current state, without randomness, so the same situation gives
-// the same moves.
+// The moves of the computer player. It reads the game, and sends, discharges, upgrades, links and
+// casts its shield like a player does. It looks only at the current state, without randomness, so
+// the same situation gives the same moves.
 
 import { BALL_SPEED, type ReadonlyBall } from './ball'
 import { STRATEGIES, type Strategy } from './difficulty'
 import type { Game, ReadonlyGame } from './game'
 import type { NodeType, Player } from './map'
 import type { ReadonlyNode } from './node'
+import { SHIELD } from './shield'
 
 /** With less energy than this, a node that is under attack stops sending to collect again. */
 const NEARLY_EMPTY = 3
@@ -14,7 +15,10 @@ const NEARLY_EMPTY = 3
 const SPARE_ENERGY = 1
 /** How much of a node of others a discharge has to fill, as the stream after it fills the rest. */
 const FILLED_BY_DISCHARGE = 0.5
-/** The main node saves energy until this level. In simulated games, a higher one was worse. */
+/**
+ * The main node saves energy until this level. In simulated games, a higher one was worse. But once
+ * another player can cast a shield, it saves for one too, which did not win fewer games.
+ */
 const MAIN_SAVES_UNTIL_LEVEL = 2
 
 /**
@@ -29,6 +33,7 @@ export function moveComputer(
   strategy: Strategy = STRATEGIES.normal,
 ): void {
   setLinks(game, player)
+  castShield(game, player)
   const targets = targetsOf(game, player)
   const steps = stepsToFront(game, player, targets)
   const others = withoutStuck(game, player, targets)
@@ -66,6 +71,24 @@ function setLinks(game: Game, player: Player): void {
       .sort((a, b) => Number(b.main) - Number(a.main) || b.production - a.production)
     game.setLink(player, index, best?.index ?? null)
   })
+}
+
+/**
+ * Casts the shield on a node that would be lost to what is on the way to it. The main node comes
+ * first, as the game depends on it, and then the one with the highest level.
+ */
+function castShield(game: Game, player: Player): void {
+  const [first] = game.nodes
+    .filter(({ index }) => game.canShield(player, index) && isLosing(game, player, index))
+    .sort((a, b) => Number(b.main) - Number(a.main) || b.level - a.level)
+  if (first) game.castShield(player, first.index)
+}
+
+/** Whether a node of the player has too little energy for the attack that is on the way to it. */
+function isLosing(game: ReadonlyGame, player: Player, index: number): boolean {
+  const node = game.nodes[index]
+  if (node?.owner !== player) return false
+  return energyOf(attackOn(game, player, index)) * node.damage > node.energy
 }
 
 /**
@@ -107,8 +130,14 @@ function isBlocked(game: ReadonlyGame, player: Player, from: number, to: number)
 function isSaving(game: ReadonlyGame, player: Player, index: number, strategy: Strategy): boolean {
   const node = game.nodes[index]
   if (node === undefined || attackOn(game, player, index).length > 0) return false
-  const until = node.main ? MAIN_SAVES_UNTIL_LEVEL : strategy.saveUntilLevel
+  const until = node.main ? levelOfMain(game, player) : strategy.saveUntilLevel
   return node.level < Math.min(until, node.type.maxLevel)
+}
+
+/** Until which level the main node of the player saves, see `MAIN_SAVES_UNTIL_LEVEL`. */
+function levelOfMain(game: ReadonlyGame, player: Player): number {
+  const isBehind = game.shields.some((shield) => shield.player !== player && shield.isUnlocked)
+  return isBehind ? SHIELD.level : MAIN_SAVES_UNTIL_LEVEL
 }
 
 /**
