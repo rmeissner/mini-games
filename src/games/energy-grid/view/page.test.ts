@@ -4,7 +4,7 @@ import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIAMOND } from '../model/map'
-import { loadDifficulty } from '../model/storage'
+import { loadDifficulty, saveBestTime } from '../model/storage'
 import { layoutBoard, type Point } from './layout'
 import { setupEnergyGrid } from './page'
 
@@ -135,6 +135,7 @@ describe('energy grid view', () => {
 
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
+    localStorage.clear()
     visit('#energy-grid')
     choose('normal')
     visit('#energy-grid/diamond')
@@ -418,7 +419,22 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('dialog p')).toBe('Time 0:51')
+    expect(textOf('[data-time]')).toBe('Time 0:51')
+    expect(textOf('[data-new-best]')).toBe('')
+    expect(textOf('[data-previous-best]')).toBe('')
+  })
+
+  it('shows the best time of the chosen difficulty, in the list of maps and in the result', () => {
+    saveBestTime('diamond', 'normal', 162)
+    lose()
+    expect(textOf('[data-previous-best]')).toBe('Best time 2:42')
+
+    visit('#energy-grid')
+    const best = find(document, '[data-best="diamond"]')
+    expect(best.textContent).toBe('Best 2:42')
+
+    choose('hard')
+    expect(best.textContent).toBe('')
   })
 
   it.each([

@@ -46,6 +46,21 @@
   opacity: 0;
 }
 
+/* Next to the name of the map. */
+[data-page="energy-grid"] .button {
+  gap: 0.5rem;
+}
+
+[data-best] {
+  font-weight: 400;
+}
+
+/* No room for a best time that there is not. */
+[data-best]:empty,
+[data-result] p:empty {
+  display: none;
+}
+
 @media (min-width: 22.5rem) {
   [data-difficulties] {
     grid-template-columns: repeat(4, 1fr);

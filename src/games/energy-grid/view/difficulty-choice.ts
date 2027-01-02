@@ -8,8 +8,14 @@ export interface DifficultyChoice {
   readonly difficulty: Difficulty
 }
 
-/** Shows the difficulty of last time as chosen, and then follows and saves the choice. */
-export function createDifficultyChoice(fieldset: HTMLElement): DifficultyChoice {
+/**
+ * Shows the difficulty of last time as chosen, and then follows and saves the choice. Calls onChange
+ * after each change.
+ */
+export function createDifficultyChoice(
+  fieldset: HTMLElement,
+  onChange?: () => void,
+): DifficultyChoice {
   const state = { difficulty: loadDifficulty() }
   for (const input of fieldset.querySelectorAll('input')) {
     input.checked = input.value === state.difficulty
@@ -17,6 +23,7 @@ export function createDifficultyChoice(fieldset: HTMLElement): DifficultyChoice 
       if (!isDifficulty(input.value)) return
       state.difficulty = input.value
       saveDifficulty(input.value)
+      onChange?.()
     })
   }
   return state

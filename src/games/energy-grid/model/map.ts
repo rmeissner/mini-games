@@ -56,9 +56,15 @@ export interface MapNode {
 /** Connects two nodes, given by their index. Energy can travel in both directions. */
 export type Path = readonly [number, number]
 
-export interface GameMap {
+export interface Grid {
   readonly nodes: readonly MapNode[]
   readonly paths: readonly Path[]
+}
+
+/** A grid that can be chosen to play on. */
+export interface GameMap extends Grid {
+  /** Names it in its address and for its best times, so it must not change. */
+  readonly id: string
 }
 
 /**
@@ -111,6 +117,7 @@ function centerNode(column: number, row: number): MapNode {
 }
 
 export const DIAMOND: GameMap = {
+  id: 'diamond',
   nodes: [
     mainNode(1, 0, COMPUTER), // 0
     outerNode(0.5, 1), // 1

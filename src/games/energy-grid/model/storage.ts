@@ -1,9 +1,10 @@
-// Keeps what the player chose on the device. Storage can be unavailable, full or hold anything, so
+// Keeps the chosen difficulty and the best times on the device. Storage can be unavailable, full or hold anything, so
 // none of these functions throws: without it, nothing is there after a restart.
 
 import { type Difficulty, isDifficulty } from './difficulty'
 
 const KEY = 'energy-grid-difficulty'
+const BEST_KEY = 'energy-grid-best-times'
 
 /** The difficulty that was chosen last, or else normal. */
 export function loadDifficulty(): Difficulty {
@@ -21,4 +22,40 @@ export function saveDifficulty(difficulty: Difficulty): void {
   } catch {
     // It still holds until the app is closed.
   }
+}
+
+/** The fastest win in whole seconds, or undefined if there is none. */
+export function loadBestTime(map: string, difficulty: Difficulty): number | undefined {
+  const time = loadBestTimes()[keyOf(map, difficulty)]
+  return typeof time === 'number' && Number.isFinite(time) && time >= 0 ? time : undefined
+}
+
+/**
+ * Saves the seconds of a win if they beat the best time, counted in whole seconds as shown.
+ * Returns whether they were saved as the new best time.
+ */
+export function saveBestTime(map: string, difficulty: Difficulty, seconds: number): boolean {
+  const whole = Math.floor(seconds)
+  if (whole >= (loadBestTime(map, difficulty) ?? Infinity)) return false
+  try {
+    const times = { ...loadBestTimes(), [keyOf(map, difficulty)]: whole }
+    localStorage.setItem(BEST_KEY, JSON.stringify(times))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** All best times as they were saved, so the values are still to be checked. */
+function loadBestTimes(): Readonly<Record<string, unknown>> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}')
+    return typeof saved === 'object' && !Array.isArray(saved) ? (saved ?? {}) : {}
+  } catch {
+    return {}
+  }
+}
+
+function keyOf(map: string, difficulty: Difficulty): string {
+  return `${map}/${difficulty}`
 }
