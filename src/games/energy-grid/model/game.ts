@@ -13,7 +13,7 @@ import {
 } from './map'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
-import { type ReadonlyShield, Shield } from './shield'
+import { type ReadonlyShield, SHIELD, Shield } from './shield'
 import { STEP } from './step'
 import { shortestWay } from './way'
 
@@ -51,7 +51,7 @@ export class Game {
 
   /** Only a switch and waves need random numbers, from 0 to below 1. */
   constructor(map: Grid, random: () => number = Math.random) {
-    const { nodes, paths } = map
+    const { nodes, paths, shield = SHIELD } = map
     this.paths = paths
     this.switch = map.switch
     this.spawns = map.spawns ?? []
@@ -60,7 +60,7 @@ export class Game {
     const players = this.grid.flatMap((main) => {
       const { owner: player } = main
       return main.main && player !== null
-        ? [{ player, main, shield: new Shield(player, main) }]
+        ? [{ player, main, shield: new Shield(player, main, shield) }]
         : []
     })
     this.state = {
@@ -286,7 +286,7 @@ export class Game {
 
   /**
    * Tells each node how strong its links make it, as a node does not know the others. A link adds
-   * as much as its level is above 1, so several of them add up instead of multiplying.
+   * as much as its level is above 1, times its boost, so several of them add up instead of multiplying.
    */
   private applyLinks(): void {
     const strengths = this.grid.map(() => 1)
@@ -295,7 +295,7 @@ export class Game {
       if (linkedTo === null) continue
       // The other node may be lost, or link itself by now.
       if (this.canLink(node.index, linkedTo))
-        strengths[linkedTo] = (strengths[linkedTo] ?? 1) + node.level - 1
+        strengths[linkedTo] = (strengths[linkedTo] ?? 1) + (node.level - 1) * node.type.linkBoost
       else node.linkTo(null)
     }
     this.grid.forEach((node, index) => {

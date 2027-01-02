@@ -20,7 +20,9 @@ const type: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  shieldBonus: 0,
   link: false,
+  linkBoost: 1,
   choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }

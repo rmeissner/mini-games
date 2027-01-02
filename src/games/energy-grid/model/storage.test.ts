@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_POWER_UPS } from './power-ups'
 import {
   loadBestTime,
   loadBestWave,
   loadDifficulty,
+  loadSavings,
   loadSpeed,
   saveBestTime,
   saveBestWave,
   saveDifficulty,
+  saveSavings,
   saveSpeed,
 } from './storage'
 
@@ -89,6 +92,26 @@ describe('storage', () => {
     expect(saveBestWave(1)).toBe(true)
   })
 
+  it('keeps the collected energy and the power-ups', () => {
+    expect(loadSavings()).toEqual({ energy: 0, powerUps: NO_POWER_UPS })
+    const savings = { energy: 340, powerUps: { ...NO_POWER_UPS, capacity: 3 } }
+    saveSavings(savings)
+
+    expect(loadSavings()).toEqual(savings)
+  })
+
+  it.each([
+    ['', 0, {}],
+    ['null', 0, {}],
+    ['{"energy":-1,"powerUps":[]}', 0, {}],
+    ['{"energy":"5","powerUps":{"capacity":2.5,"armor":1}}', 0, { armor: 1 }],
+    ['{"energy":5,"powerUps":{"castLevel":9,"other":1}}', 5, { castLevel: 4 }],
+  ])('replaces only what is broken in the savings %s', (saved, energy, powerUps) => {
+    localStorage.setItem('energy-grid-savings', saved)
+
+    expect(loadSavings()).toEqual({ energy, powerUps: { ...NO_POWER_UPS, ...powerUps } })
+  })
+
   it('does without storage', () => {
     vi.stubGlobal('localStorage', undefined)
 
@@ -100,5 +123,7 @@ describe('storage', () => {
     expect(loadBestTime('diamond', 'easy')).toBeUndefined()
     expect(saveBestWave(12)).toBe(false)
     expect(loadBestWave()).toBeUndefined()
+    expect(() => saveSavings({ energy: 1, powerUps: NO_POWER_UPS })).not.toThrow()
+    expect(loadSavings().energy).toBe(0)
   })
 })

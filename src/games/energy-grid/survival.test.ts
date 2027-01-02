@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { WAVES } from './model/map'
-import { loadBestWave, saveBestWave } from './model/storage'
+import { NO_POWER_UPS } from './model/power-ups'
+import { loadBestWave, loadSavings, saveBestWave, saveSavings } from './model/storage'
 import { WAVE } from './model/waves'
 import { createSession } from './session'
 import { createSurvivalMatch, type SurvivalMatch } from './survival'
@@ -83,6 +84,26 @@ describe('survival match', () => {
 
     expect(session.state).toMatchObject({ newBest: false, previousBest: 99 })
     expect(loadBestWave()).toBe(99)
+  })
+
+  it('saves the collected energy with each wave and at the end', () => {
+    saveSavings({ energy: 100, powerUps: NO_POWER_UPS })
+    const { session } = start()
+    session.advance(3 * WAVE.every - 1)
+    const before = loadSavings().energy
+    expect(before).toBeLessThan(100 + Math.floor(session.state.game.collected))
+
+    session.advance(1.1)
+    expect(loadSavings().energy).toBeGreaterThan(before)
+    session.advance(1000)
+    expect(loadSavings().energy).toBe(100 + Math.floor(session.state.game.collected))
+  })
+
+  it('starts with the power-ups that you have', () => {
+    saveSavings({ energy: 0, powerUps: { ...NO_POWER_UPS, capacity: 1 } })
+    const { session } = start()
+
+    expect(session.state.game.nodes.find(({ main }) => main)?.capacity).toBeCloseTo(33)
   })
 
   it('starts over with the first wave', () => {

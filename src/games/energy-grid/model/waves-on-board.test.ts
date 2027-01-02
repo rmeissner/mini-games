@@ -14,7 +14,9 @@ const TYPE: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  shieldBonus: 0,
   link: false,
+  linkBoost: 1,
   choices: [],
 }
 
