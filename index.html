@@ -68,9 +68,17 @@
       <section data-page="energy-grid" hidden>
         <a class="back" href="/" data-back>‹ Mini Games</a>
         <h1 tabindex="-1">Energy Grid</h1>
-        <div class="menu">
-          <a class="button" href="#energy-grid/diamond">The diamond</a>
-        </div>
+        <fieldset data-difficulties>
+          <legend>Difficulty</legend>
+          <label><input type="radio" name="energy-grid-difficulty" value="easy" />Easy</label>
+          <label><input type="radio" name="energy-grid-difficulty" value="normal" />Normal</label>
+          <label><input type="radio" name="energy-grid-difficulty" value="hard" />Hard</label>
+          <label><input type="radio" name="energy-grid-difficulty" value="extreme" />Extreme</label>
+        </fieldset>
+        <h2>Map</h2>
+        <ul class="menu">
+          <li><a class="button" href="#energy-grid/diamond">The diamond</a></li>
+        </ul>
       </section>
       <section data-page="energy-grid-game" class="game" hidden>
         <header>

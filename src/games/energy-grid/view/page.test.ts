@@ -4,6 +4,7 @@ import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIAMOND } from '../model/map'
+import { loadDifficulty } from '../model/storage'
 import { layoutBoard, type Point } from './layout'
 import { setupEnergyGrid } from './page'
 
@@ -74,6 +75,10 @@ function openTypeChoice(): void {
   find(document, '[data-upgrade]').click()
 }
 
+function choose(difficulty: string): void {
+  find(document, `[data-difficulties] [value="${difficulty}"]`).click()
+}
+
 /** Long enough for the computer to win against a player who does nothing. */
 function lose(): void {
   wait(70)
@@ -131,6 +136,7 @@ describe('energy grid view', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(SIZE as DOMRect)
     visit('#energy-grid')
+    choose('normal')
     visit('#energy-grid/diamond')
     wait(0.1)
   })
@@ -147,6 +153,20 @@ describe('energy grid view', () => {
     expect(
       document.querySelector('[data-page="energy-grid"] [href="#energy-grid/diamond"]'),
     ).not.toBeNull()
+  })
+
+  it('plays on the chosen difficulty, and saves it', () => {
+    // Long enough for the computer to win on normal, but not on easy.
+    wait(54)
+    expect(button().textContent).toBe('Play again')
+
+    visit('#energy-grid')
+    choose('easy')
+    visit('#energy-grid/diamond')
+    wait(54)
+
+    expect(button().textContent).toBe('Pause')
+    expect(loadDifficulty()).toBe('easy')
   })
 
   it('shows the energy of all nodes at the start', () => {
