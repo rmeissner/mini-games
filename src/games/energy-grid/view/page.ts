@@ -5,7 +5,7 @@ import './energy-grid.css'
 import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
-import { createSession, type Session, type SessionState, selectedNode } from '../session'
+import { createSession, type SessionState, selectedNode } from '../session'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
@@ -15,6 +15,7 @@ import { createMapList, ENTRIES, hashOf, openMap } from './map-list'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { renderShieldButton } from './shield-button'
+import { createTimeControls } from './time-controls'
 import { createTypeChoice } from './type-choice'
 import { createVibration } from './vibration'
 
@@ -30,10 +31,10 @@ export function setupEnergyGrid(): Page[] {
   const heading = find(page, 'h1')
   const canvas = find<HTMLCanvasElement>(page, 'canvas')
   const time = find(page, '[role="timer"]')
-  const button = find<HTMLButtonElement>(page, '[data-pause]')
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const shield = find<HTMLButtonElement>(page, '[data-shield]')
+  const restart = find<HTMLButtonElement>(page, '[data-restart]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const startPage = find(document, '[data-page="energy-grid"]')
   const showBestTimes = createMapList(find(startPage, '[data-maps]'))
@@ -41,6 +42,7 @@ export function setupEnergyGrid(): Page[] {
   const session = createSession({ onChange: render })
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
+  const renderTimeControls = createTimeControls(find(page, '.time-controls'), session)
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const vibrate = createVibration()
   const glow = createGlow()
@@ -56,10 +58,11 @@ export function setupEnergyGrid(): Page[] {
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
     canvas.classList.toggle('paused', session.state.paused)
     setText(time, formatTime(session.state.time * 1000))
-    setText(button, labelOf(session.state))
+    renderTimeControls(session.state)
     renderUpgrade(upgrade, session.state)
     renderLink(link, session.state)
     renderShieldButton(shield, session.state)
+    restart.hidden = session.state.game.winner === null
     renderResult(dialog, session.state)
     renderTypeChoice(session.state)
   }
@@ -93,10 +96,14 @@ export function setupEnergyGrid(): Page[] {
     }
   }
 
-  button.addEventListener('click', () => pressButton(session))
   upgrade.addEventListener('click', session.upgrade)
   link.addEventListener('click', session.toggleLink)
   shield.addEventListener('click', session.toggleShield)
+  restart.addEventListener('click', () => {
+    session.restart()
+    // The button that had the focus is hidden now.
+    heading.focus()
+  })
   find(dialog, '[data-play-again]').addEventListener('click', session.restart)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)
@@ -115,7 +122,9 @@ export function setupEnergyGrid(): Page[] {
   ]
 }
 
+/** Gives its place to "Play again" once the game is over. */
 function renderUpgrade(button: HTMLButtonElement, state: SessionState): void {
+  button.hidden = state.game.winner !== null
   button.disabled = !selectedNode(state)?.canUpgrade
 }
 
@@ -123,19 +132,6 @@ function renderUpgrade(button: HTMLButtonElement, state: SessionState): void {
 function renderLink(button: HTMLButtonElement, state: SessionState): void {
   button.hidden = !selectedNode(state)?.type.link
   button.setAttribute('aria-pressed', String(state.mode === 'link'))
-}
-
-/** What the pause button does now. */
-function labelOf({ game, paused }: SessionState): string {
-  if (game.winner !== null) return 'Play again'
-  return paused ? 'Continue' : 'Pause'
-}
-
-function pressButton(session: Session): void {
-  const { game, paused } = session.state
-  if (game.winner !== null) session.restart()
-  else if (paused) session.resume()
-  else session.pause()
 }
 
 /**
