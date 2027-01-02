@@ -27,6 +27,7 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): MapNode {
     armor: 0.1,
     upgradeCost: 1,
     kind: 'basic',
+    ballSpeed: 1,
     dischargeSpeed: 1,
     shield: false,
     shieldBonus: 0,

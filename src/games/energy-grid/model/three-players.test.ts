@@ -22,6 +22,7 @@ const TYPE: NodeType = {
   armor: 0,
   upgradeCost: 0.5,
   kind: 'basic',
+  ballSpeed: 1,
   dischargeSpeed: 1,
   shield: false,
   shieldBonus: 0,
