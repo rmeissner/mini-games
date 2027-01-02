@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
-import { DIAMOND } from '../model/map'
+import { DIAMOND, MAPS } from '../model/map'
 import { loadDifficulty, saveBestTime } from '../model/storage'
 import { layoutBoard, type Point } from './layout'
 import { setupEnergyGrid } from './page'
@@ -145,15 +145,30 @@ describe('energy grid view', () => {
   it('names only pages that index.html has', () => {
     const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
 
-    expect(pages).toHaveLength(2)
+    expect(pages).toHaveLength(1 + MAPS.length)
     expect(missing).toEqual([])
   })
 
-  it('leads from the start page to the diamond', () => {
+  it('leads from the start page to all maps', () => {
     expect(document.querySelector('[data-page="start"] [href="#energy-grid"]')).not.toBeNull()
-    expect(
-      document.querySelector('[data-page="energy-grid"] [href="#energy-grid/diamond"]'),
-    ).not.toBeNull()
+    const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-maps] a')]
+    expect(links.map(({ textContent }) => textContent.trim())).toEqual(MAPS.map(({ name }) => name))
+    expect(links.map(({ hash }) => hash)).toEqual(pages.slice(1).map(({ hash }) => hash))
+  })
+
+  it('starts a new game on the map that is opened', () => {
+    wait(5)
+    visit('#energy-grid/intro')
+    wait(0.1)
+
+    expect(textOf('h1')).toBe('Intro')
+    expect(textOf('[role="timer"]')).toBe('0:00')
+    expect(numbers).toEqual(['10', '5', '5', '5', '5', '5', '5', '10'])
+
+    lose()
+    find(document, '[data-play-again]').click()
+    wait(0.1)
+    expect(numbers).toHaveLength(8)
   })
 
   it('plays on the chosen difficulty, and saves it', () => {
@@ -430,7 +445,7 @@ describe('energy grid view', () => {
     expect(textOf('[data-previous-best]')).toBe('Best time 2:42')
 
     visit('#energy-grid')
-    const best = find(document, '[data-best="diamond"]')
+    const best = find(document, '[href="#energy-grid/diamond"] small')
     expect(best.textContent).toBe('Best 2:42')
 
     choose('hard')

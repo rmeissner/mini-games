@@ -57,9 +57,9 @@ export interface SessionState {
 
 export interface Session {
   readonly state: SessionState
-  /** Starts a new game on this difficulty. */
-  start(difficulty: Difficulty): void
-  /** Starts a new game on the same difficulty. */
+  /** Starts a new game on this map and difficulty. */
+  start(map: GameMap, difficulty: Difficulty): void
+  /** Starts a new game on the same map and difficulty. */
   restart(): void
   /** The finger went down on a node, given by its index, or on an empty place with null. */
   press(node: number | null): void
@@ -102,7 +102,7 @@ export function createSession({
   difficulty = 'normal',
   onChange,
 }: SessionOptions = {}): Session {
-  let current = difficulty
+  let current = { map, difficulty }
   let game = new Game(map)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
@@ -118,15 +118,15 @@ export function createSession({
   /** Whether the finger has left the node during the drag, which ends the hold. */
   let hasLeft = false
   /** The game time of the next move of the computer. */
-  let nextMove = STRATEGIES[current].moveEvery
+  let nextMove = STRATEGIES[current.difficulty].moveEvery
 
-  function start(next: Difficulty): void {
-    current = next
+  function start(map: GameMap, difficulty: Difficulty): void {
+    current = { map, difficulty }
     restart()
   }
 
   function restart(): void {
-    game = new Game(map)
+    game = new Game(current.map)
     state.game = game
     endSelection()
     state.choosing = undefined
@@ -136,7 +136,7 @@ export function createSession({
     state.newBest = false
     state.previousBest = undefined
     state.meetings = []
-    nextMove = STRATEGIES[current].moveEvery
+    nextMove = STRATEGIES[current.difficulty].moveEvery
     changed()
   }
 
@@ -293,8 +293,9 @@ export function createSession({
 
   /** Records the time if you have won, and opens the result. */
   function finish(): void {
-    state.previousBest = loadBestTime(map.id, current)
-    state.newBest = game.winner === YOU && saveBestTime(map.id, current, state.time)
+    const { map, difficulty } = current
+    state.previousBest = loadBestTime(map.id, difficulty)
+    state.newBest = game.winner === YOU && saveBestTime(map.id, difficulty, state.time)
     state.resultOpen = true
   }
 
@@ -313,7 +314,7 @@ export function createSession({
    * time, however long the frames are. Returns where balls met in all parts.
    */
   function run(seconds: number): Meeting[] {
-    const strategy = STRATEGIES[current]
+    const strategy = STRATEGIES[current.difficulty]
     const meetings: Meeting[] = []
     let left = seconds
     while (left > 0 && game.winner === null) {

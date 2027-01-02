@@ -14,7 +14,7 @@ export interface DifficultyChoice {
  */
 export function createDifficultyChoice(
   fieldset: HTMLElement,
-  onChange?: () => void,
+  onChange?: (difficulty: Difficulty) => void,
 ): DifficultyChoice {
   const state = { difficulty: loadDifficulty() }
   for (const input of fieldset.querySelectorAll('input')) {
@@ -23,7 +23,7 @@ export function createDifficultyChoice(
       if (!isDifficulty(input.value)) return
       state.difficulty = input.value
       saveDifficulty(input.value)
-      onChange?.()
+      onChange?.(input.value)
     })
   }
   return state
