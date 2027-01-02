@@ -1,6 +1,6 @@
 // The state of play, and the actions of the player. The view calls these and only reads the state.
 
-import type { Match } from './match'
+import type { Match, WaveProgress } from './match'
 import type { Meeting } from './model/ball'
 import type { ReadonlyGame } from './model/game'
 import { type NodeType, YOU } from './model/map'
@@ -55,8 +55,13 @@ export interface SessionState {
   readonly resultOpen: boolean
   /** Whether the finished game set a new best result. */
   readonly newBest: boolean
-  /** The best result from before the finished game, if there was one. In the arena, in seconds. */
+  /**
+   * The best result from before the finished game, if there was one: the seconds of the fastest win,
+   * or in Survival Mode the number of the last wave.
+   */
   readonly previousBest?: number
+  /** How far the waves have come. Only set in Survival Mode. */
+  readonly waves?: WaveProgress | undefined
   /** Where balls met in the last advance. Each advance has a new list. */
   readonly meetings: readonly Meeting[]
 }
@@ -119,6 +124,7 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
     speed: loadSpeed(),
     resultOpen: false,
     newBest: false,
+    waves: match.waves,
     meetings: [],
   }
   /** The node below the finger during a drag, or null for an empty place. */
@@ -149,6 +155,7 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
   /** Reports a change. What the drag does may have changed with it. */
   function changed(): void {
     if (state.drag) state.drag = aim(state.drag)
+    state.waves = match.waves
     onChange?.()
   }
 

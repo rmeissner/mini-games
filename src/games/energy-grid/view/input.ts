@@ -1,6 +1,6 @@
 // Follows a finger or the mouse on the board, and finds the nodes below it.
 
-import type { MapNode } from '../model/map'
+import type { Grid } from '../model/map'
 import type { Session } from '../session'
 import { layoutBoard, type Point } from './layout'
 
@@ -48,7 +48,7 @@ export function nodesAlong(
  */
 export function listenForDrags(
   canvas: HTMLCanvasElement,
-  nodes: () => readonly MapNode[],
+  grid: () => Pick<Grid, 'nodes' | 'spawns'>,
   session: Pick<Session, 'press' | 'dragTo' | 'release' | 'cancelDrag'>,
 ): () => Point {
   /** The pointer that is down. */
@@ -62,7 +62,7 @@ export function listenForDrags(
   function locate(event: PointerEvent) {
     const box = canvas.getBoundingClientRect()
     const point = { x: event.clientX - box.left, y: event.clientY - box.top }
-    return { point, ...layoutBoard(nodes(), box.width, box.height) }
+    return { point, ...layoutBoard(grid(), box.width, box.height) }
   }
 
   function follow(event: PointerEvent): void {

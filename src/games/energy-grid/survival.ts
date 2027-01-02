@@ -1,20 +1,10 @@
 // Survival Mode: waves come in without an end, and the number of the last one counts.
 
-import type { Match, Outcome } from './match'
+import type { Match, Outcome, WaveProgress } from './match'
 import { Game } from './model/game'
 import { loadBestWave, saveBestWave } from './model/storage'
 import { SURVIVAL_MAP } from './model/survival-map'
 import { createWave, WAVE, type WaveBall } from './model/waves'
-
-/** How far the waves have come. */
-export interface WaveProgress {
-  /** The number of the last wave that has started. 0 before the first one. */
-  readonly number: number
-  /** The game time in seconds at which the next wave starts. */
-  readonly nextAt: number
-  /** The indexes of the spawn points where the next wave will come in. */
-  readonly nextSpawns: readonly number[]
-}
 
 export interface SurvivalMatch extends Match {
   readonly waves: WaveProgress

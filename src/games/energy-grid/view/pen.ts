@@ -1,7 +1,7 @@
 // What all drawing functions share: the canvas, the colors and the places on the board.
 
 import type { ReadonlyGame } from '../model/game'
-import { COMPUTER, type Player, SECOND_COMPUTER, YOU } from '../model/map'
+import { COMPUTER, type Player, SECOND_COMPUTER, WAVES, YOU } from '../model/map'
 import type { DrawGlow } from './glow'
 import { type Layout, type Point, radiusOf } from './layout'
 
@@ -67,6 +67,7 @@ export function readColors(element: Element): Colors {
       [YOU]: readPlayer('you'),
       [COMPUTER]: readPlayer('computer'),
       [SECOND_COMPUTER]: readPlayer('second-computer'),
+      [WAVES]: readPlayer('waves'),
     },
   }
 }
@@ -77,8 +78,9 @@ export function colorsOf({ colors }: Pen, player: Player): PlayerColors {
   return own
 }
 
-export function centerOf({ centers }: Pen, node: number): Point {
-  return centers[node] ?? { x: 0, y: 0 }
+/** The middle of a node, or a spawn point, which are numbered after the nodes as in a ball. */
+export function centerOf({ centers, spawns }: Pen, place: number): Point {
+  return centers[place] ?? spawns[place - centers.length] ?? { x: 0, y: 0 }
 }
 
 /** The point on the way from one node to another, this far from the center of the first one. */

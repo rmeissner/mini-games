@@ -7,6 +7,9 @@
   --energy-grid-computer-fill: #be185d;
   --energy-grid-second-computer: #a3e635;
   --energy-grid-second-computer-fill: #4d7c0f;
+  /* The waves of Survival Mode are red. */
+  --energy-grid-waves: #f87171;
+  --energy-grid-waves-fill: #b91c1c;
   --energy-grid-path: #4f46e5;
   /* The part of the shield button that is not charged yet. */
   --energy-grid-uncharged: #4b5563;

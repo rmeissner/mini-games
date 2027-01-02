@@ -16,6 +16,7 @@ import {
 } from './draw-node'
 import { drawArrow, drawFingerLine, drawLinks, drawPaths, drawRoute } from './draw-path'
 import { drawShield } from './draw-shield'
+import { drawCollected, drawSpawns } from './draw-waves'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard, type Point } from './layout'
@@ -35,9 +36,10 @@ export function drawBoard(
   if (!context || width === 0 || height === 0) return
   fitCanvas(canvas, context, width, height)
 
-  const { game, drag } = state
+  const { game, drag, waves } = state
   const marks = marksOf(state)
-  const pen = { context, colors, game, glow, ...layoutBoard(game.nodes, width, height) }
+  const pen = { context, colors, game, glow, ...layoutBoard(game, width, height) }
+  if (waves) drawSpawns(pen, waves)
   drawPaths(pen, marks)
   if (marks) {
     drawRoute(pen, marks)
@@ -72,6 +74,7 @@ export function drawBoard(
   if (drag?.action === 'store') drawStopSign(pen, drag.from)
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const spark of effects.sparks) drawSpark(pen, spark)
+  if (waves) drawCollected(pen)
 }
 
 /**
