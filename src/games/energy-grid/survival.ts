@@ -2,7 +2,8 @@
 
 import type { Match, Outcome, WaveProgress } from './match'
 import { Game } from './model/game'
-import { loadBestWave, saveBestWave } from './model/storage'
+import { withPowerUps } from './model/power-ups'
+import { loadBestWave, loadSavings, saveBestWave, saveSavings } from './model/storage'
 import { SURVIVAL_MAP } from './model/survival-map'
 import { createWave, WAVE, type WaveBall } from './model/waves'
 
@@ -10,13 +11,15 @@ export interface SurvivalMatch extends Match {
   readonly waves: WaveProgress
 }
 
-/** Random numbers are from 0 to below 1. */
+/** You play with the power-ups that you have saved. Random numbers are from 0 to below 1. */
 export function createSurvivalMatch(random: () => number = Math.random): SurvivalMatch {
-  const game = new Game(SURVIVAL_MAP, random)
+  const game = new Game(withPowerUps(SURVIVAL_MAP, loadSavings().powerUps), random)
   let next = createNext(1)
   let waves: WaveProgress = { number: 0, nextAt: WAVE.every, nextSpawns: spawnsOf(next) }
   /** The balls of started waves that have not come in yet, with the game time at which they do. */
   let waiting: readonly { readonly at: number; readonly ball: WaveBall }[] = []
+  /** How much of the collected energy is saved already. */
+  let saved = 0
 
   function createNext(number: number): readonly WaveBall[] {
     return createWave(number, game.spawns.length, random)
@@ -42,9 +45,19 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
     waiting = [...waiting, ...next.map((ball) => ({ at: nextAt + ball.delay, ball }))]
     next = createNext(number + 1)
     waves = { number, nextAt: nextAt + WAVE.every, nextSpawns: spawnsOf(next) }
+    saveCollected()
+  }
+
+  /** Also during the game, so that leaving it costs at most the energy of the last wave. */
+  function saveCollected(): void {
+    const collected = Math.floor(game.collected)
+    const savings = loadSavings()
+    saveSavings({ ...savings, energy: savings.energy + collected - saved })
+    saved = collected
   }
 
   function finish(): Outcome {
+    saveCollected()
     const previousBest = loadBestWave()
     return { newBest: saveBestWave(waves.number), previousBest }
   }

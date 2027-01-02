@@ -36,7 +36,9 @@ const PRODUCING: NodeType = {
   kind: 'basic',
   dischargeSpeed: 1,
   shield: false,
+  shieldBonus: 0,
   link: false,
+  linkBoost: 1,
   choices: [],
 }
 const IDLE: NodeType = { ...PRODUCING, production: 0 }

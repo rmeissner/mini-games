@@ -1,7 +1,7 @@
 // How a shield looks that was cast on a node.
 
 import { COMPUTER, SECOND_COMPUTER } from '../model/map'
-import { type ReadonlyShield, SHIELD } from '../model/shield'
+import type { ReadonlyShield } from '../model/shield'
 import { setDashes } from './draw-node'
 import { centerOf, colorsOf, type Pen, radiusAt } from './pen'
 
@@ -10,7 +10,7 @@ import { centerOf, colorsOf, type Pen, radiusAt } from './pen'
  * out. Both have the color of its player, whoever owns the node. The ring has the pattern of the
  * player too, as the outline of a node has.
  */
-export function drawShield(pen: Pen, { player, node, left }: ReadonlyShield): void {
+export function drawShield(pen: Pen, { player, node, left, type }: ReadonlyShield): void {
   if (node === null) return
   const { context, unit } = pen
   const { x, y } = centerOf(pen, node)
@@ -31,7 +31,7 @@ export function drawShield(pen: Pen, { player, node, left }: ReadonlyShield): vo
     context.lineCap = 'round'
     setDashes(pen, length, 0.1, 0)
   }
-  const gone = 1 - left / SHIELD.lasts
+  const gone = 1 - left / type.lasts
   context.beginPath()
   context.arc(x, y, radius, (gone * 2 - 1 / 2) * Math.PI, (3 / 2) * Math.PI)
   context.stroke()

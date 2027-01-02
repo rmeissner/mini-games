@@ -3,12 +3,14 @@
 // there after a restart.
 
 import { type Difficulty, isDifficulty } from './difficulty'
+import { NO_POWER_UPS, POWER_UP_IDS, POWER_UPS, type PowerUps, type Savings } from './power-ups'
 import { isSpeed, type Speed } from './speed'
 
 const KEY = 'energy-grid-difficulty'
 const SPEED_KEY = 'energy-grid-speed'
 const BEST_KEY = 'energy-grid-best-times'
 const WAVE_KEY = 'energy-grid-best-wave'
+const SAVINGS_KEY = 'energy-grid-savings'
 
 /** The difficulty that was chosen last, or else normal. */
 export function loadDifficulty(): Difficulty {
@@ -89,14 +91,46 @@ export function saveBestWave(wave: number): boolean {
   }
 }
 
+/** The collected energy and the power-ups. Each number that is not valid counts as 0. */
+export function loadSavings(): Savings {
+  const { energy, powerUps } = loadRecord(SAVINGS_KEY)
+  return { energy: countOf(energy), powerUps: checkPowerUps(asRecord(powerUps)) }
+}
+
+export function saveSavings(savings: Savings): void {
+  try {
+    localStorage.setItem(SAVINGS_KEY, JSON.stringify(savings))
+  } catch {
+    // Then there is nothing to spend.
+  }
+}
+
+function checkPowerUps(saved: Readonly<Record<string, unknown>>): PowerUps {
+  const powerUps = { ...NO_POWER_UPS }
+  // A limit can be lower than when they were bought.
+  for (const id of POWER_UP_IDS) powerUps[id] = Math.min(countOf(saved[id]), POWER_UPS[id].limit)
+  return powerUps
+}
+
+function countOf(saved: unknown): number {
+  return typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0 ? saved : 0
+}
+
 /** All best times as they were saved, so the values are still to be checked. */
 function loadBestTimes(): Readonly<Record<string, unknown>> {
+  return loadRecord(BEST_KEY)
+}
+
+function loadRecord(key: string): Readonly<Record<string, unknown>> {
   try {
-    const saved = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}')
-    return typeof saved === 'object' && !Array.isArray(saved) ? (saved ?? {}) : {}
+    return asRecord(JSON.parse(localStorage.getItem(key) ?? '{}'))
   } catch {
     return {}
   }
+}
+
+function asRecord(saved: unknown): Readonly<Record<string, unknown>> {
+  return typeof saved === 'object' && saved !== null && !Array.isArray(saved) ? { ...saved } : {}
 }
 
 function keyOf(map: string, difficulty: Difficulty): string {

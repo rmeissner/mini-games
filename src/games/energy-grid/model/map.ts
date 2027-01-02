@@ -39,10 +39,24 @@ export interface NodeType {
    * of up to its level as its own.
    */
   readonly shield: boolean
+  /** How many levels higher than its own its shield counts. */
+  readonly shieldBonus: number
   /** Whether it can be linked to a node next to it, to make that one stronger. */
   readonly link: boolean
+  /** How much each of its levels above 1 adds to the strength of the node that it is linked to. */
+  readonly linkBoost: number
   /** What it can become with the first upgrade. Empty if it stays as it is. */
   readonly choices: readonly NodeType[]
+}
+
+/** The values of the shield that a player can cast on a node, see `Shield`. */
+export interface ShieldType {
+  /** The level that the main node needs. */
+  readonly level: number
+  /** How long a shield lasts, in seconds. */
+  readonly lasts: number
+  /** The seconds from one cast to the next. */
+  readonly every: number
 }
 
 /** A node as it is at the start of a game. */
@@ -83,6 +97,8 @@ export interface Grid {
   readonly switch?: Switch
   /** With these, you play against waves instead of computers, and the game ends once you lose. */
   readonly spawns?: readonly SpawnPoint[]
+  /** Only if the shield that players can cast differs from `SHIELD`. */
+  readonly shield?: ShieldType
 }
 
 /** A grid that can be chosen to play on. */
@@ -117,7 +133,9 @@ const COMMON: Omit<NodeType, 'capacity' | 'production'> = {
   armor: 0.2,
   dischargeSpeed: 1,
   shield: false,
+  shieldBonus: 0,
   link: false,
+  linkBoost: 1,
   choices: [],
 }
 

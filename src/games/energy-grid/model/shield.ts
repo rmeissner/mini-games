@@ -3,18 +3,11 @@
 // with the type of a node that is called shield.
 
 import type { ReadonlyBall } from './ball'
-import type { Player } from './map'
+import type { Player, ShieldType } from './map'
 import type { ReadonlyNode } from './node'
 import { STEP } from './step'
 
-export const SHIELD = {
-  /** The level that the main node needs. */
-  level: 5,
-  /** How long a shield lasts, in seconds. */
-  lasts: 5,
-  /** The seconds from one cast to the next. */
-  every: 60,
-}
+export const SHIELD: ShieldType = { level: 5, lasts: 5, every: 60 }
 
 /** All that changes during a game. Plain data, so it is easy to store. */
 interface ShieldState {
@@ -26,11 +19,13 @@ interface ShieldState {
 
 export class Shield {
   readonly player: Player
+  readonly type: ShieldType
   private readonly main: ReadonlyNode
   private readonly state: ShieldState = { node: null, age: 0 }
 
-  constructor(player: Player, main: ReadonlyNode) {
+  constructor(player: Player, main: ReadonlyNode, type: ShieldType) {
     this.player = player
+    this.type = type
     this.main = main
   }
 
@@ -41,17 +36,17 @@ export class Shield {
 
   /** The seconds that it still protects the node. */
   get left(): number {
-    return this.secondsUntil(SHIELD.lasts)
+    return this.secondsUntil(this.type.lasts)
   }
 
   /** The seconds until it can be cast again. */
   get wait(): number {
-    return this.secondsUntil(SHIELD.every)
+    return this.secondsUntil(this.type.every)
   }
 
   /** Whether the main node is strong enough for it. */
   get isUnlocked(): boolean {
-    return this.main.level >= SHIELD.level
+    return this.main.level >= this.type.level
   }
 
   get isReady(): boolean {

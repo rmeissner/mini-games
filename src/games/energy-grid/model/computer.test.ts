@@ -29,7 +29,9 @@ function node(owner: Player | null = null, energy = 0, capacity = 10): MapNode {
     kind: 'basic',
     dischargeSpeed: 1,
     shield: false,
+    shieldBonus: 0,
     link: false,
+    linkBoost: 1,
     choices: [],
   }
   return { column: 0, row: 0, main: false, type, owner, energy }

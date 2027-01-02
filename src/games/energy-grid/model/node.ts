@@ -80,8 +80,13 @@ export class EnergyNode implements MapNode {
 
   /** The share of the energy of an attack that the node loses. The rest is held off. */
   get damage(): number {
-    const shielded = this.type.shield ? this.level : 1
+    const shielded = this.type.shield ? this.shieldLevel : 1
     return 1 / (this.protection * shielded * this.state.strength)
+  }
+
+  /** The level that counts for its shield, if its type has one. */
+  private get shieldLevel(): number {
+    return this.level + this.type.shieldBonus
   }
 
   /** How many times its own amount the energy of the node holds off because of its armor. */
@@ -221,7 +226,7 @@ export class EnergyNode implements MapNode {
    */
   ownerOf({ player, energy }: Pick<Ball, 'player' | 'energy'>): Player {
     const { owner } = this
-    const isBlocked = this.type.shield && energy < this.level + ROUNDING
+    const isBlocked = this.type.shield && energy < this.shieldLevel + ROUNDING
     return isBlocked && owner !== null ? owner : player
   }
 
