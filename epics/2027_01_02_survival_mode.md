@@ -48,12 +48,12 @@ Each wave is stronger than the last one by a fixed factor. Four things change wi
 | | At first | Later |
 | --- | --- | --- |
 | Border nodes | 1 | one more every few waves, up to all 12 |
-| Simple energy | single ordinary balls with some distance | stays part of the waves |
-| Energy bundles | none | several ordinary balls right behind each other |
-| Discharges | none | one ball with much energy |
-| Discharge bundles | none | several discharges right behind each other |
+| Simple energy | balls with a charge of 1, at the ordinary speed | stays part of the waves |
+| Energy bundles | none | balls with a higher charge, at the ordinary speed, as towers with a higher level or links send them |
+| Discharges | none | fast balls, as from a cannon: 3 times the ordinary speed |
+| Discharge bundles | none | fast balls with a higher charge |
 
-The bundles and the discharges get larger from wave to wave. A wave has a limited number of balls. Above it, the balls get stronger instead of more, so that the board stays readable and fast.
+The charge of both bundles gets higher from wave to wave. A wave has a limited number of balls. Above it, the balls get stronger instead of more, so that the board stays readable and fast.
 
 ### Why you lose at some point
 
@@ -241,11 +241,11 @@ No phase can run in parallel, as most of them change the same files.
 
 ## Open Questions and Assumptions
 
-Decided with the user: power-ups are permanent, an overwhelmed tower gets neutral and the rest flies on, you start with only the main node, and waves come on a timer.
+Decided with the user: power-ups are permanent, an overwhelmed tower gets neutral and the rest flies on, you start with only the main node, and waves come on a timer. A bundle is one ball with a higher charge, and a discharge is a fast ball, as from a cannon.
 
 Assumptions:
 
-- "Simple energy" are ordinary balls one at a time, a "bundle" are several balls right behind each other, and a "discharge" is one strong ball, as when a node discharges.
+- A discharge that is not a bundle has a charge of 1, like simple energy. So at first only its speed is new.
 - All 18 nodes around the main node are equal. There are no center nodes.
 - Collected energy counts one to one.
 - There is no difficulty to choose, as the waves get harder anyway.
