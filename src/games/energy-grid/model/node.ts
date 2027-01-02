@@ -1,7 +1,8 @@
 // What a node holds, and what happens when it produces, sends or receives energy. A node does not
 // know where energy comes from.
 
-import { BALL_SPEED, Ball } from './ball'
+import { BALL_SPEED, Ball, type BallStart } from './ball'
+import { type EnergyKind, ORDINARY } from './energy-kind'
 import type { MapNode, NodeType, Player } from './map'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
@@ -78,10 +79,15 @@ export class EnergyNode implements MapNode {
     return this.type.production * this.output
   }
 
-  /** The share of the energy of an attack that the node loses. The rest is held off. */
+  /** The share of the energy of an ordinary attack that the node loses. The rest is held off. */
   get damage(): number {
-    const shielded = this.type.shield ? this.shieldLevel : 1
-    return 1 / (this.protection * shielded * this.state.strength)
+    return this.damageBy(ORDINARY)
+  }
+
+  private damageBy({ ignoresArmor, ignoresShields }: EnergyKind): number {
+    const armored = ignoresArmor ? 1 : this.protection
+    const shielded = this.type.shield && !ignoresShields ? this.shieldLevel : 1
+    return 1 / (armored * shielded * this.state.strength)
   }
 
   /** The level that counts for its shield, if its type has one. */
@@ -225,9 +231,11 @@ export class EnergyNode implements MapNode {
    * makes balls its own that would have no more than 1 left. An ordinary ball has the charge of the
    * level of its node, so this stops streams of nodes up to the level of the shield.
    */
-  ownerOf({ player, energy }: Pick<Ball, 'player' | 'energy'>): Player {
+  ownerOf(ball: Pick<BallStart, 'player' | 'energy' | 'kind'>): Player {
+    const { player, energy, kind = ORDINARY } = ball
     const { owner } = this
-    const isBlocked = this.type.shield && energy < this.shieldLevel + ROUNDING
+    const hasShield = this.type.shield && !kind.ignoresShields
+    const isBlocked = hasShield && energy < this.shieldLevel + ROUNDING
     return isBlocked && owner !== null ? owner : player
   }
 
@@ -262,9 +270,9 @@ export class EnergyNode implements MapNode {
    * what is left of it, which flies on. If an owned node cannot take it, it is neutral and empty.
    * Waves only attack players, so the energy of a neutral node counts only if it is a player's.
    */
-  withstand(amount: number): number {
+  withstand(amount: number, kind: EnergyKind): number {
     if (this.owner === null && this.charger === null) return amount
-    const rest = this.cancel(amount)
+    const rest = this.cancel(amount, kind)
     if (rest > 0) {
       this.reset()
       this.state.charger = null
@@ -310,8 +318,9 @@ export class EnergyNode implements MapNode {
   }
 
   /** Uses up stored energy against arriving energy, and returns what is left of the arriving one. */
-  private cancel(amount: number): number {
-    const { state, damage } = this
+  private cancel(amount: number, kind: EnergyKind = ORDINARY): number {
+    const { state } = this
+    const damage = this.damageBy(kind)
     // The stored energy holds off more than its own amount if the node has armor.
     const rest = amount - state.energy / damage
     if (rest > ROUNDING) {

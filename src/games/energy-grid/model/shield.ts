@@ -63,9 +63,12 @@ export class Shield {
     this.state.age += 1
   }
 
-  /** Whether a ball that has reached its node is stopped, which only those of its player are not. */
-  stops({ player, to }: Pick<ReadonlyBall, 'player' | 'to'>): boolean {
-    return to === this.node && player !== this.player
+  /**
+   * Whether a ball that has reached its node is stopped. Only those of its player get in, and energy
+   * that ignores shields.
+   */
+  stops({ player, to, kind }: Pick<ReadonlyBall, 'player' | 'to' | 'kind'>): boolean {
+    return to === this.node && player !== this.player && !kind.ignoresShields
   }
 
   private secondsUntil(seconds: number): number {
