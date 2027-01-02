@@ -9,7 +9,10 @@ export const BALL_SPEED = 1 / 5
 /** What a ball is when it starts. */
 export interface BallStart {
   readonly player: Player
-  /** The nodes at the ends of its path, by their index. */
+  /**
+   * The nodes at the ends of its path, by their index. A ball that comes in from a spawn point
+   * starts at the number of nodes plus the index of that point.
+   */
   readonly from: number
   readonly to: number
   /** The nodes after `to` that it heads for, one after another. */
@@ -62,13 +65,13 @@ export class Ball implements BallStart {
   }
 
   /**
-   * The ball on the next path of its route, with the same energy and speed, or null if its route
-   * ends here.
+   * The ball on the next path of its route, with the same speed and by default the same energy, or
+   * null if its route ends here.
    */
-  passOn(): Ball | null {
+  passOn(energy: number = this.energy): Ball | null {
     const [to, ...onward] = this.onward
     if (to === undefined) return null
-    const { player, energy, speed } = this
+    const { player, speed } = this
     // It starts at 0, not with the rest of the last step: further on, it could already be behind a
     // ball of another player that is about to arrive here, and the two would miss each other.
     return new Ball({ player, from: this.to, to, onward, energy, speed })

@@ -9,6 +9,13 @@ import { STEP } from './step'
 /** A node that sends gives off a ball at most once in this many steps. */
 const SEND_STEPS = 30
 
+/**
+ * Up to this level, each level of armor takes a share off the damage that is left. What the node
+ * holds off then grows by a factor, which no wave could beat in the end. So above it, each level
+ * only adds as much as the last one did.
+ */
+const LAST_FULL_ARMOR = 5
+
 /** All that changes during a game. Plain data, so it is easy to store. */
 interface NodeState {
   type: NodeType
@@ -73,9 +80,16 @@ export class EnergyNode implements MapNode {
 
   /** The share of the energy of an attack that the node loses. The rest is held off. */
   get damage(): number {
-    const armored = (1 - this.type.armor) ** (this.level - 1)
-    const shielded = this.type.shield ? armored / this.level : armored
-    return shielded / this.state.strength
+    const shielded = this.type.shield ? this.level : 1
+    return 1 / (this.protection * shielded * this.state.strength)
+  }
+
+  /** How many times its own amount the energy of the node holds off because of its armor. */
+  private get protection(): number {
+    const factor = 1 / (1 - this.type.armor)
+    const full = Math.min(this.level, LAST_FULL_ARMOR)
+    const last = factor ** (full - 1)
+    return last + (this.level - full) * (last - last / factor)
   }
 
   get owner(): Player | null {
@@ -238,6 +252,19 @@ export class EnergyNode implements MapNode {
   }
 
   /**
+   * Energy of a wave arrives at the node. It is used up like an attack, but is not stored. Returns
+   * what is left of it, which flies on. If that is more than 0, the node is neutral and empty.
+   */
+  withstand(amount: number): number {
+    const rest = this.cancel(amount)
+    if (rest > 0) {
+      this.reset()
+      this.state.charger = null
+    }
+    return rest
+  }
+
+  /**
    * Makes the node neutral if it belongs to a player who is out of the game. Its energy is then
    * nobody's, also that of the player in a neutral node. What does not fit at level 1 is lost.
    */
@@ -300,5 +327,6 @@ export type ReadonlyNode = Omit<
   | 'discharge'
   | 'upgrade'
   | 'receive'
+  | 'withstand'
   | 'release'
 >
