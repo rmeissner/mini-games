@@ -147,15 +147,22 @@ export interface Meeting {
   readonly progress: number
 }
 
+/** A ball that has no energy left, and where it lost the last of it. */
+export interface UsedUp {
+  readonly ball: Ball
+  readonly at: Meeting
+}
+
 /**
- * Moves the balls by the given time. Returns those that are left, and where balls met on the way.
- * Balls that met have lost energy, and those without any are gone.
+ * Moves the balls by the given time. Returns those that are left, where balls met on the way, and
+ * which ones were used up there.
  */
 export function moveBalls(
   balls: readonly Ball[],
   seconds: number,
-): { balls: Ball[]; meetings: Meeting[] } {
+): { balls: Ball[]; meetings: Meeting[]; usedUp: UsedUp[] } {
   const meetings: Meeting[] = []
+  const usedUp: UsedUp[] = []
   for (const { time, first, second } of findMeetings(balls, seconds)) {
     // An earlier meeting may have used one of them up.
     if (first.energy === 0 || second.energy === 0) continue
@@ -164,12 +171,14 @@ export function moveBalls(
     if (first.energy === 0) affectBall(second, first.kind)
     if (second.energy === 0) affectBall(first, second.kind)
     const { from, to, progress, speed } = first
-    meetings.push({ from, to, progress: progress + speed * time })
+    const at = { from, to, progress: progress + speed * time }
+    meetings.push(at)
+    for (const ball of [first, second]) if (ball.energy === 0) usedUp.push({ ball, at })
   }
   const left = balls.filter((ball) => ball.energy > 0)
   for (const ball of left) ball.move(seconds)
   // Poison may have taken the last energy.
-  return { balls: left.filter((ball) => ball.energy > 0), meetings }
+  return { balls: left.filter((ball) => ball.energy > 0), meetings, usedUp }
 }
 
 /** The pairs of balls that meet within the given time, the earliest first. */
