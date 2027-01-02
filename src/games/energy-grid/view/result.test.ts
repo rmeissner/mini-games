@@ -19,6 +19,7 @@ it.each([
     mode: 'send',
     time: 75.5,
     paused: false,
+    speed: 'normal',
     resultOpen: true,
     newBest,
     previousBest,
