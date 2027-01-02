@@ -5,6 +5,9 @@ export type Player = number
 
 export const YOU: Player = 0
 export const COMPUTER: Player = 1
+export const SECOND_COMPUTER: Player = 2
+/** Without a node on a map, a computer does nothing there. */
+export const COMPUTERS: readonly Player[] = [COMPUTER, SECOND_COMPUTER]
 
 /** What a node is, e.g. to show its sign and name. Nodes without a choice stay basic. */
 export type NodeKind = 'basic' | 'defense' | 'cannon' | 'shield' | 'link'
@@ -200,5 +203,46 @@ const SWITCH: GameMap = {
   },
 }
 
+/**
+ * You against two computers, who also fight each other. The map looks the same from each main node:
+ * two nodes next to it, each of which leads to another player, and all of these around the center.
+ *
+ * A computer takes the first node if several are equally easy to take. So the nodes that lead to the
+ * next player come first, as both others would else attack the same player.
+ */
+const THREE_WAY: GameMap = {
+  id: 'three-way',
+  name: '3 way',
+  nodes: [
+    mainNode(0, 0, COMPUTER), // 0
+    mainNode(2, 0, SECOND_COMPUTER), // 1
+    outerNode(0.5, 1), // 2, from 0 to 1
+    outerNode(2, 2), // 3, from 1 to 9
+    outerNode(0.5, 3), // 4, from 9 to 0
+    centerNode(1, 2), // 5
+    outerNode(0, 2), // 6, from 0 to 9
+    outerNode(1.5, 1), // 7, from 1 to 0
+    outerNode(1.5, 3), // 8, from 9 to 1
+    mainNode(1, 4, YOU), // 9
+  ],
+  paths: [
+    [0, 2],
+    [0, 6],
+    [1, 3],
+    [1, 7],
+    [4, 9],
+    [8, 9],
+    [2, 7],
+    [3, 8],
+    [4, 6],
+    [2, 5],
+    [3, 5],
+    [4, 5],
+    [5, 6],
+    [5, 7],
+    [5, 8],
+  ],
+}
+
 /** All maps, in the order in which they are offered. */
-export const MAPS: readonly GameMap[] = [INTRO, DIAMOND, SWITCH]
+export const MAPS: readonly GameMap[] = [INTRO, DIAMOND, SWITCH, THREE_WAY]

@@ -226,13 +226,8 @@ export class EnergyNode implements MapNode {
     }
     const rest = state.charger === player ? amount : this.cancel(amount)
     if (rest === 0) return
-    state.owner = null
-    state.route = []
-    state.linkedTo = null
-    // All before it is filled, as its capacity depends on these.
-    state.level = 1
-    state.strength = 1
-    state.type = this.basicType
+    // Before it is filled, as its capacity depends on this.
+    this.reset()
     state.charger = player
     this.fill(rest)
     if (this.isFull) {
@@ -240,6 +235,29 @@ export class EnergyNode implements MapNode {
       state.charger = null
       state.energy = this.capacity * this.type.kept
     }
+  }
+
+  /**
+   * Makes the node neutral if it belongs to a player who is out of the game. Its energy is then
+   * nobody's, also that of the player in a neutral node. What does not fit at level 1 is lost.
+   */
+  release(player: Player): void {
+    const { state } = this
+    if (state.owner === player) this.reset()
+    else if (state.charger !== player) return
+    state.charger = null
+    state.energy = Math.min(this.energy, this.capacity)
+  }
+
+  /** Makes the node neutral, as it was at the start, but leaves its energy as it is. */
+  private reset(): void {
+    const { state } = this
+    state.owner = null
+    state.route = []
+    state.linkedTo = null
+    state.level = 1
+    state.strength = 1
+    state.type = this.basicType
   }
 
   /** Takes energy out to send it away. false, and nothing happens, if the node has too little. */
@@ -274,5 +292,13 @@ export class EnergyNode implements MapNode {
 /** A node for those who only read it. Only the game changes its nodes. */
 export type ReadonlyNode = Omit<
   EnergyNode,
-  'produce' | 'sendTo' | 'linkTo' | 'strengthen' | 'nextBall' | 'discharge' | 'upgrade' | 'receive'
+  | 'produce'
+  | 'sendTo'
+  | 'linkTo'
+  | 'strengthen'
+  | 'nextBall'
+  | 'discharge'
+  | 'upgrade'
+  | 'receive'
+  | 'release'
 >

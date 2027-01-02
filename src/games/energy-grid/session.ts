@@ -4,7 +4,7 @@ import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
 import { type Difficulty, STRATEGIES } from './model/difficulty'
 import { Game, type ReadonlyGame } from './model/game'
-import { COMPUTER, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
+import { COMPUTERS, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 import { loadBestTime, saveBestTime } from './model/storage'
@@ -310,7 +310,7 @@ export function createSession({
   }
 
   /**
-   * Runs the game in parts that end when the computer moves, so that it moves at the same game
+   * Runs the game in parts that end when the computers move, so that they move at the same game
    * time, however long the frames are. Returns where balls met in all parts.
    */
   function run(seconds: number): Meeting[] {
@@ -324,7 +324,7 @@ export function createSession({
       left -= part
       // Adding fractions is not exact, so the time may be just short of the move.
       if (state.time > nextMove - ROUNDING) {
-        moveComputer(game, COMPUTER, strategy)
+        for (const computer of COMPUTERS) moveComputer(game, computer, strategy)
         nextMove += strategy.moveEvery
       }
     }
