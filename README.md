@@ -1,6 +1,6 @@
 # Mini Games
 
-Installable PWA with mobile mini games. It runs entirely in the browser, can be installed and works offline.
+Installable PWA with mobile mini games. It runs entirely in the browser, can be installed and works offline. The bottom of the start page shows which build is running and how old it is.
 
 ## Games
 
