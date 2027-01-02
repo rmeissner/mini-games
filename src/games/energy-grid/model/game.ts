@@ -1,6 +1,7 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
 import { Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
+import type { EnergyKind } from './energy-kind'
 import {
   type Grid,
   type NodeType,
@@ -33,7 +34,7 @@ interface GameState {
   switchOwner: Player | null
   /** The neighbors of the switch that it has no open path to. */
   closed: readonly number[]
-  /** The energy of all waves that came in, without what was left of it when you lost. */
+  /** The energy of all waves that came in or grew, without what was left of it when you lost. */
   waveEnergy: number
   /** The seconds that have passed but do not fill a step yet. */
   rest: number
@@ -184,14 +185,15 @@ export class Game {
    * Lets a ball of a wave come in at a spawn point, given by its index. It heads for your main node
    * on a shortest way.
    */
-  spawn(index: number, energy: number, speed?: number): void {
+  spawn(index: number, energy: number, speed?: number, kind?: EnergyKind): void {
     const { state } = this
     const to = this.spawns[index]?.node
     const main = state.players.find(({ player }) => player === YOU)?.main
     if (to === undefined || !main || state.winner !== null) return
     const from = this.grid.length + index
     const onward = shortestWay(this.paths, to, main.index, this.random)
-    state.balls = [...state.balls, new Ball({ player: WAVES, from, to, onward, energy, speed })]
+    const ball = new Ball({ player: WAVES, from, to, onward, energy, speed, kind })
+    state.balls = [...state.balls, ball]
     state.waveEnergy += energy
   }
 
@@ -233,6 +235,8 @@ export class Game {
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
     const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
+    // Only energy of waves grows.
+    this.state.waveEnergy += balls.reduce((total, { growth }) => total + growth * STEP, 0)
     const onPaths: Ball[] = []
     const arrived: Ball[] = []
     for (const ball of balls) {
@@ -327,7 +331,7 @@ export class Game {
       node.receive(owner, ball.energy)
       return null
     }
-    const rest = node.withstand(ball.energy)
+    const rest = node.withstand(ball.energy, ball.kind)
     if (rest === 0) return null
     const next = ball.passOn(rest)
     // It came through, so it was not destroyed.

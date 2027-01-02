@@ -1,5 +1,6 @@
 // The balls of energy on the paths: how they move, and how they cancel each other out.
 
+import { type EnergyKind, ORDINARY } from './energy-kind'
 import type { Player } from './map'
 import { ROUNDING } from './rounding'
 
@@ -18,6 +19,10 @@ export interface BallStart {
   /** The nodes after `to` that it heads for, one after another. */
   readonly onward?: readonly number[]
   readonly energy: number
+  /** Ordinary energy by default. */
+  readonly kind?: EnergyKind
+  /** The energy that it had on its first path. By default, this is its first path. */
+  readonly charge?: number
   /** In paths per second. */
   readonly speed?: number
   /** How far it has come, from 0 at the start to 1 at the end. */
@@ -35,15 +40,20 @@ export class Ball implements BallStart {
   readonly from: number
   readonly to: number
   readonly speed: number
+  readonly kind: EnergyKind
+  readonly charge: number
   readonly onward: readonly number[]
   private readonly state: BallState
 
   constructor(start: BallStart) {
     const { player, from, to, onward = [], energy, speed = BALL_SPEED, progress = 0 } = start
+    const { kind = ORDINARY, charge = energy } = start
     this.player = player
     this.from = from
     this.to = to
     this.speed = speed
+    this.kind = kind
+    this.charge = charge
     this.onward = onward
     this.state = { energy, progress }
   }
@@ -60,8 +70,14 @@ export class Ball implements BallStart {
     return this.progress >= 1 - ROUNDING
   }
 
+  /** The energy that it gains per second. */
+  get growth(): number {
+    return this.charge * this.kind.growth
+  }
+
   move(seconds: number): void {
     this.state.progress += this.speed * seconds
+    this.state.energy += this.growth * seconds
   }
 
   /**
@@ -71,10 +87,10 @@ export class Ball implements BallStart {
   passOn(energy: number = this.energy): Ball | null {
     const [to, ...onward] = this.onward
     if (to === undefined) return null
-    const { player, speed } = this
+    const { player, speed, kind, charge } = this
     // It starts at 0, not with the rest of the last step: further on, it could already be behind a
     // ball of another player that is about to arrive here, and the two would miss each other.
-    return new Ball({ player, from: this.to, to, onward, energy, speed })
+    return new Ball({ player, from: this.to, to, onward, energy, speed, kind, charge })
   }
 
   /** Takes the energy of the weaker ball from both. */
@@ -118,8 +134,9 @@ export function moveBalls(
     const { from, to, progress, speed } = first
     meetings.push({ from, to, progress: progress + speed * time })
   }
-  for (const ball of balls) ball.move(seconds)
-  return { balls: balls.filter((ball) => ball.energy > 0), meetings }
+  const left = balls.filter((ball) => ball.energy > 0)
+  for (const ball of left) ball.move(seconds)
+  return { balls: left, meetings }
 }
 
 /** The pairs of balls that meet within the given time, the earliest first. */
@@ -146,6 +163,7 @@ function findMeetings(balls: readonly Ball[], seconds: number) {
  */
 function meetingTime(first: Ball, second: Ball): number | null {
   if (first.player === second.player) return null
+  if (!first.kind.meetsBalls || !second.kind.meetsBalls) return null
   const sameWay = first.from === second.from && first.to === second.to
   const otherWay = first.from === second.to && first.to === second.from
   if (!sameWay && !otherWay) return null
