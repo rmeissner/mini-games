@@ -42,7 +42,7 @@ Special energy replaces a part of the bundles of a wave, with the same charge. "
 | --- | --- | --- |
 | 20 | Regenerating | Its charge grows while it flies. |
 | 25 | Armor piercing | Ignores the armor of towers. Shields work as usual. |
-| 30 | Spark | Once used up, it explodes. All balls nearby are gone, and towers nearby lose half of their energy. |
+| 30 | Spark | Once used up, it explodes. Your balls nearby are gone, and your towers nearby lose half of their energy. |
 | 35 | Shield piercing | Ignores shield towers and the shield that you cast. Armor works as usual. |
 | 40 | Poison | Infects what used it up. A ball then loses energy until it is gone, and a tower for a few seconds. |
 | 45 | Rust | The tower that uses it up loses a level. |
@@ -62,7 +62,7 @@ How often it comes:
 Exact rules:
 
 - **Regenerating:** the charge grows evenly, by a share of what it had when it came in. What it gains counts as collected too once it is destroyed.
-- **Spark:** the explosion reaches a bit more than half a path. So at a tower it does not reach the next one, and in the middle of a path it reaches both ends. It hits balls of both sides, so a spark that is used up early also removes other energy of the wave, which counts as collected. What an explosion removes does not explode, respawn or infect.
+- **Spark:** the explosion reaches a bit more than half a path. So at a tower it does not reach the next one, and in the middle of a path it reaches both ends. It only hits your energy, the other balls of the wave fly on.
 - **Respawn:** it comes back only once, as an ordinary bundle, and flies to your main tower on a shortest way. Without a neutral tower, it is gone. So holding the whole board protects you from it. Its second charge can be collected too.
 - **Poison:** a ball loses a tenth per second of what it had when it was infected. A tower loses a small share of its capacity per second. If it is infected again, the time starts over.
 - **Rust:** never below level 2, so a tower keeps its type. Energy that does not fit anymore is lost.
@@ -112,7 +112,7 @@ Power-ups that you have already are kept, as a missing number counts as 0.
 
 - **A class for each kind:** most kinds differ only in one value, so this would be many small files.
 - **Special energy on top of the wave instead of as a part of it:** every special wave would be a jump in strength, on top of its ability.
-- **Each explosion can set off the next one:** one hit could empty the whole board, which nobody can foresee.
+- **Explosions that also hit the energy of the waves:** a spark that is used up early would then help you.
 - **Respawn energy that comes back again and again:** a wave could then never end.
 - **Changing the cannon itself:** would change the arena too.
 
@@ -131,7 +131,7 @@ Power-ups that you have already are kept, as a missing number counts as 0.
 - Places: the exact places of waves 1 to 25, and at least 4 different ones after that.
 - Schedule: which waves are special, each kind at its first wave, and two and three kinds at once.
 - Each kind: its effect, and that the other protection still works as usual. Collected energy is right, also with energy that grows or comes back.
-- Aftermath: protected by your shield, taken by a shield tower, no tower is lost, and no chains.
+- Aftermath: protected by your shield, taken by a shield tower, no tower is lost, and an explosion leaves the energy of the waves alone.
 - The arena: nodes and balls keep their values.
 - Simulated runs: each run is lost, as today.
 
@@ -206,7 +206,7 @@ No phase can run in parallel with another one, as most of them change the same f
 
 ## Open Questions and Assumptions
 
-Decided with the user: ghost, rust and jammer are added to the six kinds from the request. Sparks and poison also affect towers, but softened. Respawn energy comes back once. The power-up makes the ordinary balls of cannons faster.
+Decided with the user: ghost, rust and jammer are added to the six kinds from the request. Sparks and poison also affect towers, but softened. Explosions only hit energy of the player. Respawn energy comes back once. The power-up makes the ordinary balls of cannons faster.
 
 Assumptions:
 
