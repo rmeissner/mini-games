@@ -1,7 +1,6 @@
 // Draws the board on the canvas. It only reads the state of the session. This file
 // decides the order, and each thing has its own file for how it looks, e.g. draw-node.ts.
 
-import { YOU } from '../model/map'
 import { canUse, type SessionState, selectedNode, targetOf } from '../session'
 import { drawBall, drawSpark } from './draw-ball'
 import {
@@ -87,9 +86,8 @@ function marksOf(state: SessionState): Marks | undefined {
   if (selected === undefined) return undefined
   const route = mode === 'link' ? [] : (drag?.route ?? selectedNode(state)?.route ?? [])
   const stops = [selected, ...route]
-  // A drag goes on from the last of its nodes that is yours.
-  const own = drag && stops.findLast((stop) => game.nodes[stop]?.owner === YOU)
-  const end = own ?? selected
+  // Only a drag goes on from the end of its route. Else, a new route starts at the node.
+  const end = (drag && stops.at(-1)) ?? selected
   const choices = game.nodes.flatMap(({ index }) =>
     !stops.includes(index) && canUse(state, end, index) ? [index] : [],
   )

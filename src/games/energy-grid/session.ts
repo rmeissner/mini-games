@@ -146,16 +146,10 @@ export function createSession({
     onChange?.()
   }
 
-  /** The drag with what letting go does now, as this, the owners and the paths may have changed. */
+  /** The drag with what letting go does now, as this and the paths may have changed. */
   function aim(drag: Drag): Drag {
-    const route = passable(game.openPart(drag.from, drag.route))
+    const route = game.openPart(drag.from, drag.route)
     return { ...drag, route, action: actionOf(drag, route) }
-  }
-
-  /** A route ends at the first node on it that is not yours, as the drag cannot go on behind it. */
-  function passable(route: readonly number[]): readonly number[] {
-    const end = route.findIndex((node) => game.nodes[node]?.owner !== YOU)
-    return end < 0 ? route : route.slice(0, end + 1)
   }
 
   function actionOf({ from, charge }: Drag, route: readonly number[]): Drag['action'] {
@@ -174,10 +168,8 @@ export function createSession({
     if (node === from) return []
     const index = route.indexOf(node)
     if (index >= 0) return route.slice(0, index + 1)
-    // Goes on from the last node that can, which drops what is behind it.
-    const kept = [from, ...route].findLastIndex(
-      (stop) => game.nodes[stop]?.owner === YOU && game.hasPath(stop, node),
-    )
+    // Goes on from the last node with a path to it, which drops what is behind that one.
+    const kept = [from, ...route].findLastIndex((stop) => game.hasPath(stop, node))
     return kept < 0 ? route : [...route.slice(0, kept), node]
   }
 
