@@ -66,8 +66,9 @@
   }
 }
 
+/* The board gets all of the height between the header and the buttons. */
 [data-page="energy-grid-game"] {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
 }
 
 /* As wide as the board, so that the time controls are above its corner. */
@@ -123,16 +124,7 @@
 
 [data-page="energy-grid-game"] canvas {
   width: min(100%, 34rem);
-  /* All of the screen between the header and the two rows of buttons. */
-  height: min(
-    50rem,
-    100dvh -
-    env(safe-area-inset-top) -
-    env(safe-area-inset-bottom) -
-    2rem -
-    88px -
-    4rem
-  );
+  height: min(100%, 50rem);
   /* Else the browser would scroll or zoom during a drag. */
   touch-action: none;
   /* Else holding a node could select text or open a callout. */
@@ -261,7 +253,7 @@
 /* Phones held sideways: header and buttons next to the board, which then gets the whole height. */
 @media (orientation: landscape) and (max-height: 30rem) {
   [data-page="energy-grid-game"] {
-    grid-template-columns: 6rem minmax(0, 34rem) 6rem;
+    grid-template: minmax(0, 1fr) / 6rem minmax(0, 34rem) 6rem;
     align-items: start;
     /* Ends with the columns, as the time and its controls are placed at the right end. */
     position: relative;
@@ -294,7 +286,7 @@
   [data-page="energy-grid-game"] canvas {
     grid-area: 1 / 2;
     width: 100%;
-    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 1rem);
+    height: 100%;
   }
 
   [data-page="energy-grid-game"] .buttons {
