@@ -85,6 +85,31 @@ button,
   display: grid;
 }
 
+/* As high as the screen, so that the build info is at the bottom. */
+main:has([data-page="start"]:not([hidden])) {
+  display: grid;
+  align-self: stretch;
+}
+
+[data-page="start"] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+[data-page="start"] .menu {
+  align-content: start;
+  width: 100%;
+  margin-top: 0;
+}
+
+[data-build] {
+  justify-self: center;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .button {
   display: inline-flex;
   justify-content: center;
