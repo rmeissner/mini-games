@@ -6,6 +6,7 @@ import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
 import { createSession, type Session, type SessionState, selectedNode } from '../session'
+import { renderBestTimes } from './best-times'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
@@ -32,7 +33,8 @@ export function setupEnergyGrid(): Page[] {
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
-  const choice = createDifficultyChoice(find(document, '[data-difficulties]'))
+  const startPage = find(document, '[data-page="energy-grid"]')
+  const choice = createDifficultyChoice(find(startPage, '[data-difficulties]'), showBestTimes)
   const session = createSession({ onChange: render })
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
@@ -65,8 +67,13 @@ export function setupEnergyGrid(): Page[] {
     if (fading && session.state.game.winner !== null) render()
   }
 
+  function showBestTimes(): void {
+    renderBestTimes(startPage, choice.difficulty)
+  }
+
   /** Starts a new game when the map is opened, and stops it when it is left. */
   function followAddress(): void {
+    showBestTimes()
     const open = location.hash === MAP_HASH
     if (open === (stop !== undefined)) return
     if (open) {

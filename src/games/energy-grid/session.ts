@@ -7,6 +7,7 @@ import { Game, type ReadonlyGame } from './model/game'
 import { COMPUTER, DIAMOND, type GameMap, type NodeType, YOU } from './model/map'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
+import { loadBestTime, saveBestTime } from './model/storage'
 
 /** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
 const DRAG_SPEED = 0.25
@@ -46,6 +47,10 @@ export interface SessionState {
   readonly paused: boolean
   /** Whether the result of the finished game is to be shown. */
   readonly resultOpen: boolean
+  /** Whether the finished game set a new best time. */
+  readonly newBest: boolean
+  /** The best time in seconds from before the finished game, if there was one. */
+  readonly previousBest?: number
   /** Where balls met in the last advance. Each advance has a new list. */
   readonly meetings: readonly Meeting[]
 }
@@ -97,7 +102,7 @@ export function createSession({
   difficulty = 'normal',
   onChange,
 }: SessionOptions = {}): Session {
-  let strategy = STRATEGIES[difficulty]
+  let current = difficulty
   let game = new Game(map)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
@@ -105,6 +110,7 @@ export function createSession({
     time: 0,
     paused: false,
     resultOpen: false,
+    newBest: false,
     meetings: [],
   }
   /** The node below the finger during a drag, or null for an empty place. */
@@ -112,10 +118,10 @@ export function createSession({
   /** Whether the finger has left the node during the drag, which ends the hold. */
   let hasLeft = false
   /** The game time of the next move of the computer. */
-  let nextMove = strategy.moveEvery
+  let nextMove = STRATEGIES[current].moveEvery
 
   function start(next: Difficulty): void {
-    strategy = STRATEGIES[next]
+    current = next
     restart()
   }
 
@@ -127,8 +133,10 @@ export function createSession({
     state.time = 0
     state.paused = false
     state.resultOpen = false
+    state.newBest = false
+    state.previousBest = undefined
     state.meetings = []
-    nextMove = strategy.moveEvery
+    nextMove = STRATEGIES[current].moveEvery
     changed()
   }
 
@@ -279,8 +287,15 @@ export function createSession({
     state.meetings = run(state.drag ? seconds * DRAG_SPEED : seconds)
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
-    if (game.winner !== null) state.resultOpen = true
+    if (game.winner !== null) finish()
     changed()
+  }
+
+  /** Records the time if you have won, and opens the result. */
+  function finish(): void {
+    state.previousBest = loadBestTime(map.id, current)
+    state.newBest = game.winner === YOU && saveBestTime(map.id, current, state.time)
+    state.resultOpen = true
   }
 
   /** Closes the ring while the finger holds the node, in real time. */
@@ -298,6 +313,7 @@ export function createSession({
    * time, however long the frames are. Returns where balls met in all parts.
    */
   function run(seconds: number): Meeting[] {
+    const strategy = STRATEGIES[current]
     const meetings: Meeting[] = []
     let left = seconds
     while (left > 0 && game.winner === null) {

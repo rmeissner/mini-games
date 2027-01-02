@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Game } from '../model/game'
-import { COMPUTER, type GameMap, type NodeType, YOU } from '../model/map'
+import { COMPUTER, type Grid, type NodeType, YOU } from '../model/map'
 import type { SessionState } from '../session'
 import { createEffects, type Effects } from './effects'
 
@@ -24,7 +24,7 @@ const type: NodeType = {
   choices: [],
 }
 const node = { column: 0, row: 0, main: true, type }
-const MAP: GameMap = {
+const MAP: Grid = {
   nodes: [
     { ...node, owner: YOU, energy: 5 },
     { ...node, main: false, type: { ...type, capacity: 2 }, owner: COMPUTER, energy: 0 },
@@ -36,7 +36,7 @@ const MAP: GameMap = {
 const PLACE = { from: 0, to: 1, progress: 0.5 }
 
 function stateOf(game: Game, meetings: SessionState['meetings'] = []): SessionState {
-  return { game, meetings, mode: 'send', time: 0, paused: false, resultOpen: false }
+  return { game, meetings, mode: 'send', time: 0, paused: false, resultOpen: false, newBest: false }
 }
 
 /** Effects that have seen the start of a game, and then a place where balls met. */
@@ -74,7 +74,7 @@ describe('energy grid effects', () => {
   })
 
   it('starts a pulse for an upgrade, and only one when that node is lost', () => {
-    const map: GameMap = {
+    const map: Grid = {
       ...MAP,
       nodes: [
         { ...node, owner: YOU, energy: 10 },
@@ -115,7 +115,7 @@ describe('energy grid effects', () => {
   it('shows nothing of an old game in a new one', () => {
     const { effects } = sparking()
     // The owner differs from that in the old game.
-    const map: GameMap = { ...MAP, nodes: MAP.nodes.toReversed() }
+    const map: Grid = { ...MAP, nodes: MAP.nodes.toReversed() }
 
     effects.follow(stateOf(new Game(map)))
 
