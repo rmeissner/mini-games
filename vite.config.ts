@@ -1,7 +1,22 @@
+import { execSync } from 'node:child_process'
+import { env } from 'node:process'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
+/** The commit that is built: Cloudflare names it, and everywhere else Git knows it. */
+function findCommit(): string {
+  if (env.WORKERS_CI_COMMIT_SHA) return env.WORKERS_CI_COMMIT_SHA
+  try {
+    return execSync('git rev-parse HEAD', { encoding: 'utf8', stdio: 'pipe' }).trim()
+  } catch {
+    // Without Git or outside of a repository, e.g. in a downloaded archive.
+    return 'unknown'
+  }
+}
+
 export default defineConfig({
+  // Part of the code, so it is about the version that runs, also offline.
+  define: { __BUILD__: { commit: findCommit(), time: Date.now() } },
   // Vitest empties style files by default, but the test of the themes reads them.
   test: { css: true },
   plugins: [
