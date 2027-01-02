@@ -332,7 +332,8 @@ export function createSession({ newMatch, onChange }: SessionOptions): Session {
       state.time += part
       left -= part
       // Adding fractions is not exact, so the time may be just short of the turn.
-      if (state.time > match.nextTurn - ROUNDING) match.takeTurn()
+      // Nothing happens anymore if the game has ended in this part.
+      if (game.winner === null && state.time > match.nextTurn - ROUNDING) match.takeTurn()
     }
     return meetings
   }

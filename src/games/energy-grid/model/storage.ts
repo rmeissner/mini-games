@@ -1,5 +1,6 @@
-// Keeps the chosen difficulty, the speed and the best times on the device. Storage can be unavailable, full or hold anything, so
-// none of these functions throws: without it, nothing is there after a restart.
+// Keeps the chosen difficulty, the speed and the best results on the device. Storage can be
+// unavailable, full or hold anything, so none of these functions throws: without it, nothing is
+// there after a restart.
 
 import { type Difficulty, isDifficulty } from './difficulty'
 import { isSpeed, type Speed } from './speed'
@@ -7,6 +8,7 @@ import { isSpeed, type Speed } from './speed'
 const KEY = 'energy-grid-difficulty'
 const SPEED_KEY = 'energy-grid-speed'
 const BEST_KEY = 'energy-grid-best-times'
+const WAVE_KEY = 'energy-grid-best-wave'
 
 /** The difficulty that was chosen last, or else normal. */
 export function loadDifficulty(): Difficulty {
@@ -60,6 +62,27 @@ export function saveBestTime(map: string, difficulty: Difficulty, seconds: numbe
   try {
     const times = { ...loadBestTimes(), [keyOf(map, difficulty)]: whole }
     localStorage.setItem(BEST_KEY, JSON.stringify(times))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The number of the last wave in the best run of Survival Mode, or undefined if there is none. */
+export function loadBestWave(): number | undefined {
+  try {
+    const wave = Number(localStorage.getItem(WAVE_KEY))
+    return Number.isSafeInteger(wave) && wave > 0 ? wave : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Saves the last wave of a run if it beats the best one. Returns whether it was saved. */
+export function saveBestWave(wave: number): boolean {
+  if (wave <= (loadBestWave() ?? 0)) return false
+  try {
+    localStorage.setItem(WAVE_KEY, String(wave))
     return true
   } catch {
     return false

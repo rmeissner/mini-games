@@ -2,9 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   loadBestTime,
+  loadBestWave,
   loadDifficulty,
   loadSpeed,
   saveBestTime,
+  saveBestWave,
   saveDifficulty,
   saveSpeed,
 } from './storage'
@@ -72,6 +74,21 @@ describe('storage', () => {
     },
   )
 
+  it('replaces the best wave only with a later one', () => {
+    expect(loadBestWave()).toBeUndefined()
+    expect(saveBestWave(0)).toBe(false)
+    expect(saveBestWave(12)).toBe(true)
+    expect(saveBestWave(12)).toBe(false)
+    expect(loadBestWave()).toBe(12)
+  })
+
+  it.each(['', 'null', '-1', '2.5', 'Infinity'])('replaces the broken best wave "%s"', (saved) => {
+    localStorage.setItem('energy-grid-best-wave', saved)
+
+    expect(loadBestWave()).toBeUndefined()
+    expect(saveBestWave(1)).toBe(true)
+  })
+
   it('does without storage', () => {
     vi.stubGlobal('localStorage', undefined)
 
@@ -81,5 +98,7 @@ describe('storage', () => {
     expect(loadSpeed()).toBe('normal')
     expect(saveBestTime('diamond', 'easy', 90)).toBe(false)
     expect(loadBestTime('diamond', 'easy')).toBeUndefined()
+    expect(saveBestWave(12)).toBe(false)
+    expect(loadBestWave()).toBeUndefined()
   })
 })
