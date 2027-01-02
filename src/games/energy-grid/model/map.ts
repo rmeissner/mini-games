@@ -8,6 +8,8 @@ export const COMPUTER: Player = 1
 export const SECOND_COMPUTER: Player = 2
 /** Without a node on a map, a computer does nothing there. */
 export const COMPUTERS: readonly Player[] = [COMPUTER, SECOND_COMPUTER]
+/** Who the energy of the waves belongs to. They never own a node. */
+export const WAVES: Player = 3
 
 /** What a node is, e.g. to show its sign and name. Nodes without a choice stay basic. */
 export type NodeKind = 'basic' | 'defense' | 'cannon' | 'shield' | 'link'
@@ -66,10 +68,21 @@ export interface Switch {
   readonly sides: readonly (readonly number[])[]
 }
 
+/** A place outside of the grid, where waves come in. It is no node, and nobody can send to it. */
+export interface SpawnPoint {
+  /** As in a node. It can be outside of the board. */
+  readonly column: number
+  readonly row: number
+  /** The index of the node that it leads to. */
+  readonly node: number
+}
+
 export interface Grid {
   readonly nodes: readonly MapNode[]
   readonly paths: readonly Path[]
   readonly switch?: Switch
+  /** With these, you play against waves instead of computers, and the game ends once you lose. */
+  readonly spawns?: readonly SpawnPoint[]
 }
 
 /** A grid that can be chosen to play on. */

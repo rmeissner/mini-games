@@ -1,11 +1,21 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
-import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
-import { type Grid, type NodeType, type Path, type Player, type Switch, YOU } from './map'
+import { Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
+import {
+  type Grid,
+  type NodeType,
+  type Path,
+  type Player,
+  type SpawnPoint,
+  type Switch,
+  WAVES,
+  YOU,
+} from './map'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
 import { type ReadonlyShield, Shield } from './shield'
 import { STEP } from './step'
+import { shortestWay } from './way'
 
 /** A player who is still in the game, with their main node and the shield that it can cast. */
 interface Contender {
@@ -23,23 +33,28 @@ interface GameState {
   switchOwner: Player | null
   /** The neighbors of the switch that it has no open path to. */
   closed: readonly number[]
+  /** The energy of all waves that came in, without what was left of it when you lost. */
+  waveEnergy: number
   /** The seconds that have passed but do not fill a step yet. */
   rest: number
 }
 
 export class Game {
   readonly paths: readonly Path[]
+  /** Where waves can come in. Empty in a game against computers. */
+  readonly spawns: readonly SpawnPoint[]
   /** The nodes for the game itself. Others get them from `nodes`, where they can only read. */
   private readonly grid: readonly EnergyNode[]
   private readonly switch: Switch | undefined
   private readonly random: () => number
   private readonly state: GameState
 
-  /** Only a switch needs random numbers, from 0 to below 1. */
+  /** Only a switch and waves need random numbers, from 0 to below 1. */
   constructor(map: Grid, random: () => number = Math.random) {
     const { nodes, paths } = map
     this.paths = paths
     this.switch = map.switch
+    this.spawns = map.spawns ?? []
     this.random = random
     this.grid = nodes.map((start, index) => new EnergyNode(start, index))
     const players = this.grid.flatMap((main) => {
@@ -48,7 +63,15 @@ export class Game {
         ? [{ player, main, shield: new Shield(player, main) }]
         : []
     })
-    this.state = { balls: [], players, winner: null, switchOwner: null, closed: [], rest: 0 }
+    this.state = {
+      balls: [],
+      players,
+      winner: null,
+      switchOwner: null,
+      closed: [],
+      waveEnergy: 0,
+      rest: 0,
+    }
   }
 
   get nodes(): readonly ReadonlyNode[] {
@@ -67,6 +90,14 @@ export class Game {
   /** null while the game is running. */
   get winner(): Player | null {
     return this.state.winner
+  }
+
+  /** The energy of the waves that was destroyed so far: all that is not on the board anymore. */
+  get collected(): number {
+    return this.balls.reduce(
+      (left, { player, energy }) => (player === WAVES ? left - energy : left),
+      this.state.waveEnergy,
+    )
   }
 
   /** Whether two nodes are connected, and the path is not closed. */
@@ -149,6 +180,21 @@ export class Game {
     if (this.winner === null && this.canShield(player, index)) this.shieldOf(player)?.cast(index)
   }
 
+  /**
+   * Lets a ball of a wave come in at a spawn point, given by its index. It heads for your main node
+   * on a shortest way.
+   */
+  spawn(index: number, energy: number, speed?: number): void {
+    const { state } = this
+    const to = this.spawns[index]?.node
+    const main = state.players.find(({ player }) => player === YOU)?.main
+    if (to === undefined || !main || state.winner !== null) return
+    const from = this.grid.length + index
+    const onward = shortestWay(this.paths, to, main.index, this.random)
+    state.balls = [...state.balls, new Ball({ player: WAVES, from, to, onward, energy, speed })]
+    state.waveEnergy += energy
+  }
+
   /** Moves the game forward by the given time, and returns where balls met in that time. */
   advance(seconds: number): readonly Meeting[] {
     const { state } = this
@@ -196,8 +242,11 @@ export class Game {
       if (next) onPaths.push(next)
       else arrived.push(ball)
     }
-    this.state.balls = onPaths
-    this.deliver(arrived)
+    // First what belongs to players, which can still help against a wave.
+    this.deliver(arrived.filter(({ player }) => player !== WAVES))
+    const waves = arrived.filter(({ player }) => player === WAVES)
+    const flyOn = waves.map((ball) => this.strike(ball)).filter((ball) => ball !== null)
+    this.state.balls = [...onPaths, ...flyOn]
     for (const { shield } of this.state.players) shield.step()
     this.turnSwitch()
     this.judge()
@@ -267,17 +316,39 @@ export class Game {
   }
 
   /**
+   * Hands a ball of a wave to the node that it has reached. What is left of it flies on, or null if
+   * that is nothing, or if this was your main node.
+   */
+  private strike(ball: Ball): Ball | null {
+    const node = this.grid[ball.to]
+    if (!node) return null
+    const owner = node.ownerOf(ball)
+    if (owner !== WAVES) {
+      node.receive(owner, ball.energy)
+      return null
+    }
+    const rest = node.withstand(ball.energy)
+    if (rest === 0) return null
+    const next = ball.passOn(rest)
+    // It came through, so it was not destroyed.
+    if (!next) this.state.waveEnergy -= rest
+    return next
+  }
+
+  /**
    * A player is out once their main node is not theirs anymore. The last one left wins. But without
    * you, the game is over at once, and one of the others counts as the winner. If the last ones fell
-   * at the same moment, you win.
+   * at the same moment, you win. Against waves, you play alone until you are out, and then they win.
    */
   private judge(): void {
     const { state } = this
     const left = state.players.filter(({ player, main }) => main.owner === player)
     const out = state.players.filter((contender) => !left.includes(contender))
     state.players = left
-    if (left.length < 2 || !left.some(({ player }) => player === YOU)) {
-      state.winner = left[0]?.player ?? YOU
+    const againstWaves = this.spawns.length > 0
+    const isOver = left.length < (againstWaves ? 1 : 2)
+    if (isOver || !left.some(({ player }) => player === YOU)) {
+      state.winner = left[0]?.player ?? (againstWaves ? WAVES : YOU)
       return
     }
     for (const { player } of out) {
@@ -290,7 +361,7 @@ export class Game {
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
 export type ReadonlyGame = Omit<
   Game,
-  'setRoute' | 'setLink' | 'discharge' | 'upgrade' | 'castShield' | 'advance'
+  'setRoute' | 'setLink' | 'discharge' | 'upgrade' | 'castShield' | 'spawn' | 'advance'
 >
 
 /** Energy that arrives at a node, and whose it is. */
