@@ -1,6 +1,7 @@
 // What a wave of Survival Mode contains. This only depends on its number and on random numbers.
 
 import { BALL_SPEED } from './ball'
+import { type EnergyKind, ORDINARY, SPECIAL } from './energy-kind'
 
 /** All values to balance the waves with. */
 export const WAVE = {
@@ -28,6 +29,8 @@ export const WAVE = {
   /** The most balls with a charge of 1, and the most bundles. Above, the bundles get stronger. */
   maxSingles: 8,
   maxBundles: 12,
+  /** In a special wave, one of this many bundles is special energy. */
+  specialShare: 2,
   /** The seconds between two balls that come in at the same place. */
   gap: 0.5,
 }
@@ -43,6 +46,26 @@ const ROUNDS = [
   { from: 23, places: 4 },
 ] as const
 
+/** The first wave with each kind of special energy, which has only this one. */
+const FIRST_SPECIAL: ReadonlyMap<number, EnergyKind> = new Map<number, EnergyKind>([
+  [20, SPECIAL.regenerating],
+  [25, SPECIAL.armorPiercing],
+  [30, SPECIAL.spark],
+  [35, SPECIAL.shieldPiercing],
+  [40, SPECIAL.poison],
+  [45, SPECIAL.rust],
+  [50, SPECIAL.respawn],
+  [52, SPECIAL.ghost],
+  [54, SPECIAL.jammer],
+])
+
+/** After that, the kinds are random. From a wave on, one of so many waves has so many kinds. */
+const RANDOM_SPECIAL = [
+  { from: 56, every: 2, kinds: 1 },
+  { from: 61, every: 1, kinds: 2 },
+  { from: 70, every: 1, kinds: 3 },
+] as const
+
 /** A ball of a wave, before it comes in. */
 export interface WaveBall {
   /** The index of the spawn point. */
@@ -52,6 +75,7 @@ export interface WaveBall {
   readonly energy: number
   /** In paths per second. */
   readonly speed: number
+  readonly kind: EnergyKind
 }
 
 /**
@@ -70,9 +94,16 @@ export function createWave(
     : Math.round(energy)
   const bundles = hasBundles ? chargesOf(energy - singles) : []
   const spawns = placesOf(number, spawnCount, random)
+  const special = specialOf(number, random)
   return [
-    ...withSpeeds(Array<number>(singles).fill(1), number >= WAVE.dischargesFrom),
-    ...withSpeeds(bundles, number >= WAVE.dischargeBundlesFrom),
+    ...withSpeeds(Array<number>(singles).fill(1), number >= WAVE.dischargesFrom).map((ball) => ({
+      ...ball,
+      kind: ORDINARY,
+    })),
+    ...withSpeeds(bundles, number >= WAVE.dischargeBundlesFrom).map((ball, index) => ({
+      ...ball,
+      kind: kindOfBundle(index, special),
+    })),
   ].map((ball, index) => ({
     ...ball,
     spawn: spawns[index % spawns.length] ?? 0,
@@ -90,6 +121,22 @@ function placesOf(number: number, spawnCount: number, random: () => number): num
   const { from, places } = round
   const first = number - from
   return Array.from({ length: places }, (_, index) => first + (index * spawnCount) / places)
+}
+
+/** The kinds of special energy that a wave has. Empty for an ordinary wave. */
+function specialOf(number: number, random: () => number): readonly EnergyKind[] {
+  const first = FIRST_SPECIAL.get(number)
+  if (first) return [first]
+  const rule = RANDOM_SPECIAL.findLast(({ from }) => number >= from)
+  if (!rule || (number - rule.from) % rule.every > 0) return []
+  const all = Object.values(SPECIAL)
+  return choose(rule.kinds, all.length, random).flatMap((index) => all[index] ?? [])
+}
+
+/** The special bundles are spread evenly, and have the kinds in turn. */
+function kindOfBundle(index: number, special: readonly EnergyKind[]): EnergyKind {
+  if (index % WAVE.specialShare > 0) return ORDINARY
+  return special[(index / WAVE.specialShare) % special.length] ?? ORDINARY
 }
 
 /** Splits the energy into equal bundles. With more energy, there are more and stronger ones. */

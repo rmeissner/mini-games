@@ -10,6 +10,16 @@
   /* The waves of Survival Mode are red. */
   --energy-grid-waves: #f87171;
   --energy-grid-waves-fill: #b91c1c;
+  /* Special energy of the waves. The sign on a ball is dark, so these have to be bright. */
+  --energy-grid-regenerating: #34d399;
+  --energy-grid-armor-piercing: #fb923c;
+  --energy-grid-spark: #fde047;
+  --energy-grid-shield-piercing: #a78bfa;
+  --energy-grid-poison: #bef264;
+  --energy-grid-rust: #d6a07a;
+  --energy-grid-respawn: #f0abfc;
+  --energy-grid-ghost: #f8fafc;
+  --energy-grid-jammer: #94a3b8;
   --energy-grid-path: #4f46e5;
   /* The part of the shield button that is not charged yet. */
   --energy-grid-uncharged: #4b5563;

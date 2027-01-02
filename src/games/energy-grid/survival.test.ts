@@ -35,7 +35,7 @@ describe('survival match', () => {
 
   it('starts the first wave right away', () => {
     const { session, waves } = start()
-    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [1] })
+    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [1], nextKinds: [] })
 
     session.advance(0.1)
     expect(session.state.game.balls).toHaveLength(1)

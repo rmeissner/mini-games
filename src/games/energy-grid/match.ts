@@ -1,5 +1,6 @@
 // What differs between the ways to play. The session runs each of them the same way.
 
+import type { EnergyKind } from './model/energy-kind'
 import type { Game } from './model/game'
 
 /** One game, with what happens in it besides the moves of the player. */
@@ -23,6 +24,8 @@ export interface WaveProgress {
   readonly nextAt: number
   /** The indexes of the spawn points where the next wave will come in. */
   readonly nextSpawns: readonly number[]
+  /** The kinds of special energy that it will have. Empty for an ordinary wave. */
+  readonly nextKinds: readonly EnergyKind[]
 }
 
 /** How a finished game compares with the ones before. */

@@ -5,7 +5,7 @@ import type { ReadonlyNode } from '../model/node'
 import { formatAmount } from './amount'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
-import { centerOf, colorsOf, FAINT_ROUTE, type Marks, type Pen, radiusAt } from './pen'
+import { centerOf, colorsOf, drawSign, FAINT_ROUTE, type Marks, type Pen, radiusAt } from './pen'
 import { SIGNS } from './signs'
 
 /** The share of the hold during which no ring is drawn yet. */
@@ -90,7 +90,6 @@ export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
   const y = center.y - radius * Math.SQRT1_2
   // Not smaller, as the sign could not be told apart anymore.
   const size = Math.max(7.5, radius * 0.36)
-  context.save()
   context.beginPath()
   context.arc(x, y, size, 0, 2 * Math.PI)
   context.fillStyle = colors.background
@@ -98,12 +97,7 @@ export function drawBadge(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.strokeStyle = colorsOf(pen, owner).outline
   context.lineWidth = unit * 0.02
   context.stroke()
-  // The sign is drawn in a box of 24 by 24.
-  context.translate(x - size * 0.7, y - size * 0.7)
-  context.scale((size * 1.4) / 24, (size * 1.4) / 24)
-  context.fillStyle = colors.text
-  context.fill(new Path2D(SIGNS[type.kind].path))
-  context.restore()
+  drawSign(pen, SIGNS[type.kind].path, { x, y }, size * 1.4, colors.text)
 }
 
 /**
