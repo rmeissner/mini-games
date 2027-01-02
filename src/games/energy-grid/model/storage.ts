@@ -1,9 +1,11 @@
-// Keeps the chosen difficulty and the best times on the device. Storage can be unavailable, full or hold anything, so
+// Keeps the chosen difficulty, the speed and the best times on the device. Storage can be unavailable, full or hold anything, so
 // none of these functions throws: without it, nothing is there after a restart.
 
 import { type Difficulty, isDifficulty } from './difficulty'
+import { isSpeed, type Speed } from './speed'
 
 const KEY = 'energy-grid-difficulty'
+const SPEED_KEY = 'energy-grid-speed'
 const BEST_KEY = 'energy-grid-best-times'
 
 /** The difficulty that was chosen last, or else normal. */
@@ -19,6 +21,24 @@ export function loadDifficulty(): Difficulty {
 export function saveDifficulty(difficulty: Difficulty): void {
   try {
     localStorage.setItem(KEY, difficulty)
+  } catch {
+    // It still holds until the app is closed.
+  }
+}
+
+/** The speed that was used last, or else normal. */
+export function loadSpeed(): Speed {
+  try {
+    const saved = localStorage.getItem(SPEED_KEY)
+    return isSpeed(saved) ? saved : 'normal'
+  } catch {
+    return 'normal'
+  }
+}
+
+export function saveSpeed(speed: Speed): void {
+  try {
+    localStorage.setItem(SPEED_KEY, speed)
   } catch {
     // It still holds until the app is closed.
   }

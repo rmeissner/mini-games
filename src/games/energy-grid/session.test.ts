@@ -12,7 +12,8 @@ import {
   type NodeType,
   YOU,
 } from './model/map'
-import { loadBestTime, saveBestTime } from './model/storage'
+import { SPEEDS, type Speed } from './model/speed'
+import { loadBestTime, saveBestTime, saveSpeed } from './model/storage'
 import { createSession, type Session, yourShield } from './session'
 
 // Nodes of the diamond.
@@ -808,6 +809,66 @@ describe('energy grid session', () => {
     session.resume()
     session.advance(3)
     expect(session.state.time).toBeCloseTo(3)
+  })
+
+  it.each<[Speed, number]>([
+    ['slow', 7],
+    ['normal', 10],
+    ['fast', 12],
+  ])('plays the same game on %s, but %i seconds of it in 10', (speed, seconds) => {
+    const normal = createSession()
+    normal.advance(seconds)
+    saveSpeed(speed)
+    const session = createSession()
+    for (let frame = 0; frame < 100; frame++) session.advance(0.1)
+
+    expect(session.state.time).toBeCloseTo(seconds)
+    expect(session.state.game.nodes.map(({ flow }) => flow)).toEqual(
+      normal.state.game.nodes.map(({ flow }) => flow),
+    )
+  })
+
+  it.each<Speed>(['slow', 'fast'])('runs at a quarter of %s during a drag', (speed) => {
+    saveSpeed(speed)
+    const session = createSession()
+    session.press(YOUR_MAIN)
+    session.advance(0.25)
+
+    expect(session.state.time).toBeCloseTo((0.25 * SPEEDS[speed]) / 4)
+    // The ring still closes in real time.
+    expect(session.state.drag?.charge).toBeCloseTo(0.5)
+  })
+
+  it('goes through the speeds, and keeps the last one for new games', () => {
+    const session = createSession()
+    expect(session.state.speed).toBe('normal')
+
+    session.play()
+    expect(session.state.speed).toBe('fast')
+    session.restart()
+    expect(session.state.speed).toBe('fast')
+    session.play()
+    expect(session.state.speed).toBe('slow')
+    // E.g. after the app was closed.
+    expect(createSession().state.speed).toBe('slow')
+    session.play()
+    expect(session.state.speed).toBe('normal')
+  })
+
+  it('goes on at the same speed after a pause', () => {
+    const session = createSession()
+    session.play()
+    session.pause()
+    session.play()
+
+    expect(session.state).toMatchObject({ paused: false, speed: 'fast' })
+  })
+
+  it('keeps the speed after the end', () => {
+    const session = won()
+    session.play()
+
+    expect(session.state.speed).toBe('normal')
   })
 
   it('shows that you won, and stops the time', () => {

@@ -8,9 +8,10 @@ import { COMPUTERS, DIAMOND, type GameMap, type NodeType, YOU } from './model/ma
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
 import type { ReadonlyShield } from './model/shield'
-import { loadBestTime, saveBestTime } from './model/storage'
+import { nextSpeed, SPEEDS, type Speed } from './model/speed'
+import { loadBestTime, loadSpeed, saveBestTime, saveSpeed } from './model/storage'
 
-/** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
+/** The part of the speed that is left while the finger is down on a node of yours, so you can aim. */
 const DRAG_SPEED = 0.25
 
 /** The real seconds that you hold a node until its ring is closed, for a discharge. */
@@ -46,9 +47,11 @@ export interface SessionState {
   readonly mode: Mode
   /** One of your nodes, while you choose what it becomes. No time passes meanwhile. */
   readonly choosing?: number
-  /** The seconds that the game has run, without pauses. */
+  /** The seconds of game time, which pass slower or faster than real ones, depending on the speed. */
   readonly time: number
   readonly paused: boolean
+  /** How fast the game runs. It stays for the next game, also after the app was closed. */
+  readonly speed: Speed
   /** Whether the result of the finished game is to be shown. */
   readonly resultOpen: boolean
   /** Whether the finished game set a new best time. */
@@ -87,12 +90,14 @@ export interface Session {
   cancelChoice(): void
   /**
    * Moves the game forward, unless it is paused, over or waits for a choice. It is given the real
-   * time that has passed, of which the game takes less during a drag.
+   * time that has passed, and runs at its speed, or slower during a drag.
    */
   advance(seconds: number): void
   /** Stops the time and ends the selection, until resume is called. */
   pause(): void
   resume(): void
+  /** Goes on with a paused game at the same speed, or else changes to the next speed. */
+  play(): void
   closeResult(): void
 }
 
@@ -115,6 +120,7 @@ export function createSession({
     mode: 'send',
     time: 0,
     paused: false,
+    speed: loadSpeed(),
     resultOpen: false,
     newBest: false,
     meetings: [],
@@ -293,7 +299,7 @@ export function createSession({
   function advance(seconds: number): void {
     if (state.paused || state.choosing !== undefined || game.winner !== null) return
     hold(seconds)
-    state.meetings = run(state.drag ? seconds * DRAG_SPEED : seconds)
+    state.meetings = run(seconds * SPEEDS[state.speed] * (state.drag ? DRAG_SPEED : 1))
     // The selected node may be lost by now.
     if (state.selected !== undefined && !canSelect(state.selected)) endSelection()
     if (game.winner !== null) finish()
@@ -353,6 +359,17 @@ export function createSession({
     changed()
   }
 
+  function play(): void {
+    if (game.winner !== null) return
+    if (state.paused) {
+      resume()
+      return
+    }
+    state.speed = nextSpeed(state.speed)
+    saveSpeed(state.speed)
+    changed()
+  }
+
   function closeResult(): void {
     state.resultOpen = false
     changed()
@@ -374,6 +391,7 @@ export function createSession({
     advance,
     pause,
     resume,
+    play,
     closeResult,
   }
 }

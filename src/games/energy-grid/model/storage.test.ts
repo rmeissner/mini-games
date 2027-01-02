@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadBestTime, loadDifficulty, saveBestTime, saveDifficulty } from './storage'
+import {
+  loadBestTime,
+  loadDifficulty,
+  loadSpeed,
+  saveBestTime,
+  saveDifficulty,
+  saveSpeed,
+} from './storage'
 
 describe('storage', () => {
   beforeEach(() => localStorage.clear())
@@ -21,6 +28,22 @@ describe('storage', () => {
     localStorage.setItem(localStorage.key(0) as string, saved)
 
     expect(loadDifficulty()).toBe('normal')
+  })
+
+  it('loads the saved speed, or else normal', () => {
+    expect(loadSpeed()).toBe('normal')
+
+    saveSpeed('fast')
+    expect(loadSpeed()).toBe('fast')
+    // Each has its own place.
+    expect(loadDifficulty()).toBe('normal')
+  })
+
+  it.each(['', 'faster', 'toString'])('ignores the unknown speed "%s"', (saved) => {
+    saveSpeed('slow')
+    localStorage.setItem(localStorage.key(0) as string, saved)
+
+    expect(loadSpeed()).toBe('normal')
   })
 
   it('replaces a best time only with a faster one of the same map and difficulty', () => {
@@ -54,6 +77,8 @@ describe('storage', () => {
 
     expect(() => saveDifficulty('hard')).not.toThrow()
     expect(loadDifficulty()).toBe('normal')
+    expect(() => saveSpeed('fast')).not.toThrow()
+    expect(loadSpeed()).toBe('normal')
     expect(saveBestTime('diamond', 'easy', 90)).toBe(false)
     expect(loadBestTime('diamond', 'easy')).toBeUndefined()
   })
