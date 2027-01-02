@@ -1,7 +1,7 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
 import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
-import { type Grid, type NodeType, type Path, type Player, YOU } from './map'
+import { type Grid, type NodeType, type Path, type Player, type Switch, YOU } from './map'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
 import { STEP } from './step'
@@ -17,6 +17,10 @@ interface GameState {
   balls: readonly Ball[]
   players: readonly Contender[]
   winner: Player | null
+  /** Who the paths of the switch were last set for. */
+  switchOwner: Player | null
+  /** The neighbors of the switch that it has no open path to. */
+  closed: readonly number[]
   /** The seconds that have passed but do not fill a step yet. */
   rest: number
 }
@@ -25,15 +29,21 @@ export class Game {
   readonly paths: readonly Path[]
   /** The nodes for the game itself. Others get them from `nodes`, where they can only read. */
   private readonly grid: readonly EnergyNode[]
+  private readonly switch: Switch | undefined
+  private readonly random: () => number
   private readonly state: GameState
 
-  constructor({ nodes, paths }: Grid) {
+  /** Only a switch needs random numbers, from 0 to below 1. */
+  constructor(map: Grid, random: () => number = Math.random) {
+    const { nodes, paths } = map
     this.paths = paths
+    this.switch = map.switch
+    this.random = random
     this.grid = nodes.map((start, index) => new EnergyNode(start, index))
     const players = this.grid.flatMap((main) =>
       main.main && main.owner !== null ? [{ player: main.owner, main }] : [],
     )
-    this.state = { balls: [], players, winner: null, rest: 0 }
+    this.state = { balls: [], players, winner: null, switchOwner: null, closed: [], rest: 0 }
   }
 
   get nodes(): readonly ReadonlyNode[] {
@@ -49,8 +59,18 @@ export class Game {
     return this.state.winner
   }
 
+  /** Whether two nodes are connected, and the path is not closed. */
   hasPath(from: number, to: number): boolean {
+    const { closed } = this.state
+    if (from === this.switch?.node && closed.includes(to)) return false
+    if (to === this.switch?.node && closed.includes(from)) return false
     return this.paths.some(([a, b]) => (a === from && b === to) || (a === to && b === from))
+  }
+
+  /** The part of a route from a node that is before the first closed path. */
+  openPart(from: number, route: readonly number[]): readonly number[] {
+    const end = route.findIndex((to, index) => !this.hasPath(route[index - 1] ?? from, to))
+    return end < 0 ? route : route.slice(0, end)
   }
 
   /**
@@ -144,16 +164,40 @@ export class Game {
     }
     this.state.balls = onPaths
     this.deliver(arrived)
+    this.turnSwitch()
     this.judge()
     return meetings
   }
 
   /**
    * The ball on its next path, if it passes the node that it has reached, which only a node of its
-   * player lets it do. null if it arrives there, and the rest of its route is then dropped.
+   * player lets it do, and only over an open path. null if it arrives there, and the rest of its
+   * route is then dropped.
    */
   private passed(ball: Ball): Ball | null {
-    return this.grid[ball.to]?.owner === ball.player ? ball.passOn() : null
+    if (this.grid[ball.to]?.owner !== ball.player) return null
+    const next = ball.passOn()
+    return next && this.hasPath(next.from, next.to) ? next : null
+  }
+
+  /**
+   * Opens all paths of the switch when it gets neutral, and closes all but one on each side when it
+   * is captured. Nodes send only as far as the paths are open. Balls that are on a closed path
+   * already still arrive.
+   */
+  private turnSwitch(): void {
+    const { state } = this
+    if (this.switch === undefined) return
+    const owner = this.grid[this.switch.node]?.owner ?? null
+    if (owner === state.switchOwner) return
+    state.switchOwner = owner
+    state.closed = owner === null ? [] : this.switch.sides.flatMap((side) => this.allButOne(side))
+    for (const node of this.grid) node.sendTo(this.openPart(node.index, node.route))
+  }
+
+  private allButOne(nodes: readonly number[]): readonly number[] {
+    const kept = Math.floor(this.random() * nodes.length)
+    return nodes.filter((_, index) => index !== kept)
   }
 
   /**

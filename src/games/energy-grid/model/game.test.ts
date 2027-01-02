@@ -191,12 +191,13 @@ describe('game', () => {
   it('does not change anymore once it is over', () => {
     const over = duel(YOU)
     over.advance(6)
-    const end = structuredClone(over)
+    const { nodes, balls, winner } = over
+    const end = structuredClone({ nodes, balls, winner })
 
     over.setRoute(YOU, 2, [])
     over.advance(10)
 
-    expect(over).toEqual(end)
+    expect({ nodes: over.nodes, balls: over.balls, winner: over.winner }).toEqual(end)
   })
 
   it('does not depend on how the time is split', () => {

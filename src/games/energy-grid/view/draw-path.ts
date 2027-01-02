@@ -11,11 +11,18 @@ import {
   radiusAt,
 } from './pen'
 
-/** The paths, with those marked that lead to a node that can come next. */
+/**
+ * The paths, with those marked that lead to a node that can come next. Closed ones are faint and
+ * dashed.
+ */
 export function drawPaths(pen: Pen, marks: Marks | undefined): void {
   const { context, colors, game, unit } = pen
+  context.save()
   context.lineWidth = unit * 0.05
   for (const [a, b] of game.paths) {
+    const isOpen = game.hasPath(a, b)
+    context.globalAlpha = isOpen ? 1 : 0.5
+    context.setLineDash(isOpen ? [] : [unit * 0.06, unit * 0.08])
     const marked =
       marks !== undefined &&
       ((a === marks.end && marks.choices.includes(b)) ||
@@ -24,6 +31,7 @@ export function drawPaths(pen: Pen, marks: Marks | undefined): void {
     tracePath(pen, [a, b])
     context.stroke()
   }
+  context.restore()
 }
 
 /** The route over its paths. To the target of a drag it is much wider, and else faint. */
