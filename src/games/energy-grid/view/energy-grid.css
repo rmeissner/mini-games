@@ -271,6 +271,11 @@
     justify-self: start;
   }
 
+  /* The arrow, which is smaller than its link, starts where the name below it starts. */
+  [data-page="energy-grid-game"] header > .back {
+    margin-left: -10px;
+  }
+
   /* Next to the top right corner of the board, with the time below. */
   [data-page="energy-grid-game"] header > :is(.time-controls, [role="timer"]) {
     position: absolute;

@@ -13,15 +13,19 @@
   <body>
     <main>
       <section data-page="start">
-        <h1 tabindex="-1">Mini Games</h1>
+        <header class="top-bar">
+          <h1 tabindex="-1">Mini Games</h1>
+        </header>
         <ul class="menu">
           <li><a class="button" href="#sudoku">Sudoku</a></li>
           <li><a class="button" href="#energy-grid">Energy Grid</a></li>
         </ul>
       </section>
       <section data-page="sudoku" hidden>
-        <a class="back" href="/" data-back>‹ Mini Games</a>
-        <h1 tabindex="-1">Sudoku</h1>
+        <header class="top-bar">
+          <a class="back" href="/" data-back>Back</a>
+          <h1 tabindex="-1">Sudoku</h1>
+        </header>
         <div class="menu" data-levels>
           <a class="button" href="#sudoku/game" data-continue hidden>Continue</a>
           <button type="button" data-difficulty="easy">Easy</button>
@@ -34,7 +38,7 @@
       </section>
       <section data-page="sudoku-game" class="game" hidden>
         <header>
-          <a class="back" href="#sudoku" data-back>‹ Back</a>
+          <a class="back" href="#sudoku" data-back>Back</a>
           <h1 tabindex="-1">Sudoku</h1>
           <span role="timer"></span>
         </header>
@@ -66,8 +70,10 @@
         </div>
       </section>
       <section data-page="energy-grid" hidden>
-        <a class="back" href="/" data-back>‹ Mini Games</a>
-        <h1 tabindex="-1">Energy Grid</h1>
+        <header class="top-bar">
+          <a class="back" href="/" data-back>Back</a>
+          <h1 tabindex="-1">Energy Grid</h1>
+        </header>
         <fieldset data-difficulties>
           <legend>Difficulty</legend>
           <label><input type="radio" name="energy-grid-difficulty" value="easy" />Easy</label>
@@ -80,7 +86,7 @@
       </section>
       <section data-page="energy-grid-game" class="game" hidden>
         <header>
-          <a class="back" href="#energy-grid" data-back>‹ Back</a>
+          <a class="back" href="#energy-grid" data-back>Back</a>
           <h1 tabindex="-1">Map</h1>
           <span role="timer"></span>
           <div class="time-controls">
