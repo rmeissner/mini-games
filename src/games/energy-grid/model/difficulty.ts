@@ -19,3 +19,8 @@ export const STRATEGIES: Readonly<Record<Difficulty, Strategy>> = {
   hard: { moveEvery: 2, saveUntilLevel: 3, usesRoutes: true },
   extreme: { moveEvery: 1, saveUntilLevel: 3, usesRoutes: true },
 }
+
+/** Whether a value, e.g. from storage, names a difficulty. */
+export function isDifficulty(value: unknown): value is Difficulty {
+  return typeof value === 'string' && Object.hasOwn(STRATEGIES, value)
+}

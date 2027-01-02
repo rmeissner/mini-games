@@ -7,6 +7,7 @@ import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
 import { createSession, type Session, type SessionState, selectedNode } from '../session'
 import { drawBoard } from './board'
+import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
 import { createGlow } from './glow'
 import { listenForDrags } from './input'
@@ -31,6 +32,7 @@ export function setupEnergyGrid(): Page[] {
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
+  const choice = createDifficultyChoice(find(document, '[data-difficulties]'))
   const session = createSession({ onChange: render })
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
@@ -69,7 +71,7 @@ export function setupEnergyGrid(): Page[] {
     if (open === (stop !== undefined)) return
     if (open) {
       colors = readColors(canvas)
-      session.start()
+      session.start(choice.difficulty)
       stop = runFrames(showFrame)
     } else {
       stop?.()
@@ -82,7 +84,7 @@ export function setupEnergyGrid(): Page[] {
   button.addEventListener('click', () => pressButton(session))
   upgrade.addEventListener('click', session.upgrade)
   link.addEventListener('click', session.toggleLink)
-  find(dialog, '[data-play-again]').addEventListener('click', session.start)
+  find(dialog, '[data-play-again]').addEventListener('click', session.restart)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)
   // The player comes back to a paused game.
@@ -118,7 +120,7 @@ function labelOf({ game, paused }: SessionState): string {
 
 function pressButton(session: Session): void {
   const { game, paused } = session.state
-  if (game.winner !== null) session.start()
+  if (game.winner !== null) session.restart()
   else if (paused) session.resume()
   else session.pause()
 }

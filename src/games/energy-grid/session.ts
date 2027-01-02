@@ -52,8 +52,10 @@ export interface SessionState {
 
 export interface Session {
   readonly state: SessionState
-  /** Starts a new game. */
-  start(): void
+  /** Starts a new game on this difficulty. */
+  start(difficulty: Difficulty): void
+  /** Starts a new game on the same difficulty. */
+  restart(): void
   /** The finger went down on a node, given by its index, or on an empty place with null. */
   press(node: number | null): void
   /** The finger has moved on to another node, or to an empty place with null. */
@@ -95,7 +97,7 @@ export function createSession({
   difficulty = 'normal',
   onChange,
 }: SessionOptions = {}): Session {
-  const strategy = STRATEGIES[difficulty]
+  let strategy = STRATEGIES[difficulty]
   let game = new Game(map)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
@@ -112,7 +114,12 @@ export function createSession({
   /** The game time of the next move of the computer. */
   let nextMove = strategy.moveEvery
 
-  function start(): void {
+  function start(next: Difficulty): void {
+    strategy = STRATEGIES[next]
+    restart()
+  }
+
+  function restart(): void {
     game = new Game(map)
     state.game = game
     endSelection()
@@ -327,6 +334,7 @@ export function createSession({
   return {
     state,
     start,
+    restart,
     press,
     dragTo,
     release,

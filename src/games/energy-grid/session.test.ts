@@ -292,7 +292,7 @@ describe('energy grid session', () => {
   it.each([
     ['the drag is cancelled', (session: Session) => session.cancelDrag()],
     ['the game is paused', (session: Session) => session.pause()],
-    ['a new game starts', (session: Session) => session.start()],
+    ['a new game starts', (session: Session) => session.restart()],
   ])('ends a drag without an action when %s', (_, end) => {
     const session = createSession()
     session.press(YOUR_MAIN)
@@ -588,7 +588,7 @@ describe('energy grid session', () => {
 
   it('ends the choice with a new game', () => {
     const session = choosing()
-    session.start()
+    session.restart()
 
     expect(session.state.choosing).toBeUndefined()
   })
@@ -607,7 +607,7 @@ describe('energy grid session', () => {
   it('starts over with a new game', () => {
     const session = dragged(LEFT)
     session.advance(3)
-    session.start()
+    session.restart()
 
     expect(session.state.selected).toBeUndefined()
     expect(session.state.game.nodes[YOUR_MAIN]?.flow).toBeNull()
@@ -654,6 +654,19 @@ describe('energy grid session', () => {
       session.advance(0.1)
       expect(game.nodes[THEIR_MAIN]?.flow).toBeNull()
     }
+  })
+
+  it('starts on another difficulty, and keeps it for the next game', () => {
+    const session = createSession()
+    session.start('extreme')
+    session.restart()
+    const game = session.state.game as Game
+    game.setRoute(COMPUTER, THEIR_MAIN, [1])
+
+    session.advance(1)
+
+    // The computer has stopped its node, which takes 2 seconds on normal.
+    expect(game.nodes[THEIR_MAIN]?.flow).toBeNull()
   })
 
   it('plays the same game however long the frames are', () => {
@@ -746,7 +759,7 @@ describe('energy grid session', () => {
     session.advance(seconds)
     // Does nothing at the end.
     session.pause()
-    session.start()
+    session.restart()
 
     expect(session.state).toMatchObject({ time: 0, paused: false, resultOpen: false })
     expect(session.state.game.winner).toBeNull()
@@ -820,7 +833,7 @@ describe('energy grid session', () => {
   it('reports every change', () => {
     const onChange = vi.fn()
     const session = createSession({ onChange })
-    session.start()
+    session.restart()
     session.press(YOUR_MAIN)
     session.dragTo(LEFT)
     session.release()

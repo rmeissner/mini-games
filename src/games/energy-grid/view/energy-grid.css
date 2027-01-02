@@ -1,3 +1,57 @@
+/* The start page: the difficulties next to each other, or in two rows on narrow screens. */
+[data-difficulties] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  max-width: 24rem;
+  margin: 1.5rem auto;
+  padding: 0;
+  border: 0;
+}
+
+/* Looks like the heading of the maps below. */
+[data-page="energy-grid"] :is(legend, h2) {
+  margin: 0 auto 0.75rem;
+  padding: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+[data-difficulties] label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border: 2px solid var(--color-accent-text);
+  border-radius: 0.5rem;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+[data-difficulties] label:has(:checked) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+[data-difficulties] label:has(:focus-visible) {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* Invisible, but it takes the taps and the focus. */
+[data-difficulties] input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+@media (min-width: 22.5rem) {
+  [data-difficulties] {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
 [data-page="energy-grid-game"] {
   grid-template-columns: minmax(0, 1fr);
 }
