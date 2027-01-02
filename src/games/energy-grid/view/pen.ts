@@ -1,7 +1,9 @@
 // What all drawing functions share: the canvas, the colors and the places on the board.
 
+import type { EnergyKind } from '../model/energy-kind'
 import type { ReadonlyGame } from '../model/game'
 import { COMPUTER, type Player, SECOND_COMPUTER, WAVES, YOU } from '../model/map'
+import { ENERGY_SIGNS } from './energy-signs'
 import type { DrawGlow } from './glow'
 import { type Layout, type Point, radiusOf } from './layout'
 
@@ -18,6 +20,8 @@ export interface Colors {
   readonly selection: string
   /** By the number of the player. */
   readonly players: Readonly<Record<Player, PlayerColors>>
+  /** Those of special energy. */
+  readonly kinds: ReadonlyMap<EnergyKind, string>
 }
 
 /**
@@ -69,6 +73,7 @@ export function readColors(element: Element): Colors {
       [SECOND_COMPUTER]: readPlayer('second-computer'),
       [WAVES]: readPlayer('waves'),
     },
+    kinds: new Map([...ENERGY_SIGNS].map(([kind, { color }]) => [kind, read(color)])),
   }
 }
 
@@ -94,4 +99,21 @@ export function pointTowards(pen: Pen, from: number, to: number, distance: numbe
 export function radiusAt({ game, unit }: Pen, index: number): number {
   const node = game.nodes[index]
   return node ? radiusOf(node, unit) : 0
+}
+
+/** Draws a sign, e.g. from signs.ts, as wide and high as `size`. */
+export function drawSign(
+  { context }: Pen,
+  path: string,
+  center: Point,
+  size: number,
+  color: string,
+): void {
+  context.save()
+  context.translate(center.x - size / 2, center.y - size / 2)
+  // The box of all signs is 24 by 24.
+  context.scale(size / 24, size / 24)
+  context.fillStyle = color
+  context.fill(new Path2D(path))
+  context.restore()
 }

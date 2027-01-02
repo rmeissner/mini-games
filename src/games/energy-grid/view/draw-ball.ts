@@ -3,10 +3,11 @@
 import type { Meeting, ReadonlyBall } from '../model/ball'
 import { formatAmount } from './amount'
 import type { Spark } from './effects'
+import { ENERGY_SIGNS } from './energy-signs'
 import type { Point } from './layout'
-import { colorsOf, type Pen, pointTowards, radiusAt } from './pen'
+import { colorsOf, drawSign, type Pen, pointTowards, radiusAt } from './pen'
 
-/** A ball with at least this radius shows its energy. */
+/** A ball with at least this radius shows its energy, or the sign of its kind. */
 const NUMBER_RADIUS = 7
 
 /** The place on a path. It counts from edge to edge, so that a ball is seen for its whole way. */
@@ -20,7 +21,7 @@ function pointOn(pen: Pen, { from, to, progress }: Meeting): Point {
 }
 
 export function drawBall(pen: Pen, ball: ReadonlyBall): void {
-  const { context, unit, glow } = pen
+  const { context, colors, unit, glow } = pen
   const center = pointOn(pen, ball)
   const radius = ballRadius(pen, ball.energy)
   const color = colorsOf(pen, ball.player).outline
@@ -30,7 +31,17 @@ export function drawBall(pen: Pen, ball: ReadonlyBall): void {
   context.beginPath()
   context.arc(center.x, center.y, radius, 0, 2 * Math.PI)
   context.fill()
-  if (radius >= NUMBER_RADIUS) drawBallNumber(pen, ball.energy, center, radius)
+  const sign = ENERGY_SIGNS.get(ball.kind)
+  if (sign) {
+    // The color of the waves stays as a ring around it.
+    context.fillStyle = colors.kinds.get(ball.kind) ?? color
+    context.beginPath()
+    context.arc(center.x, center.y, radius * 0.84, 0, 2 * Math.PI)
+    context.fill()
+  }
+  if (radius < NUMBER_RADIUS) return
+  if (sign) drawSign(pen, sign.path, center, radius * 1.1, colors.background)
+  else drawBallNumber(pen, ball.energy, center, radius)
 }
 
 /** The area of a ball grows with its energy, up to a size well below that of a node. */

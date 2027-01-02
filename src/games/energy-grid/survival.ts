@@ -1,6 +1,7 @@
 // Survival Mode: waves come in without an end, and the number of the last one counts.
 
 import type { Match, Outcome, WaveProgress } from './match'
+import { ORDINARY } from './model/energy-kind'
 import { Game } from './model/game'
 import { withPowerUps } from './model/power-ups'
 import { loadBestWave, loadSavings, saveBestWave, saveSavings } from './model/storage'
@@ -16,7 +17,7 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
   const game = new Game(withPowerUps(SURVIVAL_MAP, loadSavings().powerUps), random)
   let next = createNext(2)
   // The first wave starts right away.
-  let waves: WaveProgress = { number: 1, nextAt: WAVE.every, nextSpawns: spawnsOf(next) }
+  let waves: WaveProgress = { number: 1, nextAt: WAVE.every, ...announce(next) }
   /** The balls of started waves that have not come in yet, with the game time at which they do. */
   let waiting = comingIn(createNext(1), 0)
   /** How much of the collected energy is saved already. */
@@ -35,7 +36,7 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
     const now = nextTurn()
     if (now === waves.nextAt) startWave()
     for (const { at, ball } of waiting) {
-      if (at <= now) game.spawn(ball.spawn, ball.energy, ball.speed)
+      if (at <= now) game.spawn(ball.spawn, ball.energy, ball.speed, ball.kind)
     }
     waiting = waiting.filter(({ at }) => at > now)
   }
@@ -45,7 +46,7 @@ export function createSurvivalMatch(random: () => number = Math.random): Surviva
     const number = waves.number + 1
     waiting = [...waiting, ...comingIn(next, nextAt)]
     next = createNext(number + 1)
-    waves = { number, nextAt: nextAt + WAVE.every, nextSpawns: spawnsOf(next) }
+    waves = { number, nextAt: nextAt + WAVE.every, ...announce(next) }
     saveCollected()
   }
 
@@ -86,6 +87,9 @@ function comingIn(wave: readonly WaveBall[], start: number): readonly ComingBall
   return wave.map((ball) => ({ at: start + ball.delay, ball }))
 }
 
-function spawnsOf(wave: readonly WaveBall[]): readonly number[] {
-  return [...new Set(wave.map(({ spawn }) => spawn))]
+/** What you learn about a wave before it starts. */
+function announce(wave: readonly WaveBall[]): Pick<WaveProgress, 'nextSpawns' | 'nextKinds'> {
+  const kinds = new Set(wave.map(({ kind }) => kind))
+  kinds.delete(ORDINARY)
+  return { nextSpawns: [...new Set(wave.map(({ spawn }) => spawn))], nextKinds: [...kinds] }
 }

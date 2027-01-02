@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BALL_SPEED } from './ball'
+import { type EnergyKind, ORDINARY, SPECIAL } from './energy-kind'
 import { createWave, WAVE, type WaveBall } from './waves'
 
 const SPAWNS = 12
@@ -24,6 +25,13 @@ function kindsOf(number: number): string[] {
     return isDischarge ? 'discharge' : 'simple'
   })
   return [...new Set(names)].sort()
+}
+
+/** The different kinds of special energy in a wave. */
+function specialOf(number: number, random?: () => number): EnergyKind[] {
+  return [...new Set(wave(number, random).map(({ kind }) => kind))].filter(
+    (kind) => kind !== ORDINARY,
+  )
 }
 
 describe('wave', () => {
@@ -82,5 +90,47 @@ describe('wave', () => {
       expect(new Set(moments).size).toBe(balls.length)
       for (const { delay } of balls) expect(delay).toBeLessThan(WAVE.every)
     }
+  })
+})
+
+describe('special energy', () => {
+  it('comes in one new kind at a time, each in its own wave', () => {
+    const kinds = Array.from({ length: 55 }, (_, index) => specialOf(index + 1))
+    const first = new Map(
+      kinds.flatMap((kind, index) => (kind.length > 0 ? [[index + 1, kind]] : [])),
+    )
+
+    expect([...first]).toEqual([
+      [20, [SPECIAL.regenerating]],
+      [25, [SPECIAL.armorPiercing]],
+      [30, [SPECIAL.spark]],
+      [35, [SPECIAL.shieldPiercing]],
+      [40, [SPECIAL.poison]],
+      [45, [SPECIAL.rust]],
+      [50, [SPECIAL.respawn]],
+      [52, [SPECIAL.ghost]],
+      [54, [SPECIAL.jammer]],
+    ])
+  })
+
+  it('comes more and more often after that, and in several kinds', () => {
+    const counts = [55, 56, 57, 58, 59, 60, 61, 62, 69, 70, 71, 100].map(
+      (number) => specialOf(number).length,
+    )
+    expect(counts).toEqual([0, 1, 0, 1, 0, 1, 2, 2, 2, 3, 3, 3])
+  })
+
+  it('is chosen by chance', () => {
+    expect(specialOf(70, () => 0)).not.toEqual(specialOf(70, () => 0.99))
+  })
+
+  it('replaces half of the bundles, with the same energy, and as many of each kind', () => {
+    const special = wave(70)
+    const bundles = special.filter(({ energy }) => energy > 1)
+    expect(new Set(bundles.map(({ energy }) => energy)).size).toBe(1)
+    for (const kind of specialOf(70)) {
+      expect(special.filter((ball) => ball.kind === kind)).toHaveLength(WAVE.maxBundles / 6)
+    }
+    expect(special.every(({ energy, kind }) => energy > 1 || kind === ORDINARY)).toBe(true)
   })
 })
