@@ -11,7 +11,7 @@ PR strategy: stacked
 Waves of Survival Mode become easier to foresee at the start, and more varied later.
 
 - **Places:** up to wave 25, the waves go around the board clockwise, in patterns that can be learned.
-- **Special energy:** from wave 20 on, some waves bring energy with an ability of its own. There are nine kinds.
+- **Special energy:** from wave 20 on, some waves bring energy with an ability of its own. There are nine kinds. Using it up gives extra energy for power-ups.
 - **Cannon:** a new power-up lets its ordinary balls fly faster.
 
 The arena does not change.
@@ -58,6 +58,8 @@ How often it comes:
 | 52 to 60 | every 2nd | 1, the two that are left first, then by chance |
 | 61 to 69 | each | 2, by chance |
 | from 70 | each | 3, by chance |
+
+**Extra energy:** special energy that is used up counts several times as collected, at first 3 times. So special waves are harder, but also buy power-ups faster, which helps to get to later waves. What comes back after respawn energy counts once, as ordinary energy.
 
 Exact rules:
 
@@ -120,6 +122,7 @@ Power-ups that you have already are kept, as a missing number counts as 0.
 
 ## Tech Specs
 
+- **Collected energy** is calculated from what came in and what is still on the board. The extra energy is added in `model/aftermath.ts`, when a ball is used up.
 - **New files:** `model/energy-kind.ts`, `model/aftermath.ts`, `view/energy-signs.ts` (name and sign of each kind), and `view/draw-aftermath.ts` if `draw-node.ts` gets too long.
 - **Names in the code:** `view/effects.ts` calls the small rays where balls cancel out "sparks" already. The explosion of spark energy is called `blast` in the code.
 - **Distances** are measured on the grid of the model, where all neighbors have the same distance, and not in pixels.
@@ -130,7 +133,7 @@ Power-ups that you have already are kept, as a missing number counts as 0.
 
 - Places: the exact places of waves 1 to 25, and at least 4 different ones after that.
 - Schedule: which waves are special, each kind at its first wave, and two and three kinds at once.
-- Each kind: its effect, and that the other protection still works as usual. Collected energy is right, also with energy that grows or comes back.
+- Each kind: its effect, and that the other protection still works as usual. Collected energy is right, also with the extra energy, and with energy that grows or comes back.
 - Aftermath: protected by your shield, taken by a shield tower, no tower is lost, and an explosion leaves the energy of the waves alone.
 - The arena: nodes and balls keep their values.
 - Simulated runs: each run is lost, as today.
@@ -161,7 +164,7 @@ Regenerating, armor piercing, shield piercing and ghost. They do not come in yet
 
 ### Phase 4: Energy that weakens what used it up
 
-Poison, rust and jammer. Files: new `model/aftermath.ts`, `model/ball.ts`, `model/node.ts`, `model/game.ts`, tests.
+The extra energy for all kinds, and poison, rust and jammer. Files: new `model/aftermath.ts`, `model/ball.ts`, `model/node.ts`, `model/game.ts`, tests.
 
 **Depends on:** phase 3
 
@@ -185,10 +188,11 @@ Explosions, infected and jammed towers, infected balls, and where energy comes b
 
 ### Phase 8: Balance
 
-Simulated runs with the players from the last epic. Only waves, special energy and prices change, not the towers. Goals:
+Simulated runs with the players from the last epic, now in series of more than 100 runs. Only waves, special energy and prices change, not the towers. Goals:
 
 - A first run without power-ups lasts about 4 to 6 minutes, as today.
-- Each of the next runs gets a bit further, and every run is lost.
+- Reaching the latest waves, from 70 on with three kinds at once, takes more than 100 runs. On the way there, each new kind is seen after a number of runs that grows slowly, without long stretches of runs that get no further.
+- Every run is lost at some point. Today that is at wave 65 at the latest, even with 1000 of each power-up, so the strength of waves and power-ups has to change for late waves.
 - Each kind makes its wave a bit harder than an ordinary one, but none ends most runs on its own.
 - Only upgrading the main tower is not the best strategy anymore, if this is possible with these means.
 
@@ -206,11 +210,10 @@ No phase can run in parallel with another one, as most of them change the same f
 
 ## Open Questions and Assumptions
 
-Decided with the user: ghost, rust and jammer are added to the six kinds from the request. Sparks and poison also affect towers, but softened. Explosions only hit energy of the player. Respawn energy comes back once. The power-up makes the ordinary balls of cannons faster.
+Decided with the user: ghost, rust and jammer are added to the six kinds from the request. Sparks and poison also affect towers, but softened. Explosions only hit energy of the player. The order of the kinds stays as in the table. Special energy gives extra energy, and the latest waves are for those who have played more than 100 runs. Respawn energy comes back once. The power-up makes the ordinary balls of cannons faster.
 
 Assumptions:
 
-- **Few players will see the late kinds soon.** In simulated runs, the first one ended around wave 21 to 25, and the eighth around wave 36 to 43. Even with 1000 of each power-up, it was over at wave 65. So three kinds at once from wave 70 may never be seen. Phase 8 can move the waves of the table "How often it comes" if this turns out to be too late.
-- **The order of the kinds** is mine, from simple to nasty.
+- **New abilities of the player** are not part of this epic. They get their own one after it, together with the overdrive from before. They will make runs longer, so phase 8 leaves some room for them, and that epic balances again.
 - **Fewer places than today:** wave 12 comes in at one place instead of four, and wave 25 at four instead of nine. So waves are more concentrated, and easier to prepare for. Phase 8 balances this.
 - All numbers that are not in the request, e.g. how long a jam lasts, are first values for phase 8.
