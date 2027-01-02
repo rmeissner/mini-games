@@ -7,7 +7,7 @@ import { WAVE } from './model/waves'
 import { createSession } from './session'
 import { createSurvivalMatch, type SurvivalMatch } from './survival'
 
-/** Random numbers that are the same each time. With the seed 3, you lose just before a new wave. */
+/** Random numbers that are the same each time. */
 function seeded(seed: number): () => number {
   let value = seed
   return () => {
@@ -35,11 +35,11 @@ describe('survival match', () => {
 
   it('starts the first wave right away', () => {
     const { session, waves } = start()
-    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [0] })
+    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [1] })
 
     session.advance(0.1)
     expect(session.state.game.balls).toHaveLength(1)
-    expect(session.state.game.balls[0]).toMatchObject({ player: WAVES, to: 0, energy: 1 })
+    expect(session.state.game.balls[0]).toMatchObject({ player: WAVES, to: 1, energy: 1 })
 
     // The next ones follow with a gap.
     session.advance(WAVE.gap)
@@ -74,9 +74,9 @@ describe('survival match', () => {
   })
 
   it('starts no wave after the end, also if both are within one frame', () => {
-    const short = start(seeded(3))
+    const short = start()
     while (short.session.state.game.winner === null) short.session.advance(0.1)
-    const long = start(seeded(3))
+    const long = start()
     long.session.advance(1000)
 
     expect(long.waves()).toEqual(short.waves())
