@@ -40,7 +40,7 @@ The maps against the computer stay as they are, and get the heading "Arena".
 - **Way:** the energy flies from node to node to your main node, on a shortest way. Where there are two, one is chosen by chance.
 - **On the paths,** it cancels out your balls, as in the arena.
 - **At a node,** it uses up the energy there first, where armor, the shield type and your shield count as in the arena. If some of it is left, the node gets neutral and loses its levels and its type, and **the rest flies on** towards your main node. The waves never own a node.
-- **At a neutral node,** it also uses up the energy there, and then flies on.
+- **At a neutral node,** it uses up only energy that is yours, e.g. while you capture the node, and then flies on. The energy that the node has at the start is ignored.
 - **The end:** you lose once your main node is overwhelmed.
 
 Each wave is stronger than the last one by a fixed factor. Four things change with its number:

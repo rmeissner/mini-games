@@ -1,6 +1,7 @@
 // How balls look, and the sparks where they cancel each other out.
 
 import type { Meeting, ReadonlyBall } from '../model/ball'
+import { formatAmount } from './amount'
 import type { Spark } from './effects'
 import type { Point } from './layout'
 import { colorsOf, type Pen, pointTowards, radiusAt } from './pen'
@@ -46,7 +47,7 @@ function drawBallNumber(pen: Pen, energy: number, center: Point, radius: number)
   context.font = `700 ${Math.max(10, radius)}px system-ui, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText(String(Math.floor(energy)), center.x, center.y)
+  context.fillText(formatAmount(energy), center.x, center.y)
 }
 
 /** Short rays that fly apart where balls cancelled each other out. */

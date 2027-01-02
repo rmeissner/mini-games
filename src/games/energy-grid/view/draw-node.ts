@@ -2,6 +2,7 @@
 
 import { COMPUTER, SECOND_COMPUTER, YOU } from '../model/map'
 import type { ReadonlyNode } from '../model/node'
+import { formatAmount } from './amount'
 import type { Pulse } from './effects'
 import { type Point, radiusOf } from './layout'
 import { centerOf, colorsOf, FAINT_ROUTE, type Marks, type Pen, radiusAt } from './pen'
@@ -12,6 +13,9 @@ const CHARGE_UNSEEN = 0.3
 
 /** Wider than a finger, also around the nodes of a small board. */
 const MIN_CHARGE_RADIUS = 34
+
+/** The most levels that are shown as dots. */
+const MAX_DOTS = 5
 
 /** A main node glows in the color of its owner. */
 export function drawMainGlow(pen: Pen, node: ReadonlyNode, center: Point): void {
@@ -67,7 +71,7 @@ export function drawNode(pen: Pen, node: ReadonlyNode, center: Point): void {
   context.textBaseline = 'middle'
   // Makes room for the dots below the number.
   const lift = node.level > 1 ? radius * 0.1 : 0
-  context.fillText(String(Math.floor(node.energy)), center.x, center.y - lift)
+  context.fillText(formatAmount(node.energy), center.x, center.y - lift)
   if (node.level > 1) drawLevel(pen, node.level, center, radius)
   if (node.owner === YOU && node.canUpgrade) drawUpgradeArrow(pen, center, radius)
 }
@@ -155,9 +159,17 @@ export function drawStopSign(pen: Pen, index: number): void {
   context.fillRect(x - size * 0.4, y - size * 0.4, size * 0.8, size * 0.8)
 }
 
-/** As many dots as the level, in a row below the number. Level 1 has none. */
+/**
+ * As many dots as the level, in a row below the number. Level 1 has none, and for more than fit,
+ * the level is written.
+ */
 function drawLevel({ context, colors }: Pen, level: number, center: Point, radius: number): void {
   context.fillStyle = colors.text
+  if (level > MAX_DOTS) {
+    context.font = `600 ${Math.max(9, radius * 0.36)}px system-ui, sans-serif`
+    context.fillText(`L${level}`, center.x, center.y + radius * 0.52)
+    return
+  }
   context.beginPath()
   for (let dot = 0; dot < level; dot++) {
     const x = center.x + (dot - (level - 1) / 2) * radius * 0.23

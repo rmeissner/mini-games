@@ -11,6 +11,18 @@ export interface Match {
   takeTurn(): void
   /** Called once when the game is over, after this many seconds. Saves a new best result. */
   finish(seconds: number): Outcome
+  /** Only if the game is against waves. */
+  readonly waves?: WaveProgress
+}
+
+/** How far the waves have come. */
+export interface WaveProgress {
+  /** The number of the last wave that has started. 0 before the first one. */
+  readonly number: number
+  /** The game time in seconds at which the next wave starts. */
+  readonly nextAt: number
+  /** The indexes of the spawn points where the next wave will come in. */
+  readonly nextSpawns: readonly number[]
 }
 
 /** How a finished game compares with the ones before. */

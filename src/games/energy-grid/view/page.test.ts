@@ -4,7 +4,7 @@ import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIAMOND } from '../model/map'
-import { loadDifficulty, saveBestTime } from '../model/storage'
+import { loadBestWave, loadDifficulty, saveBestTime, saveBestWave } from '../model/storage'
 import { layoutBoard, type Point } from './layout'
 import { ENTRIES } from './map-list'
 import { setupEnergyGrid } from './page'
@@ -40,6 +40,7 @@ function fakeContext(): CanvasRenderingContext2D {
     fillText(text: string) {
       numbers.push(text)
     },
+    createLinearGradient: () => ({ addColorStop: doNothing }),
   }
   // Every other method does nothing.
   return new Proxy(context, {
@@ -105,7 +106,7 @@ function lose(): void {
 }
 
 function centerOf(node: number): Point {
-  const center = layoutBoard(DIAMOND.nodes, SIZE.width, SIZE.height).centers[node]
+  const center = layoutBoard(DIAMOND, SIZE.width, SIZE.height).centers[node]
   if (!center) throw new Error(`Missing node: ${node}`)
   return center
 }
@@ -165,7 +166,7 @@ describe('energy grid view', () => {
   it('names only pages that index.html has', () => {
     const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
 
-    expect(pages).toHaveLength(1 + ENTRIES.length)
+    expect(pages).toHaveLength(2 + ENTRIES.length)
     expect(missing).toEqual([])
   })
 
@@ -175,7 +176,7 @@ describe('energy grid view', () => {
     expect(links.map(({ textContent }) => textContent.trim())).toEqual(
       ENTRIES.map(({ name }) => name),
     )
-    expect(links.map(({ hash }) => hash)).toEqual(pages.slice(1).map(({ hash }) => hash))
+    expect(links.map(({ hash }) => hash)).toEqual(pages.slice(2).map(({ hash }) => hash))
   })
 
   it('makes a new map each time Generated is opened, and plays the same one again', () => {
@@ -298,7 +299,7 @@ describe('energy grid view', () => {
     const small = new DOMRect(SIZE.left, SIZE.top, 120, 200)
     drag(8, 6)
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(small)
-    const center = layoutBoard(DIAMOND.nodes, small.width, small.height).centers[8] as Point
+    const center = layoutBoard(DIAMOND, small.width, small.height).centers[8] as Point
     pointer('pointerdown', { x: center.x + 20, y: center.y })
     pointer('pointermove', { x: center.x + 26, y: center.y })
     pointer('pointerup', { x: center.x + 26, y: center.y })
@@ -515,7 +516,7 @@ describe('energy grid view', () => {
 
     expect(dialog().open).toBe(true)
     expect(textOf('dialog h2')).toBe('You lost')
-    expect(textOf('[data-time]')).toBe('Time 0:51')
+    expect(textOf('[data-achieved]')).toBe('Time 0:51')
     expect(textOf('[data-new-best]')).toBe('')
     expect(textOf('[data-previous-best]')).toBe('')
   })
@@ -557,6 +558,35 @@ describe('energy grid view', () => {
     visit('#energy-grid')
 
     expect(dialog().open).toBe(false)
+  })
+
+  it('opens Survival Mode, and shows the wave and the time until the next one', () => {
+    find(document, '[href="#energy-grid/survival"]')
+    visit('#energy-grid/survival')
+    wait(0.2)
+    expect(textOf('h1')).toBe('Survival Mode')
+    expect(textOf('[role="timer"]')).toBe('First wave 0:15')
+    expect(numbers.at(-1)).toBe('+0')
+
+    wait(16)
+    expect(textOf('[role="timer"]')).toBe('Wave 1 · 0:14')
+  })
+
+  it('shows the last wave at the end of Survival Mode, and the best one from before', () => {
+    saveBestWave(3)
+    visit('#energy-grid/survival')
+    wait(400)
+    const wave = loadBestWave()
+
+    expect(dialog().open).toBe(true)
+    expect(textOf('dialog h2')).toBe(`You reached wave ${wave}`)
+    expect(textOf('[role="timer"]')).toBe(`Wave ${wave}`)
+    expect(textOf('[data-achieved]')).toMatch(/^Energy collected: \d+$/)
+    expect(textOf('[data-new-best]')).toBe('New best wave!')
+    expect(textOf('[data-previous-best]')).toBe('Previous best 3')
+
+    visit('#energy-grid')
+    expect(find(document, '[data-survival] small').textContent).toBe(`Best wave ${wave}`)
   })
 
   it('stops the time when the map is left', () => {

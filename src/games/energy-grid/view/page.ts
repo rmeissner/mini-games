@@ -6,8 +6,13 @@ import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
 import { createArenaMatch } from '../arena'
+import type { Match } from '../match'
+import type { Difficulty } from '../model/difficulty'
 import { DIAMOND } from '../model/map'
+import { loadBestWave } from '../model/storage'
+import { SURVIVAL_MAP } from '../model/survival-map'
 import { createSession, type SessionState, selectedNode } from '../session'
+import { createSurvivalMatch } from '../survival'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
@@ -24,6 +29,8 @@ import { createVibration } from './vibration'
 /** The address of the list of maps. */
 const MAPS_HASH = '#energy-grid'
 
+const SURVIVAL_HASH = '#energy-grid/survival'
+
 /** The most seconds per frame, so that the game does not jump after the app was in the background. */
 const MAX_FRAME = 0.1
 
@@ -39,10 +46,11 @@ export function setupEnergyGrid(): Page[] {
   const restart = find<HTMLButtonElement>(page, '[data-restart]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const startPage = find(document, '[data-page="energy-grid"]')
+  const survivalBest = find(startPage, '[data-survival] small')
   const showBestTimes = createMapList(find(startPage, '[data-maps]'))
   const choice = createDifficultyChoice(find(startPage, '[data-difficulties]'), showBestTimes)
   const session = createSession({ newMatch: () => createArenaMatch(DIAMOND), onChange: render })
-  const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
+  const fingerAt = listenForDrags(canvas, () => session.state.game, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const renderTimeControls = createTimeControls(find(page, '.time-controls'), session)
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
@@ -50,7 +58,8 @@ export function setupEnergyGrid(): Page[] {
   const glow = createGlow()
   // Read when a map opens.
   let colors: Colors | undefined
-  let opened: (typeof ENTRIES)[number] | undefined
+  /** The address of the open game. */
+  let opened: string | undefined
   /** Stops the time. Set only while a map is open. */
   let stop: (() => void) | undefined
 
@@ -59,7 +68,7 @@ export function setupEnergyGrid(): Page[] {
     vibrate(session.state)
     if (colors) drawBoard(canvas, colors, session.state, effects.state, glow, fingerAt())
     canvas.classList.toggle('paused', session.state.paused)
-    setText(time, formatTime(session.state.time * 1000))
+    setText(time, progressOf(session.state))
     renderTimeControls(session.state)
     renderUpgrade(upgrade, session.state)
     renderLink(link, session.state)
@@ -81,18 +90,19 @@ export function setupEnergyGrid(): Page[] {
   /** Starts a new game when a map is opened, and stops it when it is left. */
   function followAddress(): void {
     showBestTimes(choice.difficulty)
-    const entry = ENTRIES.find((candidate) => hashOf(candidate) === location.hash)
-    if (entry === opened) return
-    opened = entry
+    const bestWave = loadBestWave()
+    setText(survivalBest, bestWave === undefined ? '' : `Best wave ${bestWave}`)
+    const { hash } = location
+    if (hash === opened) return
+    const game = gameAt(hash, choice.difficulty)
+    opened = game && hash
     stop?.()
     stop = undefined
-    if (entry) {
+    if (game) {
       // Before the router shows the page, which uses it as the title.
-      heading.textContent = entry.name
+      heading.textContent = game.name
       colors = readColors(canvas)
-      const map = openMap(entry)
-      const { difficulty } = choice
-      session.start(() => createArenaMatch(map, difficulty))
+      session.start(game.newMatch)
       stop = runFrames(showFrame)
     } else {
       session.closeResult()
@@ -122,8 +132,30 @@ export function setupEnergyGrid(): Page[] {
 
   return [
     { hash: MAPS_HASH, name: 'energy-grid' },
+    { hash: SURVIVAL_HASH, name: 'energy-grid-game' },
     ...ENTRIES.map((entry) => ({ hash: hashOf(entry), name: 'energy-grid-game' })),
   ]
+}
+
+/** The game that an address opens, if it is one of a game. */
+function gameAt(
+  hash: string,
+  difficulty: Difficulty,
+): { name: string; newMatch: () => Match } | undefined {
+  if (hash === SURVIVAL_HASH) return { name: SURVIVAL_MAP.name, newMatch: createSurvivalMatch }
+  const entry = ENTRIES.find((candidate) => hashOf(candidate) === hash)
+  if (!entry) return undefined
+  const map = openMap(entry)
+  return { name: entry.name, newMatch: () => createArenaMatch(map, difficulty) }
+}
+
+/** The time played, or in Survival Mode the wave and the time until the next one. */
+function progressOf({ time, waves, game }: SessionState): string {
+  if (!waves) return formatTime(time * 1000)
+  if (game.winner !== null) return `Wave ${waves.number}`
+  // Rounded up, so that the wave starts when it gets to 0.
+  const left = formatTime(Math.ceil(waves.nextAt - time) * 1000)
+  return waves.number === 0 ? `First wave ${left}` : `Wave ${waves.number} · ${left}`
 }
 
 /** Gives its place to "Play again" once the game is over. */
