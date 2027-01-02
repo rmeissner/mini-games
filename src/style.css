@@ -240,7 +240,7 @@ main:has(.game:not([hidden])) {
 }
 
 /* Outlined, as the second choice. */
-.result-dialog .secondary {
+.secondary {
   border: 2px solid var(--color-accent-text);
   background: transparent;
   color: var(--color-accent-text);

@@ -4,7 +4,13 @@ import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
 import { DIAMOND } from '../model/map'
-import { loadBestWave, loadDifficulty, saveBestTime, saveBestWave } from '../model/storage'
+import {
+  loadBestWave,
+  loadDifficulty,
+  loadSavings,
+  saveBestTime,
+  saveBestWave,
+} from '../model/storage'
 import { layoutBoard, type Point } from './layout'
 import { ENTRIES } from './map-list'
 import { setupEnergyGrid } from './page'
@@ -166,7 +172,7 @@ describe('energy grid view', () => {
   it('names only pages that index.html has', () => {
     const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
 
-    expect(pages).toHaveLength(2 + ENTRIES.length)
+    expect(pages).toHaveLength(3 + ENTRIES.length)
     expect(missing).toEqual([])
   })
 
@@ -176,7 +182,7 @@ describe('energy grid view', () => {
     expect(links.map(({ textContent }) => textContent.trim())).toEqual(
       ENTRIES.map(({ name }) => name),
     )
-    expect(links.map(({ hash }) => hash)).toEqual(pages.slice(2).map(({ hash }) => hash))
+    expect(links.map(({ hash }) => hash)).toEqual(pages.slice(3).map(({ hash }) => hash))
   })
 
   it('makes a new map each time Generated is opened, and plays the same one again', () => {
@@ -587,6 +593,18 @@ describe('energy grid view', () => {
 
     visit('#energy-grid')
     expect(find(document, '[data-survival] small').textContent).toBe(`Best wave ${wave}`)
+    const { energy } = loadSavings()
+    expect(energy).toBeGreaterThan(0)
+    expect(find(document, '[data-power-ups] small').textContent).toBe(String(energy))
+  })
+
+  it('leads from the result to the power-ups only in Survival Mode', () => {
+    lose()
+    expect(find(dialog(), '[data-power-ups]').hidden).toBe(true)
+
+    visit('#energy-grid/survival')
+    wait(400)
+    expect(find(dialog(), '[data-power-ups]').hidden).toBe(false)
   })
 
   it('stops the time when the map is left', () => {

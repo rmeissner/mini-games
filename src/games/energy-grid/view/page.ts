@@ -9,10 +9,11 @@ import { createArenaMatch } from '../arena'
 import type { Match } from '../match'
 import type { Difficulty } from '../model/difficulty'
 import { DIAMOND } from '../model/map'
-import { loadBestWave } from '../model/storage'
+import { loadBestWave, loadSavings } from '../model/storage'
 import { SURVIVAL_MAP } from '../model/survival-map'
 import { createSession, type SessionState, selectedNode } from '../session'
 import { createSurvivalMatch } from '../survival'
+import { formatAmount } from './amount'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
@@ -22,6 +23,7 @@ import { createMapList, ENTRIES, hashOf, openMap } from './map-list'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { renderShieldButton } from './shield-button'
+import { createStorePage } from './store'
 import { createTimeControls } from './time-controls'
 import { createTypeChoice } from './type-choice'
 import { createVibration } from './vibration'
@@ -30,6 +32,8 @@ import { createVibration } from './vibration'
 const MAPS_HASH = '#energy-grid'
 
 const SURVIVAL_HASH = '#energy-grid/survival'
+
+const STORE_HASH = '#energy-grid/power-ups'
 
 /** The most seconds per frame, so that the game does not jump after the app was in the background. */
 const MAX_FRAME = 0.1
@@ -47,6 +51,8 @@ export function setupEnergyGrid(): Page[] {
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const startPage = find(document, '[data-page="energy-grid"]')
   const survivalBest = find(startPage, '[data-survival] small')
+  const savedEnergy = find(startPage, '[data-power-ups] small')
+  const showStore = createStorePage(find(document, '[data-page="energy-grid-power-ups"]'))
   const showBestTimes = createMapList(find(startPage, '[data-maps]'))
   const choice = createDifficultyChoice(find(startPage, '[data-difficulties]'), showBestTimes)
   const session = createSession({ newMatch: () => createArenaMatch(DIAMOND), onChange: render })
@@ -87,11 +93,18 @@ export function setupEnergyGrid(): Page[] {
     if (fading && session.state.game.winner !== null) render()
   }
 
-  /** Starts a new game when a map is opened, and stops it when it is left. */
-  function followAddress(): void {
+  /** Shows what is saved, which a game or the store may have changed. */
+  function showSaved(): void {
     showBestTimes(choice.difficulty)
     const bestWave = loadBestWave()
     setText(survivalBest, bestWave === undefined ? '' : `Best wave ${bestWave}`)
+    setText(savedEnergy, formatAmount(loadSavings().energy))
+    showStore()
+  }
+
+  /** Starts a new game when a map is opened, and stops it when it is left. */
+  function followAddress(): void {
+    showSaved()
     const { hash } = location
     if (hash === opened) return
     const game = gameAt(hash, choice.difficulty)
@@ -132,6 +145,7 @@ export function setupEnergyGrid(): Page[] {
 
   return [
     { hash: MAPS_HASH, name: 'energy-grid' },
+    { hash: STORE_HASH, name: 'energy-grid-power-ups' },
     { hash: SURVIVAL_HASH, name: 'energy-grid-game' },
     ...ENTRIES.map((entry) => ({ hash: hashOf(entry), name: 'energy-grid-game' })),
   ]

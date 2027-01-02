@@ -65,9 +65,13 @@ export interface Savings {
 
 /** What the next power-up of this kind costs, or null if its limit is reached. */
 export function priceOf(powerUps: PowerUps, id: PowerUpId): number | null {
-  const { price, limit } = POWER_UPS[id]
   const count = powerUps[id]
-  return count < limit ? Math.round(price * PRICE_GROWTH ** count) : null
+  return count < POWER_UPS[id].limit ? priceAfter(id, count) : null
+}
+
+/** What a power-up costs if you have this many of its kind. */
+function priceAfter(id: PowerUpId, count: number): number {
+  return Math.round(POWER_UPS[id].price * PRICE_GROWTH ** count)
 }
 
 /** The savings after buying a power-up. They stay the same if that is not possible. */
@@ -76,6 +80,15 @@ export function buyPowerUp(savings: Savings, id: PowerUpId): Savings {
   const price = priceOf(powerUps, id)
   if (price === null || price > energy) return savings
   return { energy: energy - price, powerUps: { ...powerUps, [id]: powerUps[id] + 1 } }
+}
+
+/** The savings without any power-ups, but with all the energy that they cost. */
+export function returnPowerUps({ energy, powerUps }: Savings): Savings {
+  let returned = energy
+  for (const id of POWER_UP_IDS) {
+    for (let count = 0; count < powerUps[id]; count++) returned += priceAfter(id, count)
+  }
+  return { energy: returned, powerUps: NO_POWER_UPS }
 }
 
 /** The grid with the values that the power-ups give to its nodes and to your shield. */
