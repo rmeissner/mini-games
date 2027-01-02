@@ -316,6 +316,10 @@ export class EnergyNode implements MapNode {
     state.energy = Math.min(this.energy, this.capacity)
   }
 
+  loseShare(share: number): void {
+    this.state.energy *= 1 - share
+  }
+
   /** Lets one step pass for what it suffers from. */
   suffer(): void {
     const { state } = this
@@ -396,6 +400,7 @@ export type ReadonlyNode = Omit<
   | 'infect'
   | 'jam'
   | 'loseLevel'
+  | 'loseShare'
   | 'suffer'
   | 'release'
 >

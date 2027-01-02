@@ -1,7 +1,14 @@
 // A game: its nodes and balls, the moves of the players, and who wins.
 
-import { affectNode } from './aftermath'
-import { Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
+import { affectNode, explode } from './aftermath'
+import {
+  Ball,
+  type BallStart,
+  type Meeting,
+  moveBalls,
+  type ReadonlyBall,
+  type UsedUp,
+} from './ball'
 import type { EnergyKind } from './energy-kind'
 import {
   type Grid,
@@ -193,15 +200,10 @@ export class Game {
    * on a shortest way.
    */
   spawn(index: number, energy: number, speed?: number, kind?: EnergyKind): void {
-    const { state } = this
     const to = this.spawns[index]?.node
-    const main = state.players.find(({ player }) => player === YOU)?.main
-    if (to === undefined || !main || state.winner !== null) return
+    if (to === undefined || this.winner !== null) return
     const from = this.grid.length + index
-    const onward = shortestWay(this.paths, to, main.index, this.random)
-    const ball = new Ball({ player: WAVES, from, to, onward, energy, speed, kind })
-    state.balls = [...state.balls, ball]
-    state.waveWorth += ball.worth
+    this.addWaveBall({ from, to, onward: this.wayToMain(to), energy, speed, kind })
   }
 
   /** Moves the game forward by the given time, and returns where balls met in that time. */
@@ -227,6 +229,18 @@ export class Game {
     return route.every((to, index) => this.hasPath(route[index - 1] ?? from, to))
   }
 
+  private addWaveBall(start: Omit<BallStart, 'player'>): void {
+    const ball = new Ball({ ...start, player: WAVES })
+    this.state.balls = [...this.state.balls, ball]
+    this.state.waveWorth += ball.worth
+  }
+
+  /** A shortest way to your main node, without the node itself. */
+  private wayToMain(from: number): readonly number[] {
+    const main = this.state.players.find(({ player }) => player === YOU)?.main
+    return main ? shortestWay(this.paths, from, main.index, this.random) : []
+  }
+
   /** The node, if the player can make a move with it now. */
   private usableNode(player: Player, index: number): EnergyNode | undefined {
     const node = this.grid[index]
@@ -242,14 +256,17 @@ export class Game {
     for (const node of this.grid) node.produce(STEP)
     const sent = this.grid.map((node) => node.nextBall()).filter((ball) => ball !== null)
     for (const node of this.grid) node.suffer()
-    const { balls, meetings } = moveBalls([...this.state.balls, ...sent], STEP)
+    const { balls, meetings, usedUp } = moveBalls([...this.state.balls, ...sent], STEP)
     // Only energy of waves grows.
     for (const { growth, kind } of balls) this.state.waveWorth += growth * kind.worth * STEP
     const onPaths: Ball[] = []
     const arrived: Ball[] = []
     for (const ball of balls) {
       // Also if it only wanted to pass.
-      if (ball.hasArrived && this.state.players.some(({ shield }) => shield.stops(ball))) continue
+      if (ball.hasArrived && this.state.players.some(({ shield }) => shield.stops(ball))) {
+        usedUp.push({ ball, at: ball })
+        continue
+      }
       const next = ball.hasArrived ? this.passed(ball) : ball
       if (next) onPaths.push(next)
       else arrived.push(ball)
@@ -257,8 +274,9 @@ export class Game {
     // First what belongs to players, which can still help against a wave.
     this.deliver(arrived.filter(({ player }) => player !== WAVES))
     const waves = arrived.filter(({ player }) => player === WAVES)
-    const flyOn = waves.map((ball) => this.strike(ball)).filter((ball) => ball !== null)
+    const flyOn = waves.map((ball) => this.strike(ball, usedUp)).filter((ball) => ball !== null)
     this.state.balls = [...onPaths, ...flyOn]
+    for (const gone of usedUp) this.settle(gone)
     for (const { shield } of this.state.players) shield.step()
     this.turnSwitch()
     this.judge()
@@ -330,9 +348,9 @@ export class Game {
 
   /**
    * Hands a ball of a wave to the node that it has reached. What is left of it flies on, or null if
-   * that is nothing, or if this was your main node.
+   * that is nothing, or if this was your main node. Adds it to the others if it is used up.
    */
-  private strike(ball: Ball): Ball | null {
+  private strike(ball: Ball, usedUp: UsedUp[]): Ball | null {
     const node = this.grid[ball.to]
     if (!node) return null
     const owner = node.ownerOf(ball)
@@ -344,12 +362,35 @@ export class Game {
     if (rest === 0) {
       // A neutral node with your energy has nothing else to lose.
       if (node.owner !== null) affectNode(node, ball.kind)
+      usedUp.push({ ball, at: ball })
       return null
     }
     const next = ball.passOn(rest)
     // It came through, so it was not destroyed.
     if (!next) this.state.waveWorth -= rest * ball.kind.worth
     return next
+  }
+
+  /** Lets happen what comes after a ball is used up, apart from what it did to who used it up. */
+  private settle({ ball, at }: UsedUp): void {
+    const { state } = this
+    const { aftermath } = ball.kind
+    if (aftermath === 'blast') {
+      const nodes = this.grid.filter(({ index }) =>
+        this.shields.every(({ node }) => node !== index),
+      )
+      state.balls = explode(at, [...this.grid, ...this.spawns], nodes, state.balls)
+    }
+    if (aftermath === 'respawn') this.comeBack(ball.charge)
+  }
+
+  /** Lets ordinary energy of a wave start at a random neutral node. Without one, it is gone. */
+  private comeBack(energy: number): void {
+    const neutral = this.grid.filter(({ owner }) => owner === null)
+    const from = neutral[Math.floor(this.random() * neutral.length)]?.index
+    if (from === undefined) return
+    const [to, ...onward] = this.wayToMain(from)
+    if (to !== undefined) this.addWaveBall({ from, to, onward, energy })
   }
 
   /**

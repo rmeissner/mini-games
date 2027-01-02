@@ -37,16 +37,16 @@ interface Start {
   readonly level?: number
 }
 
-/** A game with 50 energy in the node at the border, and a main node with 100. */
+/** A game with 50 energy in the node at the border, and a main node with 100 next to it. */
 function start({ type = {}, owner = YOU, level = 1 }: Start = {}): Game {
   const node: MapNode = { column: 0, row: 0, main: false, type: TYPE, owner, energy: 50 }
   const game = new Game({
     nodes: [
       { ...node, type: { ...TYPE, ...type } },
-      { ...node, main: true, owner: YOU, energy: 100 },
+      { ...node, column: 1, main: true, owner: YOU, energy: 100 },
     ],
     paths: [[BORDER, MAIN]],
-    spawns: [{ column: 0, row: -1, node: BORDER }],
+    spawns: [{ column: -1, row: 0, node: BORDER }],
   })
   for (let at = 1; at < level; at++) game.upgrade(YOU, BORDER)
   return game
@@ -171,8 +171,81 @@ describe('jam', () => {
   })
 })
 
+describe('a spark', () => {
+  it('takes half of the energy of the node that used it up, but nothing from the next one', () => {
+    const game = start()
+    hit(game, SPECIAL.spark)
+    expect(game.nodes.map(({ energy }) => energy)).toEqual([20, 100])
+  })
+
+  it('removes your balls nearby, and hits your nodes at both ends of a path', () => {
+    const game = start({ owner: null })
+    hit(game, SPECIAL.spark, 1)
+    // An ordinary ball, which uses it up in the middle, and one that is close behind.
+    game.setRoute(YOU, MAIN, [BORDER])
+    game.advance(0.6)
+    game.setRoute(YOU, MAIN, [])
+    expect(game.balls).toHaveLength(3)
+    game.advance(2)
+
+    expect(game.balls).toEqual([])
+    // The node at the other end is neutral.
+    expect(game.nodes.map(({ energy }) => energy)).toEqual([50, 49])
+  })
+
+  it('leaves the other energy of the wave alone', () => {
+    const game = start()
+    game.spawn(0, 20, undefined, SPECIAL.spark)
+    game.advance(1)
+    game.spawn(0, 30)
+    game.advance(PATH - 1)
+    expect(game.balls.map(({ player, energy }) => [player, energy])).toEqual([[WAVES, 30]])
+  })
+
+  it('explodes at your shield, but does not hit the node below it', () => {
+    const game = start()
+    for (let level = 1; level < 5; level++) game.upgrade(YOU, MAIN)
+    game.spawn(0, 20, undefined, SPECIAL.spark)
+    game.advance(PATH - 1)
+    game.castShield(YOU, BORDER)
+    game.setRoute(YOU, BORDER, [MAIN])
+    game.advance(0.8)
+    expect(game.balls.length).toBeGreaterThan(0)
+    const energy = game.nodes[BORDER]?.energy ?? 0
+    game.setRoute(YOU, BORDER, [])
+    game.advance(0.2)
+
+    expect(game.balls).toEqual([])
+    expect(game.nodes[BORDER]?.energy).toBe(energy)
+  })
+})
+
+describe('respawning energy', () => {
+  it('comes back once as ordinary energy with its full charge, at a random neutral node', () => {
+    const game = start({ owner: null })
+    hit(game, SPECIAL.respawn, 20)
+    game.advance(PATH)
+    // Your main node used it up.
+    expect(game.nodes[MAIN]?.energy).toBe(80)
+    expect(game.balls).toHaveLength(1)
+    expect(game.balls[0]).toMatchObject({ from: BORDER, to: MAIN, energy: 20, kind: ORDINARY })
+    expect(game.collected).toBeCloseTo(20 * SPECIAL.respawn.worth)
+
+    game.advance(PATH)
+    expect(game.nodes[MAIN]?.energy).toBe(60)
+    expect(game.balls).toEqual([])
+    expect(game.collected).toBeCloseTo(20 * SPECIAL.respawn.worth + 20)
+  })
+
+  it('is gone if there is no neutral node', () => {
+    const game = start()
+    hit(game, SPECIAL.respawn, 20)
+    expect(game.balls).toEqual([])
+  })
+})
+
 describe('a node', () => {
-  const { poison, rust, jammer } = SPECIAL
+  const { spark, poison, rust, jammer } = SPECIAL
 
   it.each([poison, rust, jammer])('is protected by your shield from $aftermath', (kind) => {
     const game = start({ level: 3 })
@@ -186,12 +259,15 @@ describe('a node', () => {
     expect(game.collected).toBeCloseTo(10 * kind.worth)
   })
 
-  it.each([poison, rust, jammer])('with a shield takes weak balls without $aftermath', (kind) => {
-    const game = start({ level: 3, type: { shield: true } })
-    hit(game, kind, 3)
-    game.advance(2)
-    expect(game.nodes[BORDER]).toMatchObject({ level: 3, energy: 53, isJammed: false })
-  })
+  it.each([spark, poison, rust, jammer])(
+    'with a shield takes weak balls without $aftermath',
+    (kind) => {
+      const game = start({ level: 3, type: { shield: true } })
+      hit(game, kind, 3)
+      game.advance(2)
+      expect(game.nodes[BORDER]).toMatchObject({ level: 3, energy: 53, isJammed: false })
+    },
+  )
 
   it.each([poison, rust, jammer])('has nothing of $aftermath left once it is lost', (kind) => {
     const game = start()
