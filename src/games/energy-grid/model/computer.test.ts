@@ -462,6 +462,111 @@ describe('computer', () => {
     })
   })
 
+  describe('with a shield', () => {
+    const MAIN = 0
+    const LOW = 1
+    const HIGH = 2
+    const YOURS = 3
+
+    /**
+     * The main node of the computer with two nodes next to it, and your main node, which has a path
+     * to all three. Upgrades are free, and both main nodes get to their given level.
+     */
+    function besieged(level: number, yourLevel = 1): Game {
+      const free = (start: MapNode): MapNode => ({
+        ...start,
+        type: { ...start.type, maxLevel: 5, upgradeCost: 0, boost: 0, armor: 0 },
+      })
+      const nodes = [
+        free({ ...node(COMPUTER, 5, 30), main: true }),
+        node(COMPUTER, 5),
+        free(node(COMPUTER, 5)),
+        free({ ...node(YOU, 30, 30), main: true }),
+      ]
+      const paths: Path[] = [
+        [MAIN, LOW],
+        [MAIN, HIGH],
+        [MAIN, YOURS],
+        [LOW, YOURS],
+        [HIGH, YOURS],
+      ]
+      const game = new Game({ nodes, paths })
+      for (let have = 1; have < level; have++) game.upgrade(COMPUTER, MAIN)
+      for (let have = 1; have < yourLevel; have++) game.upgrade(YOU, YOURS)
+      game.upgrade(COMPUTER, HIGH)
+      return game
+    }
+
+    /** Lets you discharge this energy at a node of the computer. */
+    function attack(game: Game, index: number, energy: number): void {
+      const yours = game.nodes[YOURS] as EnergyNode
+      yours.receive(YOU, 1000)
+      // Leaves only as much as the attack is to have.
+      yours.receive(COMPUTER, yours.energy - energy)
+      game.discharge(YOU, YOURS, [index])
+    }
+
+    function shielded(game: Game): number | null | undefined {
+      moveComputer(game, COMPUTER)
+      return game.shields.find(({ player }) => player === COMPUTER)?.node
+    }
+
+    it.each([
+      ['a node that would be lost', [[LOW, 6]], LOW],
+      ['no node that holds', [[LOW, 5]], null],
+      [
+        'the one with the highest level',
+        [
+          [LOW, 6],
+          [HIGH, 6],
+        ],
+        HIGH,
+      ],
+      [
+        'the main node first',
+        [
+          [HIGH, 6],
+          [MAIN, 6],
+        ],
+        MAIN,
+      ],
+    ])('casts it on %s', (_, attacks, expected) => {
+      const game = besieged(5)
+      for (const [index = 0, energy = 0] of attacks) attack(game, index, energy)
+
+      expect(shielded(game)).toBe(expected)
+    })
+
+    it('cannot cast it before its main node is at level 5', () => {
+      const game = besieged(4)
+      attack(game, MAIN, 6)
+
+      expect(shielded(game)).toBeNull()
+    })
+
+    it.each([
+      ['sends from a main node at level 2', 4, 1],
+      ['saves for a shield of its own once you have one', 5, null],
+    ])('%s', (_, yourLevel, flow) => {
+      const nodes = [
+        { ...upgradable(10), main: true },
+        { ...upgradable(0), owner: YOU, main: true },
+      ]
+      const game = new Game({ nodes, paths: [[0, 1]] })
+      game.upgrade(COMPUTER, 0)
+      for (let level = 1; level < yourLevel; level++) {
+        charge(game, 1, YOU, 1000)
+        game.upgrade(YOU, 1)
+      }
+      charge(game, 1, YOU, 1000)
+      charge(game, 0, COMPUTER, 5)
+
+      moveComputer(game, COMPUTER)
+
+      expect(game.nodes[0]?.flow).toBe(flow)
+    })
+  })
+
   describe('with types of nodes', () => {
     /** A full node of a player that is upgraded to this kind, and then holds the given energy. */
     function become(game: Game, index: number, kind: string, energy = 0): void {
