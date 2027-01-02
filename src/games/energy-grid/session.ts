@@ -2,13 +2,11 @@
 
 import type { Meeting } from './model/ball'
 import { moveComputer } from './model/computer'
+import { type Difficulty, STRATEGIES } from './model/difficulty'
 import { Game, type ReadonlyGame } from './model/game'
 import { COMPUTER, LEVEL_1, type Level, type NodeType, YOU } from './model/level'
 import type { ReadonlyNode } from './model/node'
 import { ROUNDING } from './model/rounding'
-
-/** The computer moves each time this many seconds of game time have passed. */
-const COMPUTER_EVERY = 2
 
 /** How fast the game runs while the finger is down on one of your nodes, so that you can aim. */
 const DRAG_SPEED = 0.25
@@ -87,11 +85,17 @@ export interface Session {
 
 export interface SessionOptions {
   level?: Level
+  difficulty?: Difficulty
   /** Called after each action, as the state may have changed. */
   onChange?: () => void
 }
 
-export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}): Session {
+export function createSession({
+  level = LEVEL_1,
+  difficulty = 'normal',
+  onChange,
+}: SessionOptions = {}): Session {
+  const strategy = STRATEGIES[difficulty]
   let game = new Game(level)
   const state: { -readonly [Field in keyof SessionState]: SessionState[Field] } = {
     game,
@@ -106,7 +110,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
   /** Whether the finger has left the node during the drag, which ends the hold. */
   let hasLeft = false
   /** The game time of the next move of the computer. */
-  let nextMove = COMPUTER_EVERY
+  let nextMove = strategy.moveEvery
 
   function start(): void {
     game = new Game(level)
@@ -117,7 +121,7 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
     state.paused = false
     state.resultOpen = false
     state.meetings = []
-    nextMove = COMPUTER_EVERY
+    nextMove = strategy.moveEvery
     changed()
   }
 
@@ -296,8 +300,8 @@ export function createSession({ level = LEVEL_1, onChange }: SessionOptions = {}
       left -= part
       // Adding fractions is not exact, so the time may be just short of the move.
       if (state.time > nextMove - ROUNDING) {
-        moveComputer(game, COMPUTER)
-        nextMove += COMPUTER_EVERY
+        moveComputer(game, COMPUTER, strategy)
+        nextMove += strategy.moveEvery
       }
     }
     return meetings

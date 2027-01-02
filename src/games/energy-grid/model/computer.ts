@@ -3,6 +3,7 @@
 // the same moves.
 
 import { BALL_SPEED, type ReadonlyBall } from './ball'
+import { STRATEGIES, type Strategy } from './difficulty'
 import type { Game, ReadonlyGame } from './game'
 import type { NodeType, Player } from './level'
 import type { ReadonlyNode } from './node'
@@ -13,8 +14,8 @@ const NEARLY_EMPTY = 3
 const SPARE_ENERGY = 1
 /** How much of a node of others a discharge has to fill, as the stream after it fills the rest. */
 const FILLED_BY_DISCHARGE = 0.5
-/** Nodes save energy until this level. A player who goes on to the next one has an advantage. */
-const SAVE_UNTIL_LEVEL = 2
+/** The main node saves energy until this level. In simulated games, a higher one was worse. */
+const MAIN_SAVES_UNTIL_LEVEL = 2
 
 /**
  * Decides for each node of the player whether it discharges or upgrades, and where it sends to, or
@@ -22,7 +23,11 @@ const SAVE_UNTIL_LEVEL = 2
  * a node, as growing is worth more. A node that has the energy for an upgrade always gets it, even if
  * it did not save for that.
  */
-export function moveComputer(game: Game, player: Player): void {
+export function moveComputer(
+  game: Game,
+  player: Player,
+  strategy: Strategy = STRATEGIES.normal,
+): void {
   setLinks(game, player)
   const targets = targetsOf(game, player)
   const steps = stepsToFront(game, player, targets)
@@ -31,7 +36,7 @@ export function moveComputer(game: Game, player: Player): void {
   game.nodes.forEach((node, index) => {
     if (node.owner !== player) return
     const target = targets.get(index)
-    const saving = isSaving(game, player, index)
+    const saving = isSaving(game, player, index, strategy)
     const discharged = target !== undefined && dischargeToTake(game, player, index, target)
     if (saving && !node.canUpgrade) {
       game.setRoute(player, index, [])
@@ -46,7 +51,8 @@ export function moveComputer(game: Game, player: Player): void {
       const useful = isStuck(game, player, index, route)
         ? routeOf(game, index, others, stepsToOthers)
         : route
-      sendUnlessBlocked(game, player, index, useful)
+      const reached = strategy.usesRoutes ? useful : useful.slice(0, 1)
+      sendUnlessBlocked(game, player, index, reached)
     }
   })
 }
@@ -98,10 +104,11 @@ function isBlocked(game: ReadonlyGame, player: Player, from: number, to: number)
 }
 
 /** Whether a node should collect energy to be upgraded. Not under attack, as it would then be empty. */
-function isSaving(game: ReadonlyGame, player: Player, index: number): boolean {
+function isSaving(game: ReadonlyGame, player: Player, index: number, strategy: Strategy): boolean {
   const node = game.nodes[index]
   if (node === undefined || attackOn(game, player, index).length > 0) return false
-  return node.level < Math.min(SAVE_UNTIL_LEVEL, node.type.maxLevel)
+  const until = node.main ? MAIN_SAVES_UNTIL_LEVEL : strategy.saveUntilLevel
+  return node.level < Math.min(until, node.type.maxLevel)
 }
 
 /**
