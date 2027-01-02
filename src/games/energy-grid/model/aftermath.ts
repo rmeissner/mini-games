@@ -13,12 +13,12 @@ export const AFTERMATH = {
   /** What an infected ball loses per second, as a share of the energy that it had then. */
   ballPoison: 0.1,
   /** What an infected node loses per second, as a share of its capacity, and for how long. */
-  nodePoison: 0.04,
+  nodePoison: 0.02,
   poisonLasts: 5,
-  jamLasts: 4,
+  jamLasts: 1.5,
   /** How far an explosion reaches, in paths, and the share of its energy that a node loses. */
   blastRadius: 0.6,
-  blastLoss: 0.5,
+  blastLoss: 0.25,
 }
 
 /** How far apart two rows are, in paths. Less than columns, so that all neighbors are equally far. */

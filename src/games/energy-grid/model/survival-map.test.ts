@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { YOU } from './map'
+import { type MapNode, YOU } from './map'
+import { EnergyNode } from './node'
 import { SURVIVAL_MAP } from './survival-map'
 import { shortestWay } from './way'
 
@@ -44,5 +45,23 @@ describe('survival map', () => {
     for (const { type } of nodes) {
       for (const { maxLevel } of [type, ...type.choices]) expect(maxLevel).toBe(Infinity)
     }
+  })
+
+  it('has a main node whose levels count less above level 5, unlike those of other nodes', () => {
+    /** What each level adds to the capacity, compared to the first level. */
+    function capacitiesOf(index: number): number[] {
+      const place = nodes[index] as MapNode
+      const node = new EnergyNode({ ...place, owner: YOU }, 6)
+      const capacities: number[] = []
+      for (let level = 1; level <= 7; level++) {
+        capacities.push(node.capacity / node.type.capacity)
+        node.receive(YOU, node.capacity)
+        node.upgrade(node.type.choices[0])
+      }
+      return capacities
+    }
+
+    expect(capacitiesOf(MAIN)).toEqual([1, 2, 3, 4, 5, 5.25, 5.5])
+    expect(capacitiesOf(0)).toEqual([1, 2, 3, 4, 5, 6, 7])
   })
 })

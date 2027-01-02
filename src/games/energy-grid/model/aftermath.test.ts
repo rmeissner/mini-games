@@ -180,10 +180,10 @@ describe('jam', () => {
 })
 
 describe('a spark', () => {
-  it('takes half of the energy of the node that used it up, but nothing from the next one', () => {
+  it('takes a part of the energy of the node that used it up, but nothing from the next one', () => {
     const game = start()
     hit(game, SPECIAL.spark)
-    expect(game.nodes.map(({ energy }) => energy)).toEqual([20, 100])
+    expect(game.nodes.map(({ energy }) => energy)).toEqual([30, 100])
   })
 
   it('removes your balls nearby, and hits your nodes at both ends of a path', () => {
@@ -198,7 +198,7 @@ describe('a spark', () => {
 
     expect(game.balls).toEqual([])
     // The node at the other end is neutral.
-    expect(game.nodes.map(({ energy }) => energy)).toEqual([50, 49])
+    expect(game.nodes.map(({ energy }) => energy)).toEqual([50, 73.5])
   })
 
   it('leaves the other energy of the wave alone', () => {

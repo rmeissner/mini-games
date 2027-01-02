@@ -15,7 +15,13 @@ const SEND_STEPS = 30
  * holds off then grows by a factor, which no wave could beat in the end. So above it, each level
  * only adds as much as the last one did.
  */
-const LAST_FULL_ARMOR = 5
+const LAST_FULL_LEVEL = 5
+
+/**
+ * How much of a level each one above that counts for the main node. Otherwise it is best to only
+ * upgrade this node. Nodes of the arena do not get that far.
+ */
+const MAIN_BEYOND = 0.25
 
 /** A node with a type that was chosen keeps it, so it does not fall below this level. */
 const LOWEST_CHOSEN = 2
@@ -82,8 +88,14 @@ export class EnergyNode implements MapNode {
     return this.state.level
   }
 
+  /** Its level, as far as it counts for capacity, armor and output. */
+  private get power(): number {
+    const beyond = this.level - LAST_FULL_LEVEL
+    return this.main && beyond > 0 ? LAST_FULL_LEVEL + beyond * MAIN_BEYOND : this.level
+  }
+
   get capacity(): number {
-    return this.type.capacity * this.level * this.state.strength
+    return this.type.capacity * this.power * this.state.strength
   }
 
   get production(): number {
@@ -109,9 +121,9 @@ export class EnergyNode implements MapNode {
   /** How many times its own amount the energy of the node holds off because of its armor. */
   private get protection(): number {
     const factor = 1 / (1 - this.type.armor)
-    const full = Math.min(this.level, LAST_FULL_ARMOR)
+    const full = Math.min(this.power, LAST_FULL_LEVEL)
     const last = factor ** (full - 1)
-    return last + (this.level - full) * (last - last / factor)
+    return last + (this.power - full) * (last - last / factor)
   }
 
   get owner(): Player | null {
@@ -179,7 +191,7 @@ export class EnergyNode implements MapNode {
 
   /** How much more it produces and sends than at level 1 without links, as a factor. */
   private get output(): number {
-    return (1 + this.type.boost * (this.level - 1)) * this.state.strength
+    return (1 + this.type.boost * (this.power - 1)) * this.state.strength
   }
 
   /** Lets an owned node produce for the given time. Neutral and jammed nodes produce nothing. */

@@ -140,12 +140,12 @@ describe('power-ups', () => {
 
 describe('buying power-ups', () => {
   it('costs more each time', () => {
-    const savings = { energy: 1300, powerUps: NO_POWER_UPS }
+    const savings = { energy: 2000, powerUps: NO_POWER_UPS }
     const once = buyPowerUp(savings, 'capacity')
     const twice = buyPowerUp(once, 'capacity')
 
-    expect(once).toMatchObject({ energy: 800, powerUps: { capacity: 1, production: 0 } })
-    expect(twice).toMatchObject({ energy: 50, powerUps: { capacity: 2 } })
+    expect(once).toMatchObject({ energy: 1500, powerUps: { capacity: 1, production: 0 } })
+    expect(twice).toMatchObject({ energy: 315, powerUps: { capacity: 2 } })
     expect(buyPowerUp(twice, 'capacity')).toBe(twice)
   })
 
@@ -153,7 +153,7 @@ describe('buying power-ups', () => {
     const before = { energy: 5000, powerUps: NO_POWER_UPS }
     let savings: Savings = before
     for (const id of ['capacity', 'capacity', 'armor'] as const) savings = buyPowerUp(savings, id)
-    expect(savings.energy).toBe(2750)
+    expect(savings.energy).toBe(2315)
 
     expect(returnPowerUps(savings)).toEqual(before)
   })

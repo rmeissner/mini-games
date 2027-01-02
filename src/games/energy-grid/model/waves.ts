@@ -9,8 +9,10 @@ export const WAVE = {
   every: 12,
   /** The energy of the first wave. */
   energy: 8,
-  /** How many times as much energy each wave has as the one before. */
+  /** How many times as much energy each wave has as the one before, and from `lateFrom` on. */
   growth: 1.35,
+  lateGrowth: 1.2,
+  lateFrom: 13,
   /** From this wave on, the places are random. Before it, they go around, see `ROUNDS`. */
   randomFrom: 26,
   /** How many random places there are at first, and after how many waves there is one more. */
@@ -87,7 +89,7 @@ export function createWave(
   spawnCount: number,
   random: () => number,
 ): readonly WaveBall[] {
-  const energy = WAVE.energy * WAVE.growth ** (number - 1)
+  const energy = energyOf(number)
   const hasBundles = number >= WAVE.bundlesFrom
   const singles = hasBundles
     ? Math.min(WAVE.maxSingles, Math.round(energy * WAVE.singleShare))
@@ -100,15 +102,29 @@ export function createWave(
       ...ball,
       kind: ORDINARY,
     })),
-    ...withSpeeds(bundles, number >= WAVE.dischargeBundlesFrom).map((ball, index) => ({
-      ...ball,
-      kind: kindOfBundle(index, special),
-    })),
+    ...withSpeeds(bundles, number >= WAVE.dischargeBundlesFrom).map(({ energy, speed }, index) => {
+      const kind = kindOfBundle(index, special)
+      return { energy: energy * strengthOf(kind, number), speed, kind }
+    }),
   ].map((ball, index) => ({
     ...ball,
     spawn: spawns[index % spawns.length] ?? 0,
     delay: Math.floor(index / spawns.length) * WAVE.gap,
   }))
+}
+
+/** The energy of a wave without special energy. */
+function energyOf(number: number): number {
+  const late = Math.max(0, number - WAVE.lateFrom + 1)
+  return WAVE.energy * WAVE.growth ** (number - 1 - late) * WAVE.lateGrowth ** late
+}
+
+/**
+ * How many times the energy of an ordinary bundle one of this kind has. Nodes get more armor the
+ * longer a run lasts, so without armor, the same energy would do more and more harm.
+ */
+function strengthOf({ strength, ignoresArmor }: EnergyKind, number: number): number {
+  return ignoresArmor ? strength / number : strength
 }
 
 /** The indexes of the spawn points where a wave comes in. */

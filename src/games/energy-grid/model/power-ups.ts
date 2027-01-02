@@ -36,8 +36,11 @@ export type PowerUpId = keyof typeof POWER_UPS
 
 export const POWER_UP_IDS = Object.keys(POWER_UPS) as readonly PowerUpId[]
 
-/** How many times as much each power-up costs as the last one of its kind. */
-const PRICE_GROWTH = 1.5
+/**
+ * How prices rise with the number of power-ups of a kind. Not by a factor each time, as they would
+ * soon be too high for what a run brings in.
+ */
+const PRICE = { step: 3, power: 3 }
 
 /** How many of each power-up you have. */
 export type PowerUps = Readonly<Record<PowerUpId, number>>
@@ -73,7 +76,7 @@ export function priceOf(powerUps: PowerUps, id: PowerUpId): number | null {
 
 /** What a power-up costs if you have this many of its kind. */
 function priceAfter(id: PowerUpId, count: number): number {
-  return Math.round(POWER_UPS[id].price * PRICE_GROWTH ** count)
+  return Math.round(POWER_UPS[id].price * (1 + count / PRICE.step) ** PRICE.power)
 }
 
 /** The savings after buying a power-up. They stay the same if that is not possible. */
