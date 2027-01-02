@@ -89,7 +89,7 @@ function comingIn(wave: readonly WaveBall[], start: number): readonly ComingBall
 
 /** What you learn about a wave before it starts. */
 function announce(wave: readonly WaveBall[]): Pick<WaveProgress, 'nextSpawns' | 'nextKinds'> {
-  const kinds = new Set(wave.map(({ kind }) => kind))
-  kinds.delete(ORDINARY)
+  // Each wave has ordinary energy.
+  const kinds = new Set([ORDINARY, ...wave.map(({ kind }) => kind)])
   return { nextSpawns: [...new Set(wave.map(({ spawn }) => spawn))], nextKinds: [...kinds] }
 }

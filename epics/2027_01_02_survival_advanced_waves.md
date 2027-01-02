@@ -198,11 +198,19 @@ Simulated runs with the players from the last epic, now in series of more than 1
 
 **Depends on:** phase 7
 
-### Phase 9: README and removing the plan
+### Phase 9: The next wave can be looked up
+
+Files: `index.html`, `match.ts`, `survival.ts`, `view/`.
+
+The corner of the board shows an icon for each kind of energy of the next wave, also for an ordinary one. Names and what the kinds do are shown in a tooltip when the icons are touched.
+
+**Depends on:** phase 8
+
+### Phase 10: README and removing the plan
 
 Files: `README.md`, `AGENTS.md` if needed, this file.
 
-**Depends on:** phase 8
+**Depends on:** phase 9
 
 No phase can run in parallel with another one, as most of them change the same files.
 

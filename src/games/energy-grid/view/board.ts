@@ -18,7 +18,7 @@ import {
 } from './draw-node'
 import { drawArrow, drawFingerLine, drawLinks, drawPaths, drawRoute } from './draw-path'
 import { drawShield } from './draw-shield'
-import { drawCollected, drawNextKinds, drawSpawns } from './draw-waves'
+import { drawCollected, drawSpawns } from './draw-waves'
 import type { EffectsState } from './effects'
 import type { DrawGlow } from './glow'
 import { layoutBoard, type Point } from './layout'
@@ -77,10 +77,7 @@ export function drawBoard(
   if (drag?.action === 'store') drawStopSign(pen, drag.from)
   // On top, as balls often meet next to a node. They are too small to reach its number.
   for (const flash of effects.flashes) drawFlash(pen, flash)
-  if (waves) {
-    drawCollected(pen)
-    drawNextKinds(pen, waves, width)
-  }
+  if (waves) drawCollected(pen)
 }
 
 /**

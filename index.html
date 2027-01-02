@@ -111,7 +111,11 @@
             </button>
           </div>
         </header>
-        <canvas></canvas>
+        <div data-board>
+          <canvas></canvas>
+          <button type="button" aria-label="Next wave" aria-expanded="false" aria-controls="next-wave" data-next-wave hidden></button>
+          <ul id="next-wave" data-next-kinds hidden></ul>
+        </div>
         <div class="buttons">
           <button type="button" data-shield aria-pressed="false" hidden>
             <svg viewBox="0 0 24 24" role="img" aria-label="Shield">
