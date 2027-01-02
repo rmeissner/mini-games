@@ -33,6 +33,7 @@ const IDLE: NodeType = { ...PRODUCING, production: 0 }
 /** A map that you win by sending from your node 0 to the node 1 of the computer. */
 const EASY_MAP: GameMap = {
   id: 'test',
+  name: 'Test',
   nodes: [
     { column: 0, row: 0, main: true, type: PRODUCING, owner: YOU, energy: 5 },
     { column: 0, row: 1, main: true, type: IDLE, owner: COMPUTER, energy: 0 },
@@ -43,6 +44,7 @@ const EASY_MAP: GameMap = {
 /** A map in which your node 0 runs empty when it sends. The computer cannot reach it. */
 const EMPTYING_MAP: GameMap = {
   id: 'test',
+  name: 'Test',
   nodes: [
     { column: 0, row: 0, main: true, type: IDLE, owner: YOU, energy: 5 },
     { column: 0, row: 1, main: false, type: IDLE, owner: null, energy: 0 },
@@ -77,6 +79,7 @@ function cutOff(): Session {
   const own = { column: 0, row: 0, main: false, type: IDLE, owner: YOU, energy: 5 }
   const map: GameMap = {
     id: 'test',
+    name: 'Test',
     nodes: [
       { ...own, main: true },
       own,
@@ -157,6 +160,7 @@ function cannonOf(session: Session): NodeType {
  */
 const LINK_MAP: GameMap = {
   id: 'test',
+  name: 'Test',
   nodes: [
     ...EASY_MAP.nodes,
     { column: 1, row: 0, main: false, type: { ...PRODUCING, link: true }, owner: YOU, energy: 5 },
@@ -266,6 +270,7 @@ describe('energy grid session', () => {
   it('selects another node of yours, and turns linking off', () => {
     const map: GameMap = {
       id: 'test',
+      name: 'Test',
       nodes: [YOU, YOU].map((owner) => {
         const type = { ...PRODUCING, link: true }
         return { column: 0, row: 0, main: true, type, owner, energy: 1 }
@@ -332,6 +337,7 @@ describe('energy grid session', () => {
     const node = { column: 0, row: 0, type: IDLE }
     const map: GameMap = {
       id: 'test',
+      name: 'Test',
       nodes: [
         { ...node, main: true, owner: YOU, energy: 5 },
         { ...node, main: false, owner: YOU, energy: 1 },
@@ -668,7 +674,7 @@ describe('energy grid session', () => {
 
   it('starts on another difficulty, and keeps it for the next game', () => {
     const session = createSession()
-    session.start('extreme')
+    session.start(DIAMOND, 'extreme')
     session.restart()
     const game = session.state.game as Game
     game.setRoute(COMPUTER, THEIR_MAIN, [1])
@@ -695,6 +701,7 @@ describe('energy grid session', () => {
     const node = { column: 0, row: 0, main: true, type, energy: 10 }
     const map: GameMap = {
       id: 'test',
+      name: 'Test',
       nodes: [
         { ...node, owner: YOU },
         { ...node, owner: COMPUTER },

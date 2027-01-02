@@ -65,6 +65,7 @@ export interface Grid {
 export interface GameMap extends Grid {
   /** Names it in its address and for its best times, so it must not change. */
   readonly id: string
+  readonly name: string
 }
 
 /**
@@ -116,8 +117,37 @@ function centerNode(column: number, row: number): MapNode {
   return { column, row, main: false, type: CENTER, owner: null, energy: 10 }
 }
 
+/** You can reach three nodes from the start, and the computer only one. */
+const INTRO: GameMap = {
+  id: 'intro',
+  name: 'Intro',
+  nodes: [
+    mainNode(1, 0, COMPUTER), // 0
+    outerNode(1, 1), // 1
+    outerNode(0.5, 2), // 2
+    outerNode(1.5, 2), // 3
+    outerNode(0, 3), // 4
+    outerNode(1, 3), // 5
+    outerNode(2, 3), // 6
+    mainNode(1, 4, YOU), // 7
+  ],
+  paths: [
+    [0, 1],
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [2, 5],
+    [3, 5],
+    [3, 6],
+    [4, 7],
+    [5, 7],
+    [6, 7],
+  ],
+}
+
 export const DIAMOND: GameMap = {
   id: 'diamond',
+  name: 'The diamond',
   nodes: [
     mainNode(1, 0, COMPUTER), // 0
     outerNode(0.5, 1), // 1
@@ -144,3 +174,6 @@ export const DIAMOND: GameMap = {
     [7, 8],
   ],
 }
+
+/** All maps, in the order in which they are offered. */
+export const MAPS: readonly GameMap[] = [INTRO, DIAMOND]

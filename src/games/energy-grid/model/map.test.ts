@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPUTER, choicesOf, DIAMOND, type MapNode, type Path, YOU } from './map'
+import { COMPUTER, choicesOf, DIAMOND, MAPS, type MapNode, type Path, YOU } from './map'
 
 const { nodes, paths } = DIAMOND
 
@@ -16,7 +16,7 @@ function sorted(list: readonly Path[]): string[] {
   return list.map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`).sort()
 }
 
-describe('the diamond', () => {
+describe.each(MAPS)('$name', ({ nodes, paths }) => {
   it('has paths only between its nodes, and none twice', () => {
     for (const [a, b] of paths) {
       expect(nodes[a]).toBeDefined()
@@ -39,17 +39,6 @@ describe('the diamond', () => {
     expect(reached.size).toBe(nodes.length)
   })
 
-  it('is the same for both sides', () => {
-    const swapped = { [YOU]: COMPUTER, [COMPUTER]: YOU }
-
-    nodes.forEach((node, index) => {
-      const owner = node.owner === null ? null : swapped[node.owner]
-      expect(nodes[mirrored(index)]).toEqual({ ...node, owner, row: expect.any(Number) })
-    })
-    const mirroredPaths = paths.map(([a, b]): Path => [mirrored(a), mirrored(b)])
-    expect(sorted(mirroredPaths)).toEqual(sorted(paths))
-  })
-
   it('gives each player one main node', () => {
     const owned = nodes.filter((node) => node.owner !== null)
 
@@ -64,6 +53,19 @@ describe('the diamond', () => {
       expect(type.kind).toBe('basic')
       expect(type.choices).toEqual(main ? [] : choicesOf(type))
     }
+  })
+})
+
+describe('the diamond', () => {
+  it('is the same for both sides', () => {
+    const swapped = { [YOU]: COMPUTER, [COMPUTER]: YOU }
+
+    nodes.forEach((node, index) => {
+      const owner = node.owner === null ? null : swapped[node.owner]
+      expect(nodes[mirrored(index)]).toEqual({ ...node, owner, row: expect.any(Number) })
+    })
+    const mirroredPaths = paths.map(([a, b]): Path => [mirrored(a), mirrored(b)])
+    expect(sorted(mirroredPaths)).toEqual(sorted(paths))
   })
 
   it('offers a defense node first, and the others without armor', () => {
@@ -83,4 +85,8 @@ describe('the diamond', () => {
       { ...base, kind: 'link', armor: 0, link: true, choices: [] },
     ])
   })
+})
+
+it('has maps with different ids', () => {
+  expect(new Set(MAPS.map(({ id }) => id)).size).toBe(MAPS.length)
 })

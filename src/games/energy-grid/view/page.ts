@@ -5,21 +5,21 @@ import './energy-grid.css'
 import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
+import { type GameMap, MAPS } from '../model/map'
 import { createSession, type Session, type SessionState, selectedNode } from '../session'
-import { renderBestTimes } from './best-times'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
 import { createGlow } from './glow'
 import { listenForDrags } from './input'
+import { createMapList, hashOf } from './map-list'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { createTypeChoice } from './type-choice'
 import { createVibration } from './vibration'
 
-/** The addresses of the pages. */
+/** The address of the list of maps. */
 const MAPS_HASH = '#energy-grid'
-const MAP_HASH = '#energy-grid/diamond'
 
 /** The most seconds per frame, so that the game does not jump after the app was in the background. */
 const MAX_FRAME = 0.1
@@ -27,6 +27,7 @@ const MAX_FRAME = 0.1
 /** Sets up the Energy Grid pages and returns them for the router. */
 export function setupEnergyGrid(): Page[] {
   const page = find(document, '[data-page="energy-grid-game"]')
+  const heading = find(page, 'h1')
   const canvas = find<HTMLCanvasElement>(page, 'canvas')
   const time = find(page, '[role="timer"]')
   const button = find<HTMLButtonElement>(page, '[data-pause]')
@@ -34,6 +35,7 @@ export function setupEnergyGrid(): Page[] {
   const link = find<HTMLButtonElement>(page, '[data-link]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const startPage = find(document, '[data-page="energy-grid"]')
+  const showBestTimes = createMapList(find(startPage, '[data-maps]'))
   const choice = createDifficultyChoice(find(startPage, '[data-difficulties]'), showBestTimes)
   const session = createSession({ onChange: render })
   const fingerAt = listenForDrags(canvas, () => session.state.game.nodes, session)
@@ -43,6 +45,7 @@ export function setupEnergyGrid(): Page[] {
   const glow = createGlow()
   // Read when a map opens.
   let colors: Colors | undefined
+  let opened: GameMap | undefined
   /** Stops the time. Set only while a map is open. */
   let stop: (() => void) | undefined
 
@@ -67,22 +70,21 @@ export function setupEnergyGrid(): Page[] {
     if (fading && session.state.game.winner !== null) render()
   }
 
-  function showBestTimes(): void {
-    renderBestTimes(startPage, choice.difficulty)
-  }
-
-  /** Starts a new game when the map is opened, and stops it when it is left. */
+  /** Starts a new game when a map is opened, and stops it when it is left. */
   function followAddress(): void {
-    showBestTimes()
-    const open = location.hash === MAP_HASH
-    if (open === (stop !== undefined)) return
-    if (open) {
+    showBestTimes(choice.difficulty)
+    const map = MAPS.find((candidate) => hashOf(candidate) === location.hash)
+    if (map === opened) return
+    opened = map
+    stop?.()
+    stop = undefined
+    if (map) {
+      // Before the router shows the page, which uses it as the title.
+      heading.textContent = map.name
       colors = readColors(canvas)
-      session.start(choice.difficulty)
+      session.start(map, choice.difficulty)
       stop = runFrames(showFrame)
     } else {
-      stop?.()
-      stop = undefined
       session.closeResult()
       session.cancelChoice()
     }
@@ -105,7 +107,7 @@ export function setupEnergyGrid(): Page[] {
 
   return [
     { hash: MAPS_HASH, name: 'energy-grid' },
-    { hash: MAP_HASH, name: 'energy-grid-game' },
+    ...MAPS.map((map) => ({ hash: hashOf(map), name: 'energy-grid-game' })),
   ]
 }
 

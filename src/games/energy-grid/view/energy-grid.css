@@ -46,17 +46,16 @@
   opacity: 0;
 }
 
-/* Next to the name of the map. */
-[data-page="energy-grid"] .button {
-  gap: 0.5rem;
+/* The name of the map, and its best time on the other side. */
+[data-maps] .button {
+  justify-content: space-between;
 }
 
-[data-best] {
+[data-maps] small {
   font-weight: 400;
 }
 
 /* No room for a best time that there is not. */
-[data-best]:empty,
 [data-result] p:empty {
   display: none;
 }
