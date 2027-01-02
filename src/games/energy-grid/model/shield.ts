@@ -13,7 +13,7 @@ export const SHIELD = {
   /** How long a shield lasts, in seconds. */
   lasts: 5,
   /** The seconds from one cast to the next. */
-  every: 120,
+  every: 60,
 }
 
 /** All that changes during a game. Plain data, so it is easy to store. */
