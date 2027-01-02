@@ -14,15 +14,19 @@
  */
 html {
   height: 100%;
+  /* So that the focus never lands behind the top bar. */
+  scroll-padding-top: calc(env(safe-area-inset-top) + 4rem);
 }
 
 body {
   margin: 0;
   min-height: 100%;
   display: grid;
-  place-items: center;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  place-items: start center;
+  --left: max(1rem, env(safe-area-inset-left));
+  --right: max(1rem, env(safe-area-inset-right));
+  /* None at the top, where the top bar is. */
+  padding: 0 var(--right) max(1rem, env(safe-area-inset-bottom)) var(--left);
 }
 
 main {
@@ -32,6 +36,27 @@ main {
 
 h1:focus {
   outline: none;
+}
+
+/* The title of a menu and the way back. It stays while the menu scrolls. Games have their own header. */
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: calc(env(safe-area-inset-top) + 3.5rem);
+  /* As wide as the screen, over the padding of the body. */
+  margin: 0 calc(-1 * var(--right)) 1.5rem calc(-1 * var(--left));
+  padding: env(safe-area-inset-top) var(--right) 0 var(--left);
+  border-bottom: 1px solid var(--color-surface);
+  background: var(--color-background);
+}
+
+.top-bar h1 {
+  margin: 0;
+  font-size: 1.25rem;
 }
 
 button,
@@ -69,10 +94,27 @@ button,
 
 .back {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  /* The text is only for screen readers. */
+  font-size: 0;
   color: var(--color-text-muted);
+}
+
+/* The arrow. */
+.back::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  clip-path: path("M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20Z");
+}
+
+/* The arrow lines up with the titles that have none, although the link around it is larger. */
+.top-bar .back {
+  margin-left: -10px;
 }
 
 /* A game never scrolls, and pulling down does not reload the page, which would end the game. */
