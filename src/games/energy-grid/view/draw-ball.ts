@@ -7,7 +7,7 @@ import { ENERGY_SIGNS } from './energy-signs'
 import type { Point } from './layout'
 import { colorsOf, drawSign, type Pen, pointOn } from './pen'
 
-/** A ball with at least this radius shows its energy, or the sign of its kind. */
+/** A ball with at least this radius shows its energy, and the sign of its kind. */
 const NUMBER_RADIUS = 7
 
 export function drawBall(pen: Pen, ball: ReadonlyBall): void {
@@ -21,8 +21,7 @@ export function drawBall(pen: Pen, ball: ReadonlyBall): void {
   context.beginPath()
   context.arc(center.x, center.y, radius, 0, 2 * Math.PI)
   context.fill()
-  const sign = ENERGY_SIGNS.get(ball.kind)
-  // An infected ball looks like poison, but it is one of a player and has a number.
+  // An infected ball looks like poison, but it is one of a player and has no sign.
   const kind = ball.poison > 0 ? SPECIAL.poison : ball.kind
   const inside = colors.kinds.get(kind)
   if (inside) {
@@ -33,8 +32,9 @@ export function drawBall(pen: Pen, ball: ReadonlyBall): void {
     context.fill()
   }
   if (radius < NUMBER_RADIUS) return
-  if (sign) drawSign(pen, sign.path, center, radius * 1.1, colors.background)
-  else drawBallNumber(pen, ball.energy, center, radius)
+  drawBallNumber(pen, ball.energy, center, radius)
+  const sign = ENERGY_SIGNS.get(ball.kind)
+  if (sign && inside) drawBallSign(pen, sign.path, inside, center, radius)
 }
 
 /** The area of a ball grows with its energy, up to a size well below that of a node. */
@@ -45,11 +45,24 @@ function ballRadius({ unit }: Pen, energy: number): number {
   return Math.ceil(radius * 2) / 2
 }
 
+/** Above the number, which stays readable. */
+function drawBallSign(pen: Pen, path: string, color: string, ball: Point, radius: number): void {
+  const { context, colors } = pen
+  const size = Math.max(6, radius * 0.55)
+  const center = { x: ball.x + radius * 0.7, y: ball.y - radius * 1.1 }
+  context.fillStyle = colors.background
+  context.beginPath()
+  context.arc(center.x, center.y, size, 0, 2 * Math.PI)
+  context.fill()
+  drawSign(pen, path, center, size * 1.4, color)
+}
+
 function drawBallNumber(pen: Pen, energy: number, center: Point, radius: number): void {
   const { context, colors } = pen
   context.fillStyle = colors.background
   context.font = `700 ${Math.max(10, radius)}px system-ui, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
-  context.fillText(formatAmount(energy), center.x, center.y)
+  // A long number gets narrower, as it could not be read outside of the ball.
+  context.fillText(formatAmount(energy), center.x, center.y, radius * 1.9)
 }

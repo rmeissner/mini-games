@@ -20,6 +20,7 @@ import { createEffects } from './effects'
 import { createGlow } from './glow'
 import { listenForDrags } from './input'
 import { createMapList, ENTRIES, hashOf, openMap } from './map-list'
+import { createNextWave } from './next-wave'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { renderShieldButton } from './shield-button'
@@ -59,6 +60,7 @@ export function setupEnergyGrid(): Page[] {
   const fingerAt = listenForDrags(canvas, () => session.state.game, session)
   const renderTypeChoice = createTypeChoice(find(page, '[data-type-choice]'), session)
   const renderTimeControls = createTimeControls(find(page, '.time-controls'), session)
+  const renderNextWave = createNextWave(find(page, '[data-board]'))
   const effects = createEffects(window.matchMedia('(prefers-reduced-motion: reduce)'))
   const vibrate = createVibration()
   const glow = createGlow()
@@ -76,6 +78,7 @@ export function setupEnergyGrid(): Page[] {
     canvas.classList.toggle('paused', session.state.paused)
     setText(time, progressOf(session.state))
     renderTimeControls(session.state)
+    renderNextWave(session.state)
     renderUpgrade(upgrade, session.state)
     renderLink(link, session.state)
     renderShieldButton(shield, session.state)

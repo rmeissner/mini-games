@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest'
+import { ORDINARY } from './model/energy-kind'
 import { WAVES, YOU } from './model/map'
 import { buyPowerUp, NO_POWER_UPS, POWER_UP_IDS, POWER_UPS } from './model/power-ups'
 import { loadBestWave, loadSavings, saveBestWave, saveSavings } from './model/storage'
@@ -35,7 +36,12 @@ describe('survival match', () => {
 
   it('starts the first wave right away', () => {
     const { session, waves } = start()
-    expect(waves()).toEqual({ number: 1, nextAt: WAVE.every, nextSpawns: [1], nextKinds: [] })
+    expect(waves()).toEqual({
+      number: 1,
+      nextAt: WAVE.every,
+      nextSpawns: [1],
+      nextKinds: [ORDINARY],
+    })
 
     session.advance(0.1)
     expect(session.state.game.balls).toHaveLength(1)

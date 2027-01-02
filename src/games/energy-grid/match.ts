@@ -24,7 +24,7 @@ export interface WaveProgress {
   readonly nextAt: number
   /** The indexes of the spawn points where the next wave will come in. */
   readonly nextSpawns: readonly number[]
-  /** The kinds of special energy that it will have. Empty for an ordinary wave. */
+  /** The kinds of energy that it will have, ordinary energy first. */
   readonly nextKinds: readonly EnergyKind[]
 }
 

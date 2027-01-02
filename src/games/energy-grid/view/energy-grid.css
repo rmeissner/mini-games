@@ -169,9 +169,16 @@
   fill: currentColor;
 }
 
-[data-page="energy-grid-game"] canvas {
+[data-board] {
+  position: relative;
   width: min(100%, 34rem);
   height: min(100%, 50rem);
+}
+
+[data-page="energy-grid-game"] canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
   /* Else the browser would scroll or zoom during a drag. */
   touch-action: none;
   /* Else holding a node could select text or open a callout. */
@@ -183,6 +190,66 @@
 /* Still readable, but it shows that taps do nothing now. */
 [data-page="energy-grid-game"] canvas.paused {
   opacity: 0.7;
+}
+
+/* In the corner that the hexagon of Survival Mode leaves free. */
+[data-next-wave] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  justify-content: end;
+  align-items: start;
+  gap: 0.25rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
+  background: transparent;
+}
+
+:is([data-next-wave], [data-next-kinds]) svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: currentColor;
+}
+
+/* The sign on the ball. */
+:is([data-next-wave], [data-next-kinds]) path {
+  fill: var(--color-background);
+}
+
+/* The tooltip below it. Touches go through to the board. */
+[data-next-kinds] {
+  position: absolute;
+  top: 2.5rem;
+  right: 0.5rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: min(17rem, 100% - 1rem);
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 2px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  list-style: none;
+  text-align: left;
+  pointer-events: none;
+}
+
+[data-next-kinds] li {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+[data-next-kinds] span {
+  font-weight: 600;
+}
+
+/* Next to both lines of text. */
+[data-next-kinds] svg {
+  grid-row: span 2;
 }
 
 /* The buttons below the board. */
@@ -335,10 +402,21 @@
     line-height: 2;
   }
 
-  [data-page="energy-grid-game"] canvas {
+  [data-board] {
     grid-area: 1 / 2;
     width: 100%;
     height: 100%;
+  }
+
+  /* Two next to each other, as the spawn points are closer to the corner. */
+  [data-next-wave] {
+    flex-wrap: wrap;
+    max-width: 3.75rem;
+  }
+
+  [data-next-kinds] {
+    top: 0.5rem;
+    right: 4rem;
   }
 
   [data-page="energy-grid-game"] .buttons {

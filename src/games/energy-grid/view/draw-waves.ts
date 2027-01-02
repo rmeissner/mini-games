@@ -4,8 +4,7 @@
 import type { WaveProgress } from '../match'
 import { WAVES } from '../model/map'
 import { formatAmount } from './amount'
-import { ENERGY_SIGNS } from './energy-signs'
-import { centerOf, colorsOf, drawSign, type Pen, pointTowards, radiusAt } from './pen'
+import { centerOf, colorsOf, type Pen, pointTowards, radiusAt } from './pen'
 
 /** A line from outside to each border node. Those where the next wave comes in are lit up. */
 export function drawSpawns(pen: Pen, { nextSpawns }: WaveProgress): void {
@@ -55,32 +54,4 @@ export function drawCollected({ context, colors, game }: Pen): void {
   context.textAlign = 'left'
   context.textBaseline = 'top'
   context.fillText(`+${formatAmount(game.collected)}`, 8, 8)
-}
-
-/**
- * The special energy of the next wave, in the top right corner. Several kinds have no names, as there
- * is no room for them. Each one had a wave of its own before, and was shown with its name there.
- */
-export function drawNextKinds(pen: Pen, { nextKinds }: WaveProgress, width: number): void {
-  const { context, colors } = pen
-  const [first, ...others] = nextKinds
-  if (!first) return
-  const radius = 10
-  const y = 8 + radius
-  let x = width - 8 - radius
-  for (const kind of nextKinds) {
-    context.fillStyle = colors.kinds.get(kind) ?? colors.text
-    context.beginPath()
-    context.arc(x, y, radius, 0, 2 * Math.PI)
-    context.fill()
-    drawSign(pen, ENERGY_SIGNS.get(kind)?.path ?? '', { x, y }, radius * 1.2, colors.background)
-    // The next one is to the left.
-    x -= radius * 2.4
-  }
-  context.fillStyle = colors.text
-  context.font = '700 14px system-ui, sans-serif'
-  context.textAlign = 'right'
-  context.textBaseline = 'middle'
-  const text = others.length > 0 ? 'Next:' : `Next: ${ENERGY_SIGNS.get(first)?.name}`
-  context.fillText(text, x + radius * 0.8, y)
 }
