@@ -3,9 +3,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import indexHtml from '../../../../index.html?raw'
 import { find } from '../../../dom'
 import type { Page } from '../../../router'
-import { DIAMOND, MAPS } from '../model/map'
+import { DIAMOND } from '../model/map'
 import { loadDifficulty, saveBestTime } from '../model/storage'
 import { layoutBoard, type Point } from './layout'
+import { ENTRIES } from './map-list'
 import { setupEnergyGrid } from './page'
 
 const SIZE = { left: 10, top: 60, width: 300, height: 500 }
@@ -145,15 +146,41 @@ describe('energy grid view', () => {
   it('names only pages that index.html has', () => {
     const missing = pages.filter(({ name }) => !document.querySelector(`[data-page="${name}"]`))
 
-    expect(pages).toHaveLength(1 + MAPS.length)
+    expect(pages).toHaveLength(1 + ENTRIES.length)
     expect(missing).toEqual([])
   })
 
   it('leads from the start page to all maps', () => {
     expect(document.querySelector('[data-page="start"] [href="#energy-grid"]')).not.toBeNull()
     const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-maps] a')]
-    expect(links.map(({ textContent }) => textContent.trim())).toEqual(MAPS.map(({ name }) => name))
+    expect(links.map(({ textContent }) => textContent.trim())).toEqual(
+      ENTRIES.map(({ name }) => name),
+    )
     expect(links.map(({ hash }) => hash)).toEqual(pages.slice(1).map(({ hash }) => hash))
+  })
+
+  it('makes a new map each time Generated is opened, and plays the same one again', () => {
+    const random = vi.spyOn(Math, 'random')
+    /** The energies show which map it is, as the chance decides the number and order of nodes. */
+    function openGenerated(chance: number): string[] {
+      random.mockReturnValue(chance)
+      visit('#energy-grid')
+      visit('#energy-grid/generated')
+      wait(0.1)
+      return numbers
+    }
+    const first = openGenerated(0)
+    const second = openGenerated(0.99)
+    expect(textOf('h1')).toBe('Generated')
+    expect(second).not.toEqual(first)
+
+    random.mockReturnValue(0)
+    wait(130)
+    expect(dialog().open).toBe(true)
+    find(document, '[data-play-again]').click()
+    wait(0.1)
+    expect(numbers).toEqual(second)
+    random.mockRestore()
   })
 
   it('starts a new game on the map that is opened', () => {

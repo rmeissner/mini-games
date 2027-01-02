@@ -5,14 +5,13 @@ import './energy-grid.css'
 import { find, setText } from '../../../dom'
 import type { Page } from '../../../router'
 import { formatTime } from '../../../time'
-import { type GameMap, MAPS } from '../model/map'
 import { createSession, type Session, type SessionState, selectedNode } from '../session'
 import { drawBoard } from './board'
 import { createDifficultyChoice } from './difficulty-choice'
 import { createEffects } from './effects'
 import { createGlow } from './glow'
 import { listenForDrags } from './input'
-import { createMapList, hashOf } from './map-list'
+import { createMapList, ENTRIES, hashOf, openMap } from './map-list'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
 import { createTypeChoice } from './type-choice'
@@ -45,7 +44,7 @@ export function setupEnergyGrid(): Page[] {
   const glow = createGlow()
   // Read when a map opens.
   let colors: Colors | undefined
-  let opened: GameMap | undefined
+  let opened: (typeof ENTRIES)[number] | undefined
   /** Stops the time. Set only while a map is open. */
   let stop: (() => void) | undefined
 
@@ -73,16 +72,16 @@ export function setupEnergyGrid(): Page[] {
   /** Starts a new game when a map is opened, and stops it when it is left. */
   function followAddress(): void {
     showBestTimes(choice.difficulty)
-    const map = MAPS.find((candidate) => hashOf(candidate) === location.hash)
-    if (map === opened) return
-    opened = map
+    const entry = ENTRIES.find((candidate) => hashOf(candidate) === location.hash)
+    if (entry === opened) return
+    opened = entry
     stop?.()
     stop = undefined
-    if (map) {
+    if (entry) {
       // Before the router shows the page, which uses it as the title.
-      heading.textContent = map.name
+      heading.textContent = entry.name
       colors = readColors(canvas)
-      session.start(map, choice.difficulty)
+      session.start(openMap(entry), choice.difficulty)
       stop = runFrames(showFrame)
     } else {
       session.closeResult()
@@ -107,7 +106,7 @@ export function setupEnergyGrid(): Page[] {
 
   return [
     { hash: MAPS_HASH, name: 'energy-grid' },
-    ...MAPS.map((map) => ({ hash: hashOf(map), name: 'energy-grid-game' })),
+    ...ENTRIES.map((entry) => ({ hash: hashOf(entry), name: 'energy-grid-game' })),
   ]
 }
 
