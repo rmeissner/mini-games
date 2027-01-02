@@ -14,6 +14,7 @@ import { listenForDrags } from './input'
 import { createMapList, ENTRIES, hashOf, openMap } from './map-list'
 import { type Colors, readColors } from './pen'
 import { renderResult } from './result'
+import { renderShieldButton } from './shield-button'
 import { createTypeChoice } from './type-choice'
 import { createVibration } from './vibration'
 
@@ -32,6 +33,7 @@ export function setupEnergyGrid(): Page[] {
   const button = find<HTMLButtonElement>(page, '[data-pause]')
   const upgrade = find<HTMLButtonElement>(page, '[data-upgrade]')
   const link = find<HTMLButtonElement>(page, '[data-link]')
+  const shield = find<HTMLButtonElement>(page, '[data-shield]')
   const dialog = find<HTMLDialogElement>(page, '[data-result]')
   const startPage = find(document, '[data-page="energy-grid"]')
   const showBestTimes = createMapList(find(startPage, '[data-maps]'))
@@ -56,6 +58,7 @@ export function setupEnergyGrid(): Page[] {
     setText(button, labelOf(session.state))
     renderUpgrade(upgrade, session.state)
     renderLink(link, session.state)
+    renderShieldButton(shield, session.state)
     renderResult(dialog, session.state)
     renderTypeChoice(session.state)
   }
@@ -92,6 +95,7 @@ export function setupEnergyGrid(): Page[] {
   button.addEventListener('click', () => pressButton(session))
   upgrade.addEventListener('click', session.upgrade)
   link.addEventListener('click', session.toggleLink)
+  shield.addEventListener('click', session.toggleShield)
   find(dialog, '[data-play-again]').addEventListener('click', session.restart)
   // Also closed by Escape and the back gesture of Android.
   dialog.addEventListener('close', session.closeResult)

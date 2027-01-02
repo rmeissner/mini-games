@@ -292,7 +292,13 @@ describe('energy grid view', () => {
   it('has no button to discharge', () => {
     const buttons = [...document.querySelectorAll('[data-page="energy-grid-game"] .buttons button')]
 
-    expect(buttons.map((each) => each.textContent)).toEqual(['Upgrade', 'Link', 'Pause'])
+    // The first one is for the shield, which has an icon instead.
+    expect(buttons.map((each) => each.textContent?.trim())).toEqual([
+      '',
+      'Upgrade',
+      'Link',
+      'Pause',
+    ])
   })
 
   it('sends all energy as one ball with a hold and then a drag to a neighbour', () => {

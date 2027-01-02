@@ -230,7 +230,12 @@ function drawOutline(pen: Pen, node: ReadonlyNode, center: Point, radius: number
  * all corners of a hexagon look the same, and a circle has no seam. They are about `distance` units
  * apart, and `share` says how much of that is drawn.
  */
-function setDashes({ context, unit }: Pen, length: number, distance: number, share: number): void {
+export function setDashes(
+  { context, unit }: Pen,
+  length: number,
+  distance: number,
+  share: number,
+): void {
   const period = length / Math.max(1, Math.round(length / (unit * distance)))
   context.setLineDash([period * share, period * (1 - share)])
   context.lineDashOffset = (period * share) / 2
