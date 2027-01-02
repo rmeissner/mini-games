@@ -4,12 +4,14 @@ import { type Ball, type Meeting, moveBalls, type ReadonlyBall } from './ball'
 import { type Grid, type NodeType, type Path, type Player, type Switch, YOU } from './map'
 import { EnergyNode, type ReadonlyNode } from './node'
 import { ROUNDING } from './rounding'
+import { type ReadonlyShield, Shield } from './shield'
 import { STEP } from './step'
 
-/** A player who is still in the game, with their main node. */
+/** A player who is still in the game, with their main node and the shield that it can cast. */
 interface Contender {
   readonly player: Player
   readonly main: EnergyNode
+  readonly shield: Shield
 }
 
 /** All that changes during a game, besides the nodes. */
@@ -40,9 +42,12 @@ export class Game {
     this.switch = map.switch
     this.random = random
     this.grid = nodes.map((start, index) => new EnergyNode(start, index))
-    const players = this.grid.flatMap((main) =>
-      main.main && main.owner !== null ? [{ player: main.owner, main }] : [],
-    )
+    const players = this.grid.flatMap((main) => {
+      const { owner: player } = main
+      return main.main && player !== null
+        ? [{ player, main, shield: new Shield(player, main) }]
+        : []
+    })
     this.state = { balls: [], players, winner: null, switchOwner: null, closed: [], rest: 0 }
   }
 
@@ -52,6 +57,11 @@ export class Game {
 
   get balls(): readonly ReadonlyBall[] {
     return this.state.balls
+  }
+
+  /** One for each player who is still in the game, also while it is not cast. */
+  get shields(): readonly ReadonlyShield[] {
+    return this.state.players.map(({ shield }) => shield)
   }
 
   /** null while the game is running. */
@@ -82,6 +92,18 @@ export class Game {
     const target = this.grid[to]
     if (!node?.type.link || !target || target.type.link) return false
     return target.owner === node.owner && this.hasPath(from, to)
+  }
+
+  /**
+   * Whether the player can cast their shield on a node: one of theirs, or one next to it. A node
+   * can have only one shield, as two would keep out everybody.
+   */
+  canShield(player: Player, index: number): boolean {
+    const shield = this.shieldOf(player)
+    if (!shield?.isReady || this.shields.some(({ node }) => node === index)) return false
+    return this.grid.some(
+      (node) => node.owner === player && (node.index === index || this.hasPath(node.index, index)),
+    )
   }
 
   /**
@@ -119,6 +141,14 @@ export class Game {
     this.usableNode(player, index)?.upgrade(choice)
   }
 
+  /**
+   * Casts the shield of the player on a node. For a short time, only their energy gets in, no matter
+   * whose node it is, and everything may leave. A move that is not allowed is ignored.
+   */
+  castShield(player: Player, index: number): void {
+    if (this.winner === null && this.canShield(player, index)) this.shieldOf(player)?.cast(index)
+  }
+
   /** Moves the game forward by the given time, and returns where balls met in that time. */
   advance(seconds: number): readonly Meeting[] {
     const { state } = this
@@ -148,6 +178,10 @@ export class Game {
     return this.winner === null && node?.owner === player ? node : undefined
   }
 
+  private shieldOf(player: Player): Shield | undefined {
+    return this.state.players.find((contender) => contender.player === player)?.shield
+  }
+
   private step(): readonly Meeting[] {
     this.applyLinks()
     for (const node of this.grid) node.produce(STEP)
@@ -156,12 +190,15 @@ export class Game {
     const onPaths: Ball[] = []
     const arrived: Ball[] = []
     for (const ball of balls) {
+      // Also if it only wanted to pass.
+      if (ball.hasArrived && this.state.players.some(({ shield }) => shield.stops(ball))) continue
       const next = ball.hasArrived ? this.passed(ball) : ball
       if (next) onPaths.push(next)
       else arrived.push(ball)
     }
     this.state.balls = onPaths
     this.deliver(arrived)
+    for (const { shield } of this.state.players) shield.step()
     this.turnSwitch()
     this.judge()
     return meetings
@@ -251,7 +288,10 @@ export class Game {
 }
 
 /** A game for those who only read it, e.g. the view. Only the session makes moves. */
-export type ReadonlyGame = Omit<Game, 'setRoute' | 'setLink' | 'discharge' | 'upgrade' | 'advance'>
+export type ReadonlyGame = Omit<
+  Game,
+  'setRoute' | 'setLink' | 'discharge' | 'upgrade' | 'castShield' | 'advance'
+>
 
 /** Energy that arrives at a node, and whose it is. */
 interface Arrival {
